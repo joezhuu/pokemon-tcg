@@ -505,8 +505,8 @@ aside { display: grid; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 8
 button.linkish { border: none; background: none; color: var(--blue); text-decoration: underline; padding: 0 4px; font-weight: 700; }
 #start-engine { font-size: 13.5px; }
 
-/* The floating preview never captures clicks. */
-#preview, #preview * { pointer-events: none !important; }
+/* The floating preview never captures clicks, unless a click pinned it (.live). */
+#preview:not(.live), #preview:not(.live) * { pointer-events: none !important; }
 
 /* ---------- 3D coin ---------- */
 .coin-scene { position: relative; perspective: 800px; perspective-origin: 50% 30%; }
@@ -1421,3 +1421,313 @@ a.eng-mac-link { display: inline-block; margin: 12px 0 6px; padding: 9px 18px; b
   background: var(--yellow); color: #1d2a5a; font-weight: 800; text-decoration: none; }
 a.eng-mac-link:hover { filter: brightness(1.06); }
 a.eng-mac-link:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.pile[data-pile="discard"] { cursor: pointer; }
+
+#preview.live { pointer-events: auto; }
+#preview .act-click { cursor: pointer; border-radius: 8px; outline: 1px dashed transparent; }
+#preview .act-click:hover { outline-color: var(--navy, #1d2a5a); background: rgba(255,214,0,.25); }
+
+
+.pick-card.off { opacity: .45; filter: grayscale(1); cursor: default; }
+.deck-rest { margin: 14px 0 6px; font-weight: 700; opacity: .8; }
+
+.dialog.sheet .pick-card.chosen img { transform: translateY(-10px) scale(1.06); box-shadow: 0 0 0 4px var(--yellow), 0 10px 26px rgba(0,0,0,.6); }
+button[data-confirm]:disabled { opacity: .45; cursor: default; }
+
+/* ---------- Board like PTCG Live: Active in the middle, Bench behind it ---------- */
+@media (min-width: 901px) {
+  :root { --active-h: max(80px, min(15vh, calc((100vw - var(--side-w) - 190px) / 4.4), 200px)); }
+}
+.mat { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; justify-items: center; column-gap: 14px; row-gap: 2px; }
+.mat.you { grid-template-areas: "prizes active piles" "prizes bench piles"; }
+.mat.opp { grid-template-areas: "piles bench prizes" "piles active prizes"; }
+.mat > .prizes { grid-area: prizes; justify-self: start; }
+.mat > .active-zone { grid-area: active; }
+.mat > .bench { grid-area: bench; min-width: calc(var(--card-w) * 5 + 52px); justify-content: center; }
+.mat > .piles { grid-area: piles; justify-self: end; }
+.mat.opp > .prizes { justify-self: end; }
+.mat.opp > .piles { justify-self: start; }
+
+/* Attack on the board: the attacker glows, the attack name flashes above it. */
+.top-card.charging-mat { box-shadow: 0 0 0 3px var(--c), 0 0 26px 8px var(--c); border-radius: 8px; transition: box-shadow .2s; }
+.afx.stamp.atk-stamp { font-size: 26px; color: #fff; }
+.afx.stamp.atk-stamp span { display: inline-block; padding: 4px 14px; border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+
+.setup-ov .st-card.off { opacity: .4; filter: grayscale(1); cursor: default; }
+/* Fit both rows (Active + Bench) in each half of the board. */
+@media (min-width: 901px) {
+  :root { --active-h: max(76px, min(13vh, calc((100vw - var(--side-w) - 190px) / 4.4), 180px)); }
+}
+.mat > .active-zone { height: calc(var(--active-h) * 1.12 + 22px); }
+.mat > .bench { height: calc(var(--card-h) * 1.12 + 18px); box-sizing: border-box; }
+@media (min-width: 901px) and (max-height: 760px) { :root { --active-h: max(64px, min(12vh, 160px)); } }
+
+.many-count { font-weight: 800; color: var(--yellow); margin: 4px 0; }
+
+/* ---------- Header buttons, side bar tabs ---------- */
+.ic-maximize { --i: url(vendor/lucide/maximize.svg); }
+.ic-minimize { --i: url(vendor/lucide/minimize.svg); }
+.ic-panel-right { --i: url(vendor/lucide/panel-right.svg); }
+body.no-side { --side-w: 0px; }
+/* Side bar slides out to the right edge and back. */
+@media (min-width: 901px) {
+  #table { overflow: hidden; transition: grid-template-columns .4s cubic-bezier(.4,0,.2,1), column-gap .4s; }
+  #table > aside { width: clamp(280px, 25vw, 380px); transition: transform .4s cubic-bezier(.4,0,.2,1), opacity .4s; }
+  body.no-side #table { grid-template-columns: minmax(0, 1fr) 0px; column-gap: 0; }
+  body.no-side #table > aside { transform: translateX(calc(100% + 24px)); opacity: 0; pointer-events: none; }
+}
+@media (max-width: 900px) { body.no-side #table > aside { display: none !important; } }
+body.no-side #btn-side { opacity: .6; }
+#table > aside { display: flex !important; flex-direction: column; gap: 6px; min-height: 0; }
+.side-tabs { display: flex; gap: 4px; flex: none; }
+.side-tabs button { flex: 1; border: 0; border-radius: 10px; padding: 7px 8px; font-weight: 800; background: rgba(255,255,255,.12); color: #fff; cursor: pointer; }
+aside[data-tab="move"] .side-tabs [data-tab="move"], aside[data-tab="log"] .side-tabs [data-tab="log"] { background: var(--panel); color: var(--navy); }
+#table > aside > .panel { flex: 1 1 0 !important; min-height: 0 !important; }
+#table > aside > .panel > h2 { display: none; }
+aside[data-tab="move"] #log-panel, aside[data-tab="log"] #actions-panel { display: none !important; }
+#btn-tour.on { outline: 2px solid var(--yellow); }
+
+/* ---------- Bigger Prizes, Deck, Discard and Bench; the hand shows its top half ---------- */
+:root {
+  --card-h: calc(var(--active-h) * .86);
+  --prize-h: calc(var(--active-h) * .42);
+  --pile-h: calc(var(--active-h) * .6);
+}
+#hand-wrap { height: calc(var(--hand-h) * .55 + 8px) !important; padding-bottom: 0 !important; overflow: visible; position: relative; z-index: 5; }
+#hand { align-items: flex-start !important; padding-bottom: 0 !important; }
+#hand .hcard:hover { transform: translateY(-48%) rotate(0deg) scale(1.1) !important; z-index: 30 !important; }
+
+/* Prizes, Deck and Discard at the same size as a Bench Pok�mon card. Prizes overlap in a 2 x 3 stack. */
+:root {
+  --prize-h: var(--card-h);
+  --pile-h: var(--card-h);
+}
+.prizes { grid-auto-rows: calc(var(--prize-h) * .3); row-gap: 0; column-gap: 6px; padding-bottom: calc(var(--prize-h) * .7 + 6px); position: relative; }
+.prizes > img, .prizes > .slot { position: relative; }
+.prizes .cap { position: absolute; left: 0; right: 0; bottom: 2px; }
+.piles { gap: 4px; }
+.search-actions { position: sticky; top: 0; z-index: 6; display: flex; justify-content: flex-end; align-items: center; gap: 10px; width: max-content; margin: 0 0 -44px auto; padding: 6px 8px; border-radius: 12px; background: rgba(8, 14, 34, .88); box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+.search-actions .choice-words { margin: 0; }
+.search-actions .many-count { margin: 0; font-weight: 800; color: var(--yellow); }
+
+/* Middle lane: chances left, turn info right, End turn at the far right. */
+#midbar { justify-content: flex-start; }
+#midbar #win-meter { order: 0; }
+#midbar #stadium { order: 1; }
+#midbar #opp-status { order: 2; }
+#midbar #turn-info { order: 3; margin-left: auto; }
+#midbar #mid-end { order: 4; }
+#mid-end { flex: none; border: 0; border-radius: 8px; padding: 5px 14px; font: inherit; font-weight: 700; cursor: pointer; background: #ffcb05; color: #1d2b53; }
+#mid-end:hover { filter: brightness(1.08); }
+#mid-end.go { box-shadow: 0 0 0 2px #fff, 0 0 12px #ffcb05; }
+
+/* Search window bar: card name top left; Show hand and Confirm top right. */
+.search-actions { width: auto; margin: 0 0 8px; justify-content: space-between; gap: 14px; }
+.search-actions .sa-title { margin: 0; font-size: 18px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.search-actions .sa-right { display: flex; align-items: center; gap: 10px; flex: none; }
+.search-actions .sa-peek { border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.08); color: #fff; border-radius: 8px; padding: 6px 12px; font: inherit; font-weight: 700; cursor: pointer; }
+.search-actions .sa-peek:hover { background: rgba(255,255,255,.18); }
+/* The search window, shrunk onto your deck. */
+#parked-chip { position: fixed; z-index: 60; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; max-width: 120px;
+  border: 2px solid #fff; border-radius: 10px; padding: 6px 10px; background: #ffcb05; color: #1d2b53; font: inherit; font-weight: 800; font-size: 12px; cursor: pointer;
+  box-shadow: 0 0 0 3px rgba(255,203,5,.35), 0 6px 18px rgba(0,0,0,.5); animation: parked-pulse 1.6s ease-in-out infinite; }
+#parked-chip span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+#parked-chip small { font-size: 11px; font-weight: 700; }
+@keyframes parked-pulse { 50% { box-shadow: 0 0 0 6px rgba(255,203,5,.15), 0 6px 18px rgba(0,0,0,.5); } }
+@media (prefers-reduced-motion: reduce) { #parked-chip { animation: none; } }
+
+/* Discard pile window: one card per name, with a copy count. */
+.pick-card { position: relative; }
+.pick-card .dup-n { position: absolute; right: 4px; bottom: 4px; min-width: 26px; padding: 2px 7px; border-radius: 999px; background: #ffcb05; color: #1d2b53; font-weight: 800; font-size: 14px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,.5); pointer-events: none; }
+
+/* Hand: copies share one card with a count badge (top corner, since only the top half shows). */
+#hand .hcard { position: relative; }
+#hand .hcard .dup-n { position: absolute; right: 4px; top: 4px; bottom: auto; min-width: 24px; padding: 1px 6px; border-radius: 999px; background: #ffcb05; color: #1d2b53; font-weight: 800; font-size: 13px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,.5); pointer-events: none; }
+
+/* Hand size: a yellow badge like the Deck and Discard counts, bottom right of the hand area. */
+#hand-count { position: absolute; right: 10px; bottom: 6px; z-index: 7; background: var(--yellow); color: #1d2a5a; border-radius: 99px; min-width: 26px; padding: 2px 8px; font-size: 13px; font-weight: 800; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.4); pointer-events: none; }
+
+/* Big picker window (searches) and discard pile window: almost full screen, cards listed in order. */
+body #modal .dialog.sheet.big { width: 96vw !important; max-width: none !important; height: 92vh !important; max-height: none !important; padding: 12px 18px 16px; display: flex; flex-direction: column; overflow: hidden; }
+#modal .dialog.sheet.big .pk-root { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+#modal .dialog.sheet.big .search-actions { position: static; flex: none; }
+#modal .dialog.sheet.big .pk-text { flex: none; margin: 0 0 8px; max-width: none; text-align: left; }
+.pk-slots { flex: none; display: flex; gap: 12px; padding: 8px 0 12px; border-bottom: 1px solid rgba(255,255,255,.12); margin-bottom: 10px; }
+.pk-slot { position: relative; width: 104px; aspect-ratio: 63 / 88; border: 2px dashed rgba(255,255,255,.4); border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+.pk-slot.full { border: 2px solid var(--yellow); cursor: pointer; }
+.pk-slot img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; }
+.pk-slot-label { position: absolute; bottom: -2px; left: 50%; transform: translate(-50%, 100%); font-size: 11px; font-weight: 700; color: rgba(255,255,255,.75); white-space: nowrap; }
+.pk-slot:has(.pk-slot-label) { margin-bottom: 14px; }
+.pk-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px; padding: 6px 4px 10px; align-content: start; }
+.pk-card { position: relative; border-radius: 7px; }
+.pk-card img { width: 100%; display: block; border-radius: 7px; box-shadow: 0 6px 16px rgba(0,0,0,.5); }
+.pk-card.can { cursor: pointer; }
+.pk-card.can:hover img { box-shadow: 0 0 0 3px var(--yellow), 0 10px 22px rgba(0,0,0,.6); transform: translateY(-3px); }
+.pk-card.off img { opacity: .4; filter: grayscale(1); }
+.pk-card.gone img { opacity: .15; }
+.pk-card .dup-n { position: absolute; right: 4px; bottom: 4px; min-width: 26px; padding: 2px 7px; border-radius: 999px; background: #ffcb05; color: #1d2b53; font-weight: 800; font-size: 14px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,.5); pointer-events: none; }
+
+/* Your Item or Supporter while it is being played: on the table, right of your Active Pokemon. */
+.table-card { position: fixed; z-index: 4; aspect-ratio: 63 / 88; pointer-events: auto; }
+.table-card img { height: 100%; width: auto; display: block; border-radius: 7px; box-shadow: 0 0 0 3px var(--yellow), 0 10px 24px rgba(0,0,0,.55); }
+
+/* Info panel: Energy cost drawn as symbols, card text as printed. */
+.cost-icons { display: inline-flex; gap: 2px; vertical-align: middle; }
+.card-text { margin-top: 4px; line-height: 1.4; }
+
+.now .now-tool { margin-top: 3px; }
+
+
+/* Three format tabs: Standard, Modern, Classic. */
+.format-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+
+
+/* Trainer card's printed text in the info panel: bold. */
+.card-text.tr-text { font-weight: 700; }
+
+/* Prizes: one column of 6 overlapping cards; count badge at the corner and the name under the box, like Deck and Discard. */
+.prizes { display: flex !important; flex-direction: column; align-items: center; border: none !important; padding: 0 !important; position: relative; font-size: 11px; font-weight: 800; }
+.prizes .pz-box { display: grid; grid-template-columns: var(--prize-w); grid-auto-rows: calc(var(--prize-h) * .17); padding: 5px 5px calc(var(--prize-h) * .83 + 5px); border: 2px dashed var(--mat-line); border-radius: 10px; }
+.prizes .pz-box > img, .prizes .pz-box > .slot { position: relative; }
+.prizes .count { position: absolute; right: -8px; bottom: 22px; background: var(--yellow); color: #1d2a5a; border-radius: 99px; min-width: 24px; padding: 1px 6px; font-size: 12px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.4); z-index: 2; }
+.prizes .cap { position: static !important; margin-top: 4px; opacity: 1; }
+/* Stadium in play: a full card at Active size, on the table's left side, between Your chances and the Active Pokémon. */
+#midbar { position: relative; overflow: visible; }
+#midbar #stadium { position: absolute; left: max(370px, calc(50% - var(--active-h) * .716 * 4)); top: 50%; transform: translateY(-50%); z-index: 4; padding: 0; border: none; background: none; animation: pop .35s ease-out; }
+#midbar #stadium img { height: var(--active-h); width: auto; border-radius: max(3px, calc(var(--active-h) * .035)); box-shadow: 0 3px 10px rgba(0,0,0,.55); cursor: default; display: block; }
+/* Back to search chip over the bottom of the played Trainer card. */
+#parked-chip.on-card { max-width: none; box-sizing: border-box; z-index: 61; border-radius: 0 0 7px 7px; }
+
+/* Stadium on its owner's side of the middle lane: yours just below it, Gary's just above it. */
+#midbar #stadium { top: calc(100% + 6px); transform: none; }
+#midbar #stadium.opp-side { top: auto; bottom: calc(100% + 6px); }
+/* The info panel is always the top layer: above the board, windows, chips and stages. */
+#preview, body.arena-on #preview, body:has(.setup-ov) #preview { z-index: 10000; }
+
+/* Ability mark on your Pokémon: green triangle up = ready, red triangle down = used this turn. */
+.top-card .ab-mark { position: absolute; top: 18%; right: -9px; z-index: 6; width: 0; height: 0; pointer-events: auto;
+  border-left: 9px solid transparent; border-right: 9px solid transparent; filter: drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
+.top-card .ab-mark.ready { border-bottom: 15px solid #22c55e; animation: ab-bob 1.4s ease-in-out infinite; }
+.top-card .ab-mark.used { border-top: 15px solid #ef4444; }
+@keyframes ab-bob { 50% { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .top-card .ab-mark.ready { animation: none; } }
+/* ---------- Layout like PTCG Live (Dec 2026) ---------- */
+/* Cards 10% bigger: the same size rules as above, times 1.1. */
+@media (min-width: 901px) {
+  :root { --active-h: max(84px, min(14.3vh, calc((100vw - var(--side-w) - 190px) / 4), 198px)); }
+}
+@media (min-width: 901px) and (max-height: 760px) { :root { --active-h: max(70px, min(13.2vh, 176px)); } }
+@media (max-width: 900px) { :root { --active-h: max(99px, min(23.1vh, calc((100vw - 120px) / 4))); } }
+:root { --hand-h: max(88px, min(17.05vh, 242px)); }
+
+/* No banner: the logo and name float at the top left, the buttons at the top right. */
+body > header { position: fixed; top: 0; left: 0; right: 0; z-index: 20; height: auto; min-height: 0; padding: 14px 20px; background: none; pointer-events: none; align-items: flex-start; }
+body > header > * { pointer-events: auto; }
+body > header .brand .logo { height: 34px; }
+body > header .brand .title { font-size: 19px; }
+@media (min-width: 901px) {
+  #table { padding-top: 10px; }
+  #table > aside { padding-top: 46px; }
+}
+@media (max-width: 900px) { #table { padding-top: 64px; } }
+html.in-app body > header { padding-left: 92px; }
+
+/* Prizes, Deck and Discard toward the middle of the table: centered in the space beside the Bench. */
+.mat > .prizes, .mat > .piles, .mat.opp > .prizes, .mat.opp > .piles { justify-self: center; }
+
+/* Game log: a button at the bottom right of the board (the side bar tabs go away). */
+.side-tabs { display: none !important; }
+#btn-log { position: absolute; right: 12px; bottom: 10px; z-index: 8; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 10px; padding: 8px 14px; font: inherit; font-size: 14px; font-weight: 800; color: #fff; background: rgba(8, 14, 34, .88); box-shadow: 0 4px 12px rgba(0,0,0,.45); cursor: pointer; }
+#btn-log:hover { background: rgba(20, 32, 70, .95); }
+#btn-log[aria-pressed="true"] { background: var(--yellow); color: var(--navy); }
+#hand-count { right: 150px; }
+
+/* No middle lane: Your chances, turn info and Gary's status sit at the top of the Your move panel. */
+#midbar { min-height: 0 !important; height: 0; padding: 0 !important; margin: 0; background: none !important; border: 0; }
+#turn-box { flex: none; display: flex; flex-direction: column; gap: 4px; padding: 6px 10px; margin: 0 0 8px; border-radius: 10px; background: var(--navy); color: #fff; }
+#turn-box #win-meter { font-size: 13px; font-weight: 700; }
+#turn-box .meter { flex: 1; min-width: 60px; }
+#turn-box #turn-info { font-size: 16px; }
+#turn-box #opp-status { font-size: 12px; white-space: normal; }
+#turn-box #opp-status:empty { display: none; }
+
+/* Turn card: turn number, whose turn, and a big End turn button, on the right of the board between the halves. */
+#turn-card { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); z-index: 8; width: 200px; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 12px; background: rgba(8, 14, 34, .9); color: #fff; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+#turn-card #turn-info { font-size: 16px; text-align: center; white-space: normal; }
+#turn-card #mid-end { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 9px 12px; font-size: 17px; font-weight: 800; border-radius: 10px; }
+#turn-card #mid-end[hidden] { display: none; }
+
+/* Smaller battle area, like a court in the middle of the table. The hand box matches its width.
+   The space on each side holds the turn card (right) and the Game log button. */
+#board { --arena-w: min(100%, max(calc(100% - 460px), calc(var(--card-w) * 7.6 + 120px))); }
+#board > .mat, #board > #midbar, #board > #hand-wrap { width: var(--arena-w); align-self: center; box-sizing: border-box; }
+#board > .mat { background: rgba(255,255,255,.05); border: 2px solid rgba(255,255,255,.22); padding: 0 10px; }
+#board > .mat.opp { border-radius: 16px 16px 0 0; border-bottom-width: 1px; }
+#board > .mat.you { border-radius: 0 0 16px 16px; border-top-width: 1px; }
+#board > #hand-wrap { margin-top: 6px; }
+#hand-count { right: 10px; }
+#board { row-gap: 0 !important; }
+#board > #opp-hand { margin-bottom: 4px; }
+/* Gary's Deck and Discard mirror yours: Discard on top, Deck below. */
+#opp-piles { flex-direction: column-reverse !important; }
+
+/* Game log as a floating card over the board (no side tab); Analysis button bottom left toggles the Your move panel. */
+#board > #log-panel { display: none; position: absolute; right: 12px; bottom: 58px; z-index: 9; width: 320px; max-height: 55%; min-height: 0; flex-direction: column; padding: 10px 12px; border-radius: 12px; background: var(--panel); color: var(--navy); box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+body.log-open #board > #log-panel { display: flex; }
+#board > #log-panel h2 { margin: 0 0 6px; }
+#board > #log-panel #log { flex: 1 1 auto; max-height: none; overflow-y: auto; }
+#btn-analysis { position: absolute; left: 12px; bottom: 10px; z-index: 8; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 10px; padding: 8px 14px; font: inherit; font-size: 14px; font-weight: 800; color: #fff; background: rgba(8, 14, 34, .88); box-shadow: 0 4px 12px rgba(0,0,0,.45); cursor: pointer; }
+#btn-analysis:hover { background: rgba(20, 32, 70, .95); }
+#btn-analysis[aria-pressed="true"] { background: var(--yellow); color: var(--navy); }
+/* Analysis panel floats over the board, bottom left above its button, like the Game log card. */
+@media (min-width: 901px) {
+  #table, body.no-side #table { position: relative; grid-template-columns: minmax(0, 1fr); column-gap: 0; }
+  #table > aside { position: absolute; left: 22px; bottom: 68px; z-index: 9; width: 360px; height: min(640px, calc(100% - 150px)); padding: 0 !important; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.5); transform: none; }
+  #table > aside > .panel { border-radius: 12px; }
+  body.no-side #table > aside { display: none !important; }
+}
+/* Ability shown in a box like an attack. */
+.pw-ex .card-text { margin: 4px 0 0; }
+
+/* More space between Deck and Discard, and between each pile and its label. */
+.mat > .piles { gap: 20px !important; }
+.pile > div:last-child { margin-top: 8px; }
+.prizes > .cap { margin-top: 8px; }
+
+/* Damage counters: one circled number instead of dice. */
+.dmg-badge { position: absolute; top: 14%; right: -10px; z-index: 3; min-width: 34px; height: 34px; padding: 0 5px; box-sizing: border-box; border-radius: 99px; display: grid; place-items: center; font-size: 15px; font-weight: 900; color: #fff; background: radial-gradient(circle at 35% 30%, #ffb347, #e8790c 70%); border: 2px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,.5); text-shadow: 0 1px 1px rgba(0,0,0,.45); pointer-events: none; }
+.dmg-badge.roll { animation: dmgPop .45s ease-out; }
+@keyframes dmgPop { 0% { transform: scale(.4); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }.ic-door-open { --i: url(vendor/lucide/door-open.svg); }
+
+/* Menu dialog: Settings and Decision engine tabs. */
+.ic-menu { --i: url(vendor/lucide/menu.svg); }
+.menu-tabs { display: flex; gap: 6px; margin: 10px 0 2px; padding: 4px; border-radius: 12px; background: rgba(255,255,255,.06); }
+.menu-tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 9px; padding: 9px 12px; font: inherit; font-weight: 800; font-size: 14px; color: rgba(255,255,255,.7); background: transparent; cursor: pointer; }
+.menu-tabs button:hover { color: #fff; background: rgba(255,255,255,.08); }
+.menu-tabs button[aria-selected="true"] { color: var(--navy); background: var(--yellow); }
+.dialog.settings[data-mtab="settings"] [data-pane="engine"], .dialog.settings[data-mtab="engine"] [data-pane="settings"] { display: none; }
+.dialog.settings [data-pane] { border-top: 0 !important; }
+.dialog.settings [data-pane] + [data-pane] { border-top: 1px solid rgba(255,255,255,.08) !important; }
+.dialog.settings[data-mtab="engine"] #eng-title { display: none; }
+/* Turn indicators (Energy / Support): green = still free this turn, grey = used. Not clickable. */
+#turn-pills { display: flex; justify-content: center; gap: 8px; pointer-events: none; }
+#turn-pills[hidden] { display: none; }
+.turn-pill { flex: 1; text-align: center; padding: 3px 8px; border-radius: 999px; font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: #8a93a8; background: rgba(255,255,255,.06); border: 2px solid #5b6478; }
+.turn-pill.on { color: #fff; background: linear-gradient(#2fbf55, #1e9a3f); border-color: #9af0b0; box-shadow: 0 0 8px rgba(60,220,110,.45); }
+.turn-pill[hidden] { display: none; }
+
+/* Damage counters on the board: a panel right of your Active Pokémon, +10 / -10 halves on each target. */
+#ctr-panel { position: fixed; z-index: 60; width: 210px; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px; border-radius: 12px; background: rgba(8, 14, 34, .94); color: #fff; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+#ctr-panel .ctr-help { margin: 0; font-size: 13px; line-height: 1.35; text-align: center; }
+#ctr-panel .ctr-pool { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 86px; height: 86px; border-radius: 50%; background: #f97316; box-shadow: 0 0 0 4px rgba(255,255,255,.85), 0 4px 12px rgba(0,0,0,.4); }
+#ctr-panel .ctr-left { font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 32px; line-height: 1; }
+#ctr-panel .ctr-pool small { font-size: 11px; font-weight: 700; }
+#ctr-panel [data-confirm] { width: 100%; padding: 8px 12px; font-weight: 800; border-radius: 10px; }
+#ctr-panel [data-confirm]:disabled { opacity: .45; cursor: default; }
+.ctr-target .top-card { box-shadow: 0 0 0 3px #f97316, 0 0 14px rgba(249,115,22,.6); border-radius: 8px; }
+.ctr-bar { position: absolute; left: 6%; right: 6%; bottom: 6%; z-index: 9; display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 3px; border-radius: 999px; background: rgba(8, 14, 34, .92); box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+.ctr-bar button { width: 26px; height: 26px; flex: none; border: 0; border-radius: 50%; padding: 0; display: grid; place-items: center; font: 800 18px/1 "Baloo 2", sans-serif; cursor: pointer; color: #1d2b53; background: #ffcb05; }
+.ctr-bar button:hover:not(:disabled) { filter: brightness(1.1); }
+.ctr-bar button:disabled { opacity: .35; cursor: default; }
+.ctr-bar b { flex: 1; text-align: center; color: #fff; font: 800 16px/1 "Baloo 2", sans-serif; }

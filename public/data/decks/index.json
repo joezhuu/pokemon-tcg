@@ -65,7 +65,8 @@
         "pokemon": 16,
         "trainer": 32,
         "energy": 12
-      }
+      },
+      "standard": true
     },
     {
       "key": "c30-umbreon",
@@ -93,7 +94,8 @@
         "pokemon": 17,
         "trainer": 30,
         "energy": 13
-      }
+      },
+      "standard": true
     },
     {
       "key": "me-gengar",
@@ -120,7 +122,8 @@
         "pokemon": 17,
         "trainer": 30,
         "energy": 13
-      }
+      },
+      "standard": false
     },
     {
       "key": "me-diancie",
@@ -147,7 +150,8 @@
         "pokemon": 16,
         "trainer": 30,
         "energy": 14
-      }
+      },
+      "standard": false
     },
     {
       "key": "mel-lucario",
@@ -175,7 +179,8 @@
         "pokemon": 18,
         "trainer": 30,
         "energy": 12
-      }
+      },
+      "standard": true
     },
     {
       "key": "mel-greninja",
@@ -202,7 +207,8 @@
         "pokemon": 17,
         "trainer": 33,
         "energy": 10
-      }
+      },
+      "standard": true
     },
     {
       "key": "sv-marnie",
@@ -229,7 +235,8 @@
         "pokemon": 18,
         "trainer": 28,
         "energy": 14
-      }
+      },
+      "standard": false
     },
     {
       "key": "sv-steven",
@@ -257,7 +264,8 @@
         "pokemon": 16,
         "trainer": 29,
         "energy": 15
-      }
+      },
+      "standard": false
     },
     {
       "key": "svd-meowscarada",
@@ -285,7 +293,8 @@
         "pokemon": 16,
         "trainer": 31,
         "energy": 13
-      }
+      },
+      "standard": false
     },
     {
       "key": "svd-quaquaval",
@@ -312,7 +321,8 @@
         "pokemon": 20,
         "trainer": 28,
         "energy": 12
-      }
+      },
+      "standard": false
     },
     {
       "key": "svd-ninetales",
@@ -339,7 +349,8 @@
         "pokemon": 16,
         "trainer": 31,
         "energy": 13
-      }
+      },
+      "standard": false
     },
     {
       "key": "svd-zapdos",
@@ -367,7 +378,8 @@
         "pokemon": 15,
         "trainer": 32,
         "energy": 13
-      }
+      },
+      "standard": false
     },
     {
       "key": "svd-koraidon",
@@ -395,7 +407,8 @@
         "pokemon": 14,
         "trainer": 32,
         "energy": 14
-      }
+      },
+      "standard": false
     },
     {
       "key": "svd-miraidon",
@@ -424,7 +437,8 @@
         "pokemon": 14,
         "trainer": 32,
         "energy": 14
-      }
+      },
+      "standard": false
     },
     {
       "key": "sv-ampharos",
@@ -451,7 +465,8 @@
         "pokemon": 22,
         "trainer": 20,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "sv-lucario",
@@ -478,7 +493,8 @@
         "pokemon": 22,
         "trainer": 20,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "sv-chien-pao",
@@ -505,7 +521,8 @@
         "pokemon": 22,
         "trainer": 20,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "sv-tinkaton",
@@ -532,7 +549,8 @@
         "pokemon": 22,
         "trainer": 20,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "sv-greninja",
@@ -559,7 +577,8 @@
         "pokemon": 22,
         "trainer": 20,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "sv-kangaskhan",
@@ -586,7 +605,8 @@
         "pokemon": 21,
         "trainer": 21,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "sv-houndoom",
@@ -614,7 +634,8 @@
         "pokemon": 20,
         "trainer": 22,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "sv-melmetal",
@@ -641,7 +662,8 @@
         "pokemon": 19,
         "trainer": 22,
         "energy": 19
-      }
+      },
+      "standard": false
     },
     {
       "key": "svl-miraidon",
@@ -668,7 +690,8 @@
         "pokemon": 14,
         "trainer": 31,
         "energy": 15
-      }
+      },
+      "standard": false
     },
     {
       "key": "svl-gardevoir",
@@ -696,7 +719,8 @@
         "pokemon": 18,
         "trainer": 29,
         "energy": 13
-      }
+      },
+      "standard": false
     },
     {
       "key": "svl-charizard",
@@ -724,7 +748,8 @@
         "pokemon": 20,
         "trainer": 30,
         "energy": 10
-      }
+      },
+      "standard": false
     },
     {
       "key": "svl-dragapult",
@@ -753,7 +778,8 @@
         "pokemon": 21,
         "trainer": 29,
         "energy": 10
-      }
+      },
+      "standard": false
     },
     {
       "key": "svl-mewtwo",
@@ -782,7 +808,8 @@
         "pokemon": 17,
         "trainer": 31,
         "energy": 12
-      }
+      },
+      "standard": true
     },
     {
       "key": "sv-victini",
@@ -809,7 +836,8 @@
         "pokemon": 20,
         "trainer": 22,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "sv-miraidon",
@@ -836,7 +864,8 @@
         "pokemon": 20,
         "trainer": 22,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "sv-tapu-koko",
@@ -863,7 +892,8 @@
         "pokemon": 21,
         "trainer": 21,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "sv-iron-leaves",
@@ -890,7 +920,8 @@
         "pokemon": 21,
         "trainer": 21,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "swsh-rillaboom",
@@ -917,7 +948,8 @@
         "pokemon": 22,
         "trainer": 20,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "swsh-cinderace",
@@ -945,7 +977,8 @@
         "pokemon": 22,
         "trainer": 20,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "swsh-inteleon",
@@ -972,7 +1005,8 @@
         "pokemon": 22,
         "trainer": 20,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "swsh-zacian",
@@ -1000,7 +1034,8 @@
         "pokemon": 22,
         "trainer": 20,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "swsh-zamazenta",
@@ -1027,7 +1062,8 @@
         "pokemon": 22,
         "trainer": 20,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "swsh-darmanitan",
@@ -1055,7 +1091,8 @@
         "pokemon": 22,
         "trainer": 20,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "swsh-sirfetchd",
@@ -1082,7 +1119,8 @@
         "pokemon": 22,
         "trainer": 20,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "swsh-charizard",
@@ -1111,7 +1149,8 @@
         "pokemon": 21,
         "trainer": 21,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "swsh-drednaw",
@@ -1138,7 +1177,8 @@
         "pokemon": 22,
         "trainer": 20,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "swv-venusaur",
@@ -1165,7 +1205,8 @@
         "pokemon": 21,
         "trainer": 21,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "swv-blastoise",
@@ -1192,7 +1233,8 @@
         "pokemon": 21,
         "trainer": 21,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "swv-victini",
@@ -1219,7 +1261,8 @@
         "pokemon": 20,
         "trainer": 22,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "swv-gardevoir",
@@ -1246,7 +1289,8 @@
         "pokemon": 20,
         "trainer": 22,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "swv-rayquaza",
@@ -1275,7 +1319,8 @@
         "pokemon": 21,
         "trainer": 23,
         "energy": 16
-      }
+      },
+      "standard": false
     },
     {
       "key": "swv-noivern",
@@ -1304,7 +1349,8 @@
         "pokemon": 21,
         "trainer": 23,
         "energy": 16
-      }
+      },
+      "standard": false
     },
     {
       "key": "swv-lycanroc",
@@ -1331,7 +1377,8 @@
         "pokemon": 21,
         "trainer": 21,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "swv-corviknight",
@@ -1358,7 +1405,8 @@
         "pokemon": 21,
         "trainer": 21,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "swv-mewtwo",
@@ -1386,7 +1434,8 @@
         "pokemon": 21,
         "trainer": 21,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "swv-melmetal",
@@ -1413,7 +1462,8 @@
         "pokemon": 21,
         "trainer": 21,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "swv-zeraora",
@@ -1440,7 +1490,8 @@
         "pokemon": 21,
         "trainer": 21,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "swv-deoxys",
@@ -1467,7 +1518,8 @@
         "pokemon": 21,
         "trainer": 21,
         "energy": 18
-      }
+      },
+      "standard": false
     },
     {
       "key": "swl-zacian",
@@ -1496,7 +1548,8 @@
         "pokemon": 13,
         "trainer": 36,
         "energy": 11
-      }
+      },
+      "standard": false
     },
     {
       "key": "swl-inteleon",
@@ -1524,7 +1577,8 @@
         "pokemon": 19,
         "trainer": 31,
         "energy": 10
-      }
+      },
+      "standard": false
     },
     {
       "key": "swl-urshifu-rapid",
@@ -1553,7 +1607,8 @@
         "pokemon": 17,
         "trainer": 31,
         "energy": 12
-      }
+      },
+      "standard": false
     },
     {
       "key": "swl-urshifu-single",
@@ -1581,7 +1636,8 @@
         "pokemon": 15,
         "trainer": 33,
         "energy": 12
-      }
+      },
+      "standard": false
     },
     {
       "key": "swl-calyrex-ice",
@@ -1608,7 +1664,8 @@
         "pokemon": 18,
         "trainer": 33,
         "energy": 9
-      }
+      },
+      "standard": false
     },
     {
       "key": "swl-calyrex-shadow",
@@ -1635,7 +1692,8 @@
         "pokemon": 12,
         "trainer": 33,
         "energy": 15
-      }
+      },
+      "standard": false
     },
     {
       "key": "swl-mew",
@@ -1664,7 +1722,8 @@
         "pokemon": 12,
         "trainer": 37,
         "energy": 11
-      }
+      },
+      "standard": false
     },
     {
       "key": "swl-palkia",
@@ -1691,7 +1750,8 @@
         "pokemon": 15,
         "trainer": 36,
         "energy": 9
-      }
+      },
+      "standard": false
     },
     {
       "key": "sm-forest-shadow",
@@ -1718,7 +1778,8 @@
         "pokemon": 28,
         "trainer": 12,
         "energy": 20
-      }
+      },
+      "standard": false
     },
     {
       "key": "sm-roaring-heat",
@@ -1746,7 +1807,8 @@
         "pokemon": 28,
         "trainer": 12,
         "energy": 20
-      }
+      },
+      "standard": false
     },
     {
       "key": "sm-bright-tide",
@@ -1774,7 +1836,8 @@
         "pokemon": 28,
         "trainer": 12,
         "energy": 20
-      }
+      },
+      "standard": false
     },
     {
       "key": "sm-steel-sun",
@@ -1802,7 +1865,8 @@
         "pokemon": 24,
         "trainer": 16,
         "energy": 20
-      }
+      },
+      "standard": false
     },
     {
       "key": "sm-hidden-moon",
@@ -1830,7 +1894,8 @@
         "pokemon": 24,
         "trainer": 16,
         "energy": 20
-      }
+      },
+      "standard": false
     },
     {
       "key": "sm-rock-steady",
@@ -1858,7 +1923,8 @@
         "pokemon": 24,
         "trainer": 16,
         "energy": 20
-      }
+      },
+      "standard": false
     },
     {
       "key": "sm-luminous-frost",
@@ -1886,7 +1952,8 @@
         "pokemon": 25,
         "trainer": 15,
         "energy": 20
-      }
+      },
+      "standard": false
     },
     {
       "key": "sm-destruction-fang",
@@ -1915,7 +1982,8 @@
         "pokemon": 23,
         "trainer": 17,
         "energy": 20
-      }
+      },
+      "standard": false
     },
     {
       "key": "sm-clanging-thunder",
@@ -1944,7 +2012,8 @@
         "pokemon": 22,
         "trainer": 18,
         "energy": 20
-      }
+      },
+      "standard": false
     },
     {
       "key": "sm-mach-strike",
@@ -1973,7 +2042,8 @@
         "pokemon": 24,
         "trainer": 16,
         "energy": 20
-      }
+      },
+      "standard": false
     },
     {
       "key": "sm-imperial-command",
@@ -2000,7 +2070,8 @@
         "pokemon": 24,
         "trainer": 16,
         "energy": 20
-      }
+      },
+      "standard": false
     },
     {
       "key": "sm-tropical-takedown",
@@ -2029,7 +2100,8 @@
         "pokemon": 20,
         "trainer": 20,
         "energy": 20
-      }
+      },
+      "standard": false
     },
     {
       "key": "sm-twilight-rogue",
@@ -2057,7 +2129,8 @@
         "pokemon": 21,
         "trainer": 19,
         "energy": 20
-      }
+      },
+      "standard": false
     },
     {
       "key": "sm-leaf-charge",
@@ -2085,7 +2158,8 @@
         "pokemon": 23,
         "trainer": 17,
         "energy": 20
-      }
+      },
+      "standard": false
     },
     {
       "key": "sm-hydro-fury",
@@ -2113,7 +2187,8 @@
         "pokemon": 22,
         "trainer": 18,
         "energy": 20
-      }
+      },
+      "standard": false
     },
     {
       "key": "sm-storm-caller",
@@ -2141,7 +2216,8 @@
         "pokemon": 20,
         "trainer": 20,
         "energy": 20
-      }
+      },
+      "standard": false
     },
     {
       "key": "sm-blazing-volcano",
@@ -2169,7 +2245,8 @@
         "pokemon": 20,
         "trainer": 21,
         "energy": 19
-      }
+      },
+      "standard": false
     },
     {
       "key": "sm-relentless-flame",
@@ -2197,7 +2274,8 @@
         "pokemon": 22,
         "trainer": 18,
         "energy": 20
-      }
+      },
+      "standard": false
     },
     {
       "key": "sm-torrential-cannon",
@@ -2224,7 +2302,8 @@
         "pokemon": 22,
         "trainer": 18,
         "energy": 20
-      }
+      },
+      "standard": false
     },
     {
       "key": "sm-let-s-play-pikachu",
@@ -2251,7 +2330,8 @@
         "pokemon": 24,
         "trainer": 14,
         "energy": 22
-      }
+      },
+      "standard": false
     },
     {
       "key": "sm-let-s-play-eevee",
@@ -2278,7 +2358,8 @@
         "pokemon": 24,
         "trainer": 14,
         "energy": 22
-      }
+      },
+      "standard": false
     },
     {
       "key": "sm-lightning-loop",
@@ -2305,7 +2386,8 @@
         "pokemon": 24,
         "trainer": 16,
         "energy": 20
-      }
+      },
+      "standard": false
     },
     {
       "key": "sm-battle-mind",
@@ -2334,7 +2416,8 @@
         "pokemon": 24,
         "trainer": 16,
         "energy": 20
-      }
+      },
+      "standard": false
     }
   ],
   "modernGroups": [

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pokémon TCG Academy</title>
+  <title>Ninja Drake Academy</title>
   <link rel="stylesheet" href="vendor/fonts.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="rps.css">
@@ -15,18 +15,15 @@
     <div class="brand" data-tauri-drag-region>
       <img class="logo" src="img/pokemon-logo.svg" alt="Pokémon" data-tauri-drag-region>
       <div class="brand-text" data-tauri-drag-region>
-        <span class="title" data-tauri-drag-region>TCG Academy</span>
+        <span class="title" data-tauri-drag-region>Ninja Drake Academy</span>
         <button class="badge" id="engine-badge"></button>
       </div>
     </div>
     <nav>
-      <div class="lang" role="group" aria-label="Language" data-i18n-aria="ui.language">
-        <button data-lang="en" lang="en" title="English">EN</button><button data-lang="tr" lang="tr" title="Türkçe">TR</button><button data-lang="ja" lang="ja" title="日本語">JA</button><button data-lang="es" lang="es" title="Español">ES</button>
-      </div>
-      <button id="btn-settings" class="icon-btn" data-i18n-title="ui.settings"><i class="ic ic-settings"></i></button>
-      <button id="btn-tour"><i class="ic ic-graduation-cap"></i> <span data-i18n="ui.tour"></span></button>
-      <button id="btn-rules"><i class="ic ic-book-open"></i> <span data-i18n="ui.rules"></span></button>
-      <button id="btn-new"><i class="ic ic-rotate-ccw"></i> <span data-i18n="ui.new"></span></button>
+      <button id="btn-rules" class="icon-btn" data-i18n-title="ui.rules" data-i18n-aria="ui.rules"><i class="ic ic-book-open"></i></button>
+      <button id="btn-settings" class="icon-btn" data-i18n-title="ui.menu" data-i18n-aria="ui.menu"><i class="ic ic-menu"></i></button>
+      <button id="btn-full" class="icon-btn" title="Full screen" aria-label="Full screen"><i class="ic ic-maximize"></i></button>
+      <button id="btn-new" class="icon-btn" data-i18n-title="ui.exit" data-i18n-aria="ui.exit"><i class="ic ic-door-open"></i></button>
     </nav>
   </header>
 
@@ -39,15 +36,18 @@
         <div class="bench" id="opp-bench"></div>
         <div class="piles" id="opp-piles"></div>
       </div>
+      <!-- No middle lane: this empty line between the two halves only anchors the Stadium card. -->
       <div id="midbar">
-        <div id="turn-info"></div>
         <div id="stadium" hidden></div>
-        <div id="opp-status"></div>
-        <div id="win-meter" hidden>
-          <span data-i18n="ui.winChance"></span>
-          <div class="meter"><div id="win-fill"></div></div>
-          <span id="win-label"></span>
+      </div>
+      <!-- Turn card: floats on the right side of the board, between the two halves. -->
+      <div id="turn-card">
+        <div id="turn-info"></div>
+        <div id="turn-pills" hidden>
+          <span id="pill-energy" class="turn-pill"></span>
+          <span id="pill-support" class="turn-pill"></span>
         </div>
+        <button id="mid-end" type="button" hidden>End turn <i class="ic ic-arrow-right"></i></button>
       </div>
       <div class="mat you">
         <div class="prizes" id="you-prizes"></div>
@@ -57,49 +57,61 @@
       </div>
       <div id="hand-wrap">
         <div id="hand"></div>
+        <span id="hand-count" title="Cards in your hand">0</span>
+      </div>
+      <button id="btn-log" type="button" aria-pressed="false"><i class="ic ic-history"></i> <span data-i18n="ui.log"></span></button>
+      <button id="btn-analysis" type="button" aria-pressed="true"><i class="ic ic-brain"></i> <span data-i18n="ui.analysis"></span></button>
+      <div class="panel" id="log-panel">
+        <h2 data-i18n="ui.log"></h2>
+        <div id="log"></div>
       </div>
     </section>
 
-    <aside>
+    <aside data-tab="move">
+      <div class="side-tabs" role="tablist"><button role="tab" data-tab="move" data-i18n="ui.yourMove"></button><button role="tab" data-tab="log" data-i18n="ui.log"></button></div>
       <div class="panel" id="actions-panel">
         <h2 data-i18n="ui.yourMove"></h2>
+        <div id="turn-box">
+          <div id="win-meter" hidden>
+            <span data-i18n="ui.winChance"></span>
+            <div class="meter"><div id="win-fill"></div></div>
+            <span id="win-label"></span>
+          </div>
+          <div id="opp-status"></div>
+        </div>
         <ul id="tips"></ul>
         <div id="actions"></div>
         <div id="end-slot"></div>
         <div id="coach-msg"></div>
       </div>
-      <div class="panel" id="log-panel">
-        <h2 data-i18n="ui.log"></h2>
-        <div id="log"></div>
-      </div>
+
     </aside>
   </main>
 
   <div id="preview" hidden></div>
 
   <div id="settings" class="overlay" hidden>
-    <div class="dialog settings" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="dialog settings" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="settings-title" data-mtab="settings">
       <button class="close" id="settings-close" aria-label="Close" data-i18n-aria="ui.close"><i class="ic ic-x"></i></button>
-      <h2 id="settings-title" data-i18n="ui.settings"></h2>
-      <section class="set-sec">
+      <h2 id="settings-title" data-i18n="ui.menu"></h2>
+      <div class="menu-tabs" role="tablist">
+        <button type="button" role="tab" data-mtab="settings"><i class="ic ic-settings"></i> <span data-i18n="ui.settings"></span></button>
+        <button type="button" role="tab" data-mtab="engine"><i class="ic ic-brain"></i> <span data-i18n="eng.title"></span></button>
+      </div>
+      <section class="set-sec" data-pane="engine">
         <h3 id="eng-title" data-i18n="eng.title"></h3>
         <div id="engine-box"></div>
       </section>
-      <section class="set-sec">
+      <section class="set-sec" data-pane="settings">
         <h3 data-i18n="ui.coach"></h3>
         <label class="set-row"><span data-i18n="ui.rateMoves"></span><input type="checkbox" role="switch" id="opt-coach" checked></label>
         <label class="set-row"><span data-i18n="ui.showHints"></span><input type="checkbox" role="switch" id="opt-hints" checked></label>
       </section>
-      <section class="set-sec">
+      <section class="set-sec" data-pane="settings">
         <h3 data-i18n="ui.display"></h3>
         <label class="set-row"><span data-i18n="ui.animate"></span><input type="checkbox" role="switch" id="opt-anim" checked></label>
-        <div class="set-row">
-          <span id="dice-label"></span>
-          <div class="dice-pick" role="radiogroup" aria-labelledby="dice-label">
-            <label><input type="radio" name="dice" value="pips"><span class="die-slot" data-die="pips" aria-hidden="true"></span><span data-i18n="ui.dicePips"></span></label>
-            <label><input type="radio" name="dice" value="numbers"><span class="die-slot" data-die="numbers" aria-hidden="true"></span><span data-i18n="ui.diceNumbers"></span></label>
-          </div>
-        </div>
+        <label class="set-row"><span data-i18n="ui.evoAnim"></span><input type="checkbox" role="switch" id="opt-evo" checked></label>
+          <label class="set-row"><span data-i18n="ui.oppCardShow"></span><input type="checkbox" role="switch" id="opt-oppcard" checked></label>
       </section>
     </div>
   </div>
@@ -108,9 +120,6 @@
 
   <div id="start" class="overlay start-screen">
     <div class="app-drag" data-tauri-drag-region></div>
-    <div class="lang start-lang" role="group" aria-label="Language" data-i18n-aria="ui.language">
-      <button data-lang="en" lang="en" title="English">EN</button><button data-lang="tr" lang="tr" title="Türkçe">TR</button><button data-lang="ja" lang="ja" title="日本語">JA</button><button data-lang="es" lang="es" title="Español">ES</button>
-    </div>
     <div class="start-wrap">
       <header class="start-hero">
         <img class="set-logo" src="img/set-logo.png" alt="Pokémon Trading Card Game">

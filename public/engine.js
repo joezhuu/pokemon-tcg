@@ -166,8 +166,9 @@ export class Game {
   }
 
   // Ask a player to choose. `en` explains the choice to the decision model.
-  pick(p, kind, title, text, options, { params = {}, en = '' } = {}) {
-    return this.ask(p, { kind, title, text, params, options, en });
+  // `of`: this pick is the first of that many in a row (a card that takes 2 or more): a player's screen shows them all at once.
+  pick(p, kind, title, text, options, { params = {}, en = '', show = null, of = 1 } = {}) {
+    return this.ask(p, { kind, title, text, params, options, en, ...(show ? { show } : {}), ...(of > 1 ? { of } : {}) });
   }
   async pickMon(p, kind, mons, text, params = {}, en = '', ai = (m) => 0) {
     if (!mons.length) return null;
@@ -187,13 +188,34 @@ export class Game {
       { id: 'yes', label: { key: 'opt.yes' }, en: 'Yes.', ai: aiYes }, { id: 'no', label: { key: 'opt.no' }, en: 'No.', ai: 0 }], { params, en });
     return id === 'yes';
   }
-  async pickCard(p, kind, cards, text, params = {}, en = '', { none = false, ai = () => 0, unique = true } = {}) {
-    const list = unique ? uniqueByName(cards) : cards;
+  async pickCard(p, kind, cards, text, params = {}, en = '', { none = false, ai = () => 0, unique = true, look = null, of = 1 } = {}) {
+    // Several picks in a row list every copy, so 2 of the same card can be taken.
+    const list = unique && of <= 1 ? uniqueByName(cards) : cards;
     if (!list.length) return null;
+    // A deck search shows the player the whole deck while choosing.
+    const fromDeck = kind === 'search' && cards.every((c) => p.deck.includes(c));
     const opts = list.map((c) => ({ id: String(c.uid), card: c, ai: ai(c) }));
     if (none) opts.push({ id: 'none', label: { key: 'opt.none' }, en: 'Choose nothing.', ai: -1 });
-    const id = await this.pick(p, kind, 'prompt.gen.title', text, opts, { params, en });
+    const id = await this.pick(p, kind, 'prompt.gen.title', text, opts, { params, en, of, show: look ? look.filter((c) => !p.hand.includes(c)) : fromDeck ? [...p.deck] : null });
     return list.find((c) => String(c.uid) === id) || null;
+  }
+  // One card of each kind (Arven: an Item and a Pokémon Tool). A player's screen shows one box per kind, with its
+  // title, all at once; bots pick one at a time. groups: [{ label, ok, ai?, none? }]. Returns the card (or null) per group.
+  async pickEach(p, groups, text, params = {}, en = '', { from = p.deck, look = null } = {}) {
+    const ctl = this.controllers[p.idx];
+    const lists = groups.map((g) => from.filter(g.ok));
+    if (ctl.chooseGroups && lists.some((l) => l.length)) {
+      const ids = await ctl.chooseGroups(this, p, { kind: 'search', title: 'prompt.gen.title', text, params,
+        groups: groups.map((g, i) => ({ label: g.label, cards: lists[i] })), show: [...(look || from)] });
+      const used = new Set();
+      return lists.map((l) => { const x = l.find((c) => ids.includes(String(c.uid)) && !used.has(c)); if (x) used.add(x); return x || null; });
+    }
+    const out = [];
+    for (let i = 0; i < groups.length; i++) {
+      out.push(await this.pickCard(p, 'search', lists[i].filter((c) => !out.includes(c)), groups[i].text || text, params, en,
+        { none: groups[i].none ?? true, ai: groups[i].ai, look, unique: !look }));
+    }
+    return out;
   }
   async pickNumber(p, kind, max, text, params = {}, en = '', ai = (n) => n) {
     if (max <= 0) return 0;
@@ -911,6 +933,7 @@ export class Game {
         this.learn(this.modern ? 'trainerModern' : 'trainer'); // the Base Set note would teach the wrong limits here
         (p.flags.played ||= []).push(act.card.name); // e.g. Vise Wave: "if you played Nessa from your hand during this turn"
         await this.playTrainer(p, act);
+        await this.hooks.onTrainerDone?.({ p: p.idx, card: act.card });
         break;
       case 'retreat': {
         const a = p.active;
@@ -1153,7 +1176,7 @@ export class Game {
       }
       case 'misty': {
         for (let k = 0; k < 2; k++) {
-          const d = await this.pickCard(p, 'discard', p.hand, 'prompt.q.discardK', { c: C(c), k: k + 1, n: 2 }, 'Choose a card from your hand to discard.', { unique: false, ai: (x) => (x.kind === 'trainer' ? 1 : 0) });
+          const d = await this.pickCard(p, 'discard', p.hand, 'prompt.q.discardK', { c: C(c), k: k + 1, n: 2 }, 'Choose a card from your hand to discard.', { of: 2, unique: false, ai: (x) => (x.kind === 'trainer' ? 1 : 0) });
           if (d) p.discard.push(this.takeFromHand(p, d));
         }
         p.flags.misty = true;
@@ -1177,7 +1200,7 @@ export class Game {
       case 'mistysWrath': {
         const top = p.deck.splice(-7);
         for (let k = 0; k < 2 && top.length; k++) {
-          const pickd = await this.pickCard(p, 'search', top, 'prompt.q.keepK', { c: C(c), k: k + 1, n: 2 }, 'Choose a card to put into your hand; the rest are discarded.', { unique: false, ai: pokeAi });
+          const pickd = await this.pickCard(p, 'search', top, 'prompt.q.keepK', { c: C(c), k: k + 1, n: 2 }, 'Choose a card to put into your hand; the rest are discarded.', { of: 2, look: top, unique: false, ai: pokeAi });
           const x = pickd || top[0];
           top.splice(top.indexOf(x), 1);
           p.hand.push(x);
@@ -1222,7 +1245,7 @@ export class Game {
       }
       case 'maxRevive': {
         for (let k = 0; k < 2; k++) {
-          const d = await this.pickCard(p, 'discard', p.hand.filter((x) => x.kind === 'energy'), 'prompt.q.discardEnergy', { c: C(c), k: k + 1, n: 2 }, 'Choose an Energy card from your hand to discard.', { unique: false });
+          const d = await this.pickCard(p, 'discard', p.hand.filter((x) => x.kind === 'energy'), 'prompt.q.discardEnergy', { c: C(c), k: k + 1, n: 2 }, 'Choose an Energy card from your hand to discard.', { of: 2, unique: false });
           if (d) p.discard.push(this.takeFromHand(p, d));
         }
         const b = await this.pickCard(p, 'revive', p.discard.filter(isBasic), 'prompt.q.revive', { c: C(c) }, 'Choose a Basic Pokémon from your discard pile to put onto your Bench.', { ai: (x) => x.hp });

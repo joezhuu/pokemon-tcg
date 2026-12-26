@@ -3,11 +3,11 @@
 
 export const STRINGS = {
   // ---- UI ----
-  'ui.rules': 'How to play', 'ui.new': 'New game', 'ui.poweredBy': 'local AI · Kev',
+  'ui.rules': 'How to play', 'ui.new': 'New game', 'ui.exit': 'Exit', 'ui.poweredBy': 'local AI · Kev',
   'ui.inspectorHint': 'Hover any card to see it up close.',
   'ui.yourMove': 'Your move', 'ui.coach': 'The Professor', 'ui.rateMoves': 'Rate my moves',
   'ui.showHints': 'Show the Professor’s suggestions before I move', 'ui.coachIdle': 'I’ll review each of your decisions.',
-  'ui.log': 'Game log', 'ui.hand': 'Your hand', 'ui.deck': 'Deck', 'ui.discard': 'Discard', 'ui.prizes': 'Prizes',
+  'ui.log': 'Game log', 'ui.analysis': 'Analysis', 'ui.hand': 'Your hand', 'ui.deck': 'Deck', 'ui.discard': 'Discard', 'ui.prizes': 'Prizes',
   'ui.handCount': 'Hand', 'ui.active': 'Active', 'ui.bench': 'Bench', 'ui.benchEmpty': 'Bench (empty)', 'ui.activeSpot': 'Active Spot',
   'ui.setup': 'Setting up…', 'ui.gameOver': 'Game over', 'ui.turn': 'Turn {n}', 'ui.yourTurn': 'Your turn', 'ui.oppTurn': "Gary's turn",
   'ui.winChance': 'Your chances (Professor):', 'ui.thinking': 'Gary is thinking…', 'ui.waitingOpp': 'Waiting for Gary…',
@@ -83,7 +83,7 @@ export const STRINGS = {
   'coin.o.plus': '+{n} damage', 'coin.o.zero': 'No damage from this coin', 'coin.o.self': '{m} takes {n} damage',
   'coin.o.shield': 'No damage during the next turn', 'coin.o.wake': 'It wakes up', 'coin.o.sleep': 'It stays Asleep',
   'rule.coin': 'Coin flips: many cards say "Flip a coin". Heads and tails each have a 50% chance, and the card tells you what each one does. When a Knock Out matters, a reliable attack is usually better than a lucky one.',
-  'rule.dice': 'Damage counters: each counter is 10 damage. On a real table, players track damage with six-sided dice placed on the Pokémon. Some dice have pips and some have printed numbers; either way a die showing 3 means 30 damage, and past 60 you add a second die. Pick the style you have at home under Damage dice in Settings.',
+  'rule.dice': 'Damage counters: each counter is 10 damage. On a real table, players track damage with six-sided dice placed on the Pokémon. Some dice have pips and some have printed numbers; either way a die showing 3 means 30 damage, and past 60 you add a second die.',
   'win.0': 'very unlikely', 'win.1': 'unlikely', 'win.2': 'even', 'win.3': 'likely', 'win.4': 'very likely',
 
   // ---- Log ----
@@ -212,8 +212,8 @@ export const STRINGS = {
   'deck.blackout': 'Fighting and Water: Machop, Onix and Squirtle, with Hitmonchan.',
   'ui.trainers': 'Trainers', 'ui.energies': 'Energy', 'ui.oppDeck': 'Gary plays:', 'ui.oppRandom': 'Random deck', 'ui.pickFirst': 'Pick a deck',
   'ui.coinSub': 'Heads or tails decides what happens.', 'ui.cancel': 'Cancel',
-  'ui.newConfirm.title': 'Start a new game?', 'ui.newConfirm.text': 'The game in progress will be cancelled and its saved state deleted. This can’t be undone.', 'ui.newConfirm.ok': 'Yes, start a new game',
-  'ui.settings': 'Settings', 'ui.display': 'Display',
+  'ui.newConfirm.title': 'Exit this game?', 'ui.newConfirm.text': 'You will go back to the start screen. The game in progress will end and its saved state will be deleted. This cannot be undone.', 'ui.newConfirm.ok': 'Yes, exit',
+  'ui.settings': 'Settings', 'ui.menu': 'Menu', 'ui.pillEnergy': 'Energy', 'ui.pillSupport': 'Support', 'ui.counterHelp': '{c}: put the damage on your opponent’s Pokémon. Use + and − under each card.', 'ui.counterLeft': 'damage left', 'ui.oppCardShow': 'Show the opponent’s Trainer cards in the middle', 'ui.evoAnim': 'Show evolution animations', 'ui.display': 'Display',
   'group.attack': 'Attack', 'group.energy': 'Energy', 'group.evolve': 'Evolve', 'group.bench': 'Bench', 'group.trainer': 'Trainer cards', 'group.retreat': 'Retreat',
   'ui.tour': 'Tutorial', 'ui.next': 'Next', 'ui.back': 'Back', 'ui.skip': 'Skip tour', 'ui.letsPlay': 'Let’s play!',
   'tour.welcome.t': 'Welcome to the table!',
@@ -230,7 +230,7 @@ export const STRINGS = {
   'tour.piles.b': '<b>Deck</b>: you draw 1 card from it at the start of every turn. If you have to draw and it is empty, you lose.<br><b>Discard pile</b>: used Trainers, discarded Energy and Knocked Out Pokémon go here. The number shows how many cards are in each pile.',
   'tour.opp.t': 'Gary’s side',
   'tour.opp.b': 'This is a mirror of your side: Gary’s Prize cards, Active Pokémon, Bench, deck and discard pile. Your attacks hit <b>Gary’s Active Pokémon</b> (the one closest to the middle).<br><br>Every decision on this side is made by <b>Gary</b>, an AI trainer powered by Kev, a decision model running locally on your computer.',
-  'tour.midbar.t': 'Turn bar',
+  'tour.midbar.t': 'Turn box',
   'tour.midbar.b': 'Shows <b>whose turn it is</b> and the turn number, how many cards Gary holds, what Gary just decided (and how sure it was), and the <b>win meter</b>: the Professor’s estimate of your chances of winning.',
   'tour.moves.t': 'Your move',
   'tour.moves.b': 'Every move you are allowed to make right now is listed here, grouped by type (Attack, Energy, Evolve, Bench, Trainer cards, Retreat). Click one to do it.<ul><li>The tip at the top says what matters right now; open the rest with <b>more tips</b>.</li><li>The <b>Professor</b> rates every move: the percentage and the thin line under it show how good it looks, and the best one is labelled <b>Professor’s pick</b>.</li><li><b>Attacking ends your turn</b>, so do your other moves first. <b>End turn</b> is always at the bottom, and it glows when nothing useful is left.</li><li>Under it, the <b>Professor</b> comments on your last move.</li></ul>',
@@ -398,7 +398,7 @@ export const STRINGS = {
   'prompt.q.searchEnergy': 'Choose a basic Energy card from your deck to put into your hand.',
   'prompt.q.tradeGive': 'Choose a Pokémon card from your hand to shuffle back into your deck.',
   'prompt.q.discard1': 'Choose 1 card from your hand to discard.',
-  'prompt.q.discardK': 'Choose card {k} of {n} to discard from your hand.',
+  'prompt.q.discardN': 'Choose {n} cards to discard from your hand.', 'prompt.q.keepN': 'Choose {n} cards to keep in your hand. The rest are discarded.', 'prompt.q.discardK': 'Choose card {k} of {n} to discard from your hand.',
   'prompt.q.discardEnergy': 'Choose Energy card {k} of {n} to discard from your hand.',
   'prompt.q.discardMore': 'Discard a card from your hand, or choose “Nothing / done” to stop ({n} discarded so far).',
   'prompt.q.drawUpTo': 'How many cards do you want to draw (up to 3)?',
@@ -561,6 +561,7 @@ export const STRINGS = {
   'fx.flipShieldAll': 'Flip a coin. Heads: during the opponent’s next turn, their attacks do nothing at all to it.',
   'fx.timesSelfCountersN': 'Does {n} damage for each damage counter on this Pokémon.',
   // ---- Modern rules: Scarlet & Violet ex Battle Decks and League Battle Decks ----
+  'format.standard': 'Standard', 'format.standard.sub': 'Today\'s tournament cards (regulation marks H, I and J), today\'s rules', 'format.standard.rulesTitle': 'Standard rules at a glance',
   'format.classic': 'Classic', 'format.classic.sub': '1999–2000 cards and rules',
   'format.modern': 'Modern', 'format.modern.sub': 'Mega Evolution, Scarlet & Violet, Sword & Shield and Sun & Moon decks, today’s rules',
   'format.modern.note.plain': 'Modern rules: 1 Supporter per turn, Pokémon Tools stay attached, Pokémon ex give up 2 Prize cards.',
@@ -612,7 +613,7 @@ export const STRINGS = {
   'prompt.q.fromDiscard': 'Choose a card from your discard pile to put into your hand.', 'prompt.q.toDeck': 'Choose a card from your discard pile to shuffle into your deck, or “Nothing / done”.',
   'prompt.q.peekPrize': '{c}: which Prize card do you look at?', 'prompt.q.discardWhichEnergy': 'Which Energy do you discard from {m}?', 'prompt.q.removeWhichEnergy': 'Which Energy do you discard from the opponent’s {m}?', 'prompt.q.fanOfWavesWhich': 'Which Special Energy on {m} goes to the bottom of the opponent’s deck?', 'prompt.q.energyWarpWhich': 'Which Energy moves from {m} to the opponent’s Active Pokémon?', 'prompt.q.attachWhichEnergy': '{c}: which Energy from your discard pile do you attach?', 'prompt.q.discardFromWhich': '{c}: discard a {t} Energy from which Pokémon?', 'prompt.q.drawTo': '{c}: draw until you have {n} cards in your hand?', 'prompt.q.batonWhich': 'Wishful Baton: which basic Energy moves to {m}? (Nothing: stop.)', 'prompt.q.groundingWhich': 'Which basic Energy from {m} do you move?', 'prompt.q.attachToOrKeep': '{c}: attach this Energy to which Pokémon? (Nothing: it is shuffled back into your deck.)', 'prompt.q.attachToOrHand': '{c}: attach this Energy to which Pokémon? (Nothing: it goes into your hand.)', 'prompt.q.attachOrHand': '{c}: attach this Energy to {m}? (No: it goes into your hand.)',
   'prompt.q.attachTo': 'Attach the Energy to which Pokémon?', 'prompt.q.searchSupporter': 'Choose a Supporter card to put into your hand.',
-  'prompt.q.searchTrainer': 'Choose a Trainer card from your deck to put into your hand.', 'prompt.q.searchAny': 'Choose any card from your deck to put into your hand.',
+  'prompt.q.searchTrainer': 'Choose a Trainer card from your deck to put into your hand.', 'prompt.q.searchEach': 'Choose 1 card for each box.', 'prompt.q.searchAny': 'Choose any card from your deck to put into your hand.',
   'prompt.q.energyFromHand': 'Choose an Energy card from your hand.', 'prompt.q.healAll': 'Heal all damage from which of your Pokémon?',
   'prompt.q.healWhich': 'Heal {n} damage from which of your Pokémon?', 'prompt.q.counters': 'Put {n} damage counter(s) on which of your opponent’s Pokémon?',
   'prompt.q.counterK': 'Damage counter {k} of {n}: which of your opponent’s Pokémon gets it?', 'prompt.q.keepOne': 'Choose the card to put into your hand. The other goes to the bottom of your deck.',

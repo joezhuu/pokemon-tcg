@@ -257,7 +257,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         case 'cottonLift': {
           let n = 0;
           for (let k = 0; k < 2; k++) {
-            const en = await this.pickCard(p, 'search', p.deck.filter(basicEnergy), 'prompt.q.searchEnergy', { c: power.name }, 'Choose a basic Energy from your deck.', { none: true, ai: () => 1 });
+            const en = await this.pickCard(p, 'search', p.deck.filter(basicEnergy), 'prompt.q.searchEnergy', { c: power.name }, 'Choose a basic Energy from your deck.', { of: 2, none: true, ai: () => 1 });
             if (!en) break;
             p.hand.push(p.deck.splice(p.deck.indexOf(en), 1)[0]); n++;
           }
@@ -367,7 +367,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       const fromDiscard = async (ok, max, text) => {
         let n = 0;
         for (let k = 0; k < max; k++) {
-          const x = await this.pickCard(p, 'search', p.discard.filter(ok), text, { c: C(c) }, 'Choose a card from your discard pile.', { none: k > 0, unique: false, ai: (y) => (y.kind === 'pokemon' ? 2 : 1) });
+          const x = await this.pickCard(p, 'search', p.discard.filter(ok), text, { c: C(c) }, 'Choose a card from your discard pile.', { of: max, none: k > 0, unique: false, ai: (y) => (y.kind === 'pokemon' ? 2 : 1) });
           if (!x) break;
           p.hand.push(this.pullFromDiscard(p, x)); n++;
         }
@@ -388,6 +388,21 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
           break;
         }
         case 'dawn': {
+          // A player's screen can show the three picks at once (Basic / Stage 1 / Stage 2); bots pick one at a time.
+          const ctl = this.controllers[p.idx];
+          if (ctl.chooseGroups) {
+            const seen = new Set();
+            const groups = [0, 1, 2].map((st) => ({ label: { key: 'stage.' + st },
+              cards: p.deck.filter((y) => y.kind === 'pokemon' && y.stage === st && !seen.has(y.name) && seen.add(y.name)) }));
+            const ids = await ctl.chooseGroups(this, p, { kind: 'search', title: 'prompt.gen.title', text: 'prompt.q.searchPokemon', params: { c: C(c) }, groups, show: [...p.deck] });
+            for (const g of groups) {
+              const x = g.cards.find((y) => ids.includes(String(y.uid)));
+              if (x) p.hand.push(p.deck.splice(p.deck.indexOf(x), 1)[0]);
+            }
+            shuffle(p.deck);
+            L('played');
+            break;
+          }
           for (const st of [0, 1, 2]) await take((y) => y.kind === 'pokemon' && y.stage === st, 'prompt.q.searchPokemon', `Choose a ${['Basic', 'Stage 1', 'Stage 2'][st]} Pokémon.`, { none: true });
           shuffle(p.deck);
           L('played');
@@ -395,7 +410,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         }
         case 'grimsleysMove': {
           const top = p.deck.splice(-7);
-          const x = await this.pickCard(p, 'search', top.filter((y) => isBasic(y) && y.type === 'Darkness'), 'prompt.q.callFamily', { c: C(c) }, 'Choose a Basic Darkness Pokémon to put onto your Bench.', { none: true, unique: false, ai: (y) => y.hp });
+          const x = await this.pickCard(p, 'search', top.filter((y) => isBasic(y) && y.type === 'Darkness'), 'prompt.q.callFamily', { c: C(c) }, 'Choose a Basic Darkness Pokémon to put onto your Bench.', { look: top, none: true, unique: false, ai: (y) => y.hp });
           if (x) top.splice(top.indexOf(x), 1);
           shuffle(top);
           p.deck.unshift(...top);
@@ -403,7 +418,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
           break;
         }
         case 'wondrousPatch': await this.attachFromDiscard(p, p.bench.filter((x) => x.card.type === 'Psychic'), 1, ofType('Psychic'), c.name); break;
-        case 'pokePad': { const x = await take((y) => y.kind === 'pokemon' && !y.ruleBox, 'prompt.q.searchPokemon', 'Choose a Pokémon without a Rule Box.'); shuffle(p.deck); if (x) L('got', { got: p.idx === 0 ? C(x) : { $hidden: true } }); break; }
+        case 'pokePad': { const x = await take((y) => y.kind === 'pokemon' && !y.ruleBox, 'prompt.q.searchPokemon', 'Choose a Pokémon without a Rule Box.', { none: true }); shuffle(p.deck); if (x) L('got', { got: p.idx === 0 ? C(x) : { $hidden: true } }); break; }
         case 'judge': for (const q of [p, o]) { this.shuffleHandIn(q); this.plog(q, 'log.t.newHand', { n: this.draw(q, 4) }); } break;
         case 'specialRedCard': { shuffle(o.hand); o.deck.unshift(...o.hand); o.hand = []; this.plog(o, 'log.t.newHand', { n: this.draw(o, 3) }); break; }
         case 'energySearch': { const x = await take(basicEnergy, 'prompt.q.searchEnergy', 'Choose a basic Energy.', { ai: () => 1 }); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
@@ -431,7 +446,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         case 'ciphermaniac': {
           const picked = [];
           for (let k = 0; k < 2; k++) {
-            const x = await this.pickCard(p, 'search', p.deck.filter((y) => !picked.includes(y)), 'prompt.q.searchAny', { c: C(c) }, 'Choose a card to put on top of your deck.', { unique: false, ai: (y) => (y.ttype === 'supporter' ? 3 : y.kind === 'pokemon' ? 2 : 1) });
+            const x = await this.pickCard(p, 'search', p.deck.filter((y) => !picked.includes(y)), 'prompt.q.searchAny', { c: C(c) }, 'Choose a card to put on top of your deck.', { of: 2, unique: false, ai: (y) => (y.ttype === 'supporter' ? 3 : y.kind === 'pokemon' ? 2 : 1) });
             if (x) picked.push(x);
           }
           for (const x of picked) p.deck.splice(p.deck.indexOf(x), 1);
@@ -443,7 +458,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         case 'explorersGuidance': {
           const top = p.deck.splice(-6).reverse();
           for (let k = 0; k < 2 && top.length; k++) {
-            const x = (await this.pickCard(p, 'search', top, 'prompt.q.keepK', { c: C(c), k: k + 1, n: 2 }, 'Choose a card to keep.', { unique: false, ai: pokeAi })) || top[0];
+            const x = (await this.pickCard(p, 'search', top, 'prompt.q.keepK', { c: C(c), k: k + 1, n: 2 }, 'Choose a card to keep.', { of: 2, look: top, unique: false, ai: pokeAi })) || top[0];
             top.splice(top.indexOf(x), 1);
             p.hand.push(x);
           }
@@ -454,8 +469,10 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         case 'cook': L('heal', { m: p.active.name, n: await this.heal(p.active, 70) }); break;
         case 'secretBox': {
           for (let k = 0; k < 3; k++) await discardOther(k + 1, 3);
+          const kinds = [['item', 'Item'], ['tool', 'Pokémon Tool'], ['supporter', 'Supporter'], ['stadium', 'Stadium']];
+          const got = await this.pickEach(p, kinds.map(([tt, text]) => ({ label: { text }, ok: (y) => y.ttype === tt, ai: () => 1 })), 'prompt.q.searchEach', { c: C(c) }, 'Choose a Trainer card of each kind.');
           let n = 0;
-          for (const tt of ['item', 'tool', 'supporter', 'stadium']) if (await take((y) => y.ttype === tt, 'prompt.q.searchTrainer', `Choose a ${tt} card.`, { none: true, ai: () => 1 })) n++;
+          for (const x of got) if (x) { p.hand.push(p.deck.splice(p.deck.indexOf(x), 1)[0]); n++; }
           shuffle(p.deck);
           L('gotN', { n });
           break;
@@ -463,10 +480,9 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         case 'drayton': {
           const top = p.deck.slice(-7);
           let n = 0;
-          for (const [ok, text] of [[(y) => y.kind === 'pokemon', 'prompt.q.searchPokemon'], [(y) => y.kind === 'trainer', 'prompt.q.searchTrainer']]) {
-            const x = await this.pickCard(p, 'search', top.filter(ok), text, { c: C(c) }, 'Choose a card from the top of your deck.', { none: true, unique: false, ai: pokeAi });
-            if (x) { p.deck.splice(p.deck.indexOf(x), 1); top.splice(top.indexOf(x), 1); p.hand.push(x); n++; }
-          }
+          const got = await this.pickEach(p, [{ label: { text: 'Pokémon' }, ok: (y) => y.kind === 'pokemon', ai: pokeAi }, { label: { text: 'Trainer' }, ok: (y) => y.kind === 'trainer', ai: pokeAi }],
+            'prompt.q.searchEach', { c: C(c) }, 'Choose a Pokémon and a Trainer from the top of your deck.', { from: top, look: top });
+          for (const x of got) if (x) { p.deck.splice(p.deck.indexOf(x), 1); top.splice(top.indexOf(x), 1); p.hand.push(x); n++; }
           shuffle(p.deck);
           L('gotN', { n });
           break;
@@ -488,8 +504,9 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         }
         case 'irisFightingSpirit': await discardOther(1, 1); L('drew', { n: this.draw(p, Math.max(0, 6 - p.hand.length)) }); break;
         case 'irida': {
-          await take((y) => y.kind === 'pokemon' && y.type === 'Water', 'prompt.q.searchPokemon', 'Choose a Water Pokémon.', { none: true });
-          await take((y) => y.ttype === 'item', 'prompt.q.searchTrainer', 'Choose an Item card.', { none: true, ai: (y) => (y.tkind === 'rareCandy' ? 3 : 1) });
+          const got = await this.pickEach(p, [{ label: { text: 'Water Pokémon' }, ok: (y) => y.kind === 'pokemon' && y.type === 'Water', ai: pokeAi },
+            { label: { text: 'Item' }, ok: (y) => y.ttype === 'item', ai: (y) => (y.tkind === 'rareCandy' ? 3 : 1) }], 'prompt.q.searchEach', { c: C(c) }, 'Choose a Water Pokémon and an Item card.');
+          for (const x of got) if (x) p.hand.push(p.deck.splice(p.deck.indexOf(x), 1)[0]);
           shuffle(p.deck);
           L('played');
           break;
@@ -511,8 +528,9 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         }
         case 'hilda': {
           let n = 0;
-          if (await take((y) => y.kind === 'pokemon' && y.stage > 0, 'prompt.q.searchPokemon', 'Choose an Evolution Pokémon.', { none: true })) n++;
-          if (await take((y) => y.kind === 'energy', 'prompt.q.searchEnergyAny', 'Choose an Energy card.', { none: true, ai: (y) => (y.special ? 2 : 1) })) n++;
+          const got = await this.pickEach(p, [{ label: { text: 'Evolution Pokémon' }, ok: (y) => y.kind === 'pokemon' && y.stage > 0, ai: pokeAi },
+            { label: { text: 'Energy' }, ok: (y) => y.kind === 'energy', ai: (y) => (y.special ? 2 : 1) }], 'prompt.q.searchEach', { c: C(c) }, 'Choose an Evolution Pokémon and an Energy card.');
+          for (const x of got) if (x) { p.hand.push(p.deck.splice(p.deck.indexOf(x), 1)[0]); n++; }
           shuffle(p.deck);
           L('gotN', { n });
           break;
@@ -570,7 +588,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         let n = 0;
         for (let k = 0; k < fx.searchPokemonToHand.n; k++) {
           const ok = (y) => y.kind === 'pokemon' && (!fx.searchPokemonToHand.resistance || y.resistance === fx.searchPokemonToHand.resistance);
-          const x = await this.pickCard(p, 'search', p.deck.filter(ok), 'prompt.q.searchPokemon', { c: atk.name }, 'Choose a Pokémon from your deck.', { none: true, ai: (y) => (y.stage > 0 ? 5 : 0) + (y.prizes ? 4 : 0) });
+          const x = await this.pickCard(p, 'search', p.deck.filter(ok), 'prompt.q.searchPokemon', { c: atk.name }, 'Choose a Pokémon from your deck.', { of: fx.searchPokemonToHand.n, none: true, ai: (y) => (y.stage > 0 ? 5 : 0) + (y.prizes ? 4 : 0) });
           if (!x) break;
           p.hand.push(p.deck.splice(p.deck.indexOf(x), 1)[0]); n++;
         }
@@ -593,7 +611,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         const targets = this.allMons(p).filter((x) => tagged(x.card, fx.searchAttachTag.tag));
         for (let k = 0; k < fx.searchAttachTag.n && targets.length; k++) {
           const ok = fx.searchAttachTag.anyEnergy ? (x) => x.kind === 'energy' : basicEnergy; // Energy Mix: any Energy card
-          const en = await this.pickCard(p, 'search', p.deck.filter(ok), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose an Energy card to attach.', { none: true, ai: (x) => (x.special ? 2 : 1) });
+          const en = await this.pickCard(p, 'search', p.deck.filter(ok), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose an Energy card to attach.', { of: fx.searchAttachTag.n, none: true, ai: (x) => (x.special ? 2 : 1) });
           if (!en) break;
           const t = await this.pickMon(p, 'attachTo', targets, 'prompt.q.attachTo', { c: atk.name }, `Attach ${en.name} to which Pokémon?`, (x) => -x.energyTypes.length);
           await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: en });

@@ -67,7 +67,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
         const t = await this.pickMon(q, 'attachTo', q.bench.filter(alive), 'prompt.q.attachTo', { c: 'Wishful Baton' }, 'Wishful Baton: move the basic Energy to which Benched Pokémon?', (x) => -this.energyGap(x) * -1 + (x.card.prizes || 0));
         let n = 0;
         for (let k = 0; k < 3 && m.energy.some(basicEnergy); k++) {
-          const en = await this.pickCard(q, 'search', m.energy.filter(basicEnergy), 'prompt.q.batonWhich', { m: t.name }, `Move which basic Energy to ${t.name}?`, { none: true, ai: () => 1 });
+          const en = await this.pickCard(q, 'search', m.energy.filter(basicEnergy), 'prompt.q.batonWhich', { m: t.name }, `Move which basic Energy to ${t.name}?`, { of: 3, none: true, ai: () => 1 });
           if (!en) break;
           t.energy.push(...m.energy.splice(m.energy.indexOf(en), 1)); n++;
         }
@@ -182,7 +182,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
           counterLog(this, m, 20);
           let n = 0;
           for (let k = 0; k < 2; k++) { // "up to 2"
-            const en = await this.pickCard(p, 'search', p.deck.filter((x) => x.kind === 'energy' && x.energyType === 'Fire' && !x.special), 'prompt.q.searchEnergy', { c: power.name }, 'Choose a Fire Energy to attach.', { none: true, ai: () => 1 });
+            const en = await this.pickCard(p, 'search', p.deck.filter((x) => x.kind === 'energy' && x.energyType === 'Fire' && !x.special), 'prompt.q.searchEnergy', { c: power.name }, 'Choose a Fire Energy to attach.', { of: 2, none: true, ai: () => 1 });
             if (!en) break;
             await this.hooks.onAttach?.({ p: p.idx, mon: m.id, card: en });
             m.energy.push(this.searchDeck(p, en)); n++;
@@ -249,7 +249,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
         case 'searchForFriends': {
           let n = 0;
           for (let i = 0; i < 2; i++) {
-            const x = await this.pickCard(p, 'search', p.discard.filter((y) => y.ttype === 'supporter'), 'prompt.q.fromDiscard', { c: pw }, 'You may put a Supporter from your discard pile into your hand.', { none: i === 0, unique: false, ai: () => 1 }); // you may: then 2
+            const x = await this.pickCard(p, 'search', p.discard.filter((y) => y.ttype === 'supporter'), 'prompt.q.fromDiscard', { c: pw }, 'You may put a Supporter from your discard pile into your hand.', { of: 2, none: i === 0, unique: false, ai: () => 1 }); // you may: then 2
             if (!x) break;
             p.hand.push(this.pullFromDiscard(p, x)); n++;
           }
@@ -266,7 +266,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
       if (k === 'vitalDance') {
         let n = 0;
         for (let i = 0; i < 2; i++) {
-          const x = await this.pickCard(p, 'search', p.deck.filter(basicEnergy), 'prompt.q.searchEnergy', { c: pw }, 'You may take a basic Energy from your deck.', { none: true, ai: () => 1 });
+          const x = await this.pickCard(p, 'search', p.deck.filter(basicEnergy), 'prompt.q.searchEnergy', { c: pw }, 'You may take a basic Energy from your deck.', { of: 2, none: true, ai: () => 1 });
           if (!x) break;
           p.hand.push(this.searchDeck(p, x)); n++;
         }
@@ -277,7 +277,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
       if (k === 'freshSqueezed') {
         let n = 0;
         for (let i = 0; i < 3; i++) {
-          const x = await this.pickCard(p, 'search', p.deck.filter(basicEnergy), 'prompt.q.freshSqueezed', { c: pw }, 'You may discard a basic Energy from your deck.', { none: true, ai: () => 1 });
+          const x = await this.pickCard(p, 'search', p.deck.filter(basicEnergy), 'prompt.q.freshSqueezed', { c: pw }, 'You may discard a basic Energy from your deck.', { of: 3, none: true, ai: () => 1 });
           if (!x) break;
           p.discard.push(this.searchDeck(p, x)); n++;
         }
@@ -386,7 +386,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
         case 'brocksGrit': {
           let n = 0;
           for (let k = 0; k < 6; k++) {
-            const x = await this.pickCard(p, 'search', p.discard.filter((y) => y.kind === 'pokemon' || basicEnergy(y)), 'prompt.q.fromDiscard', { c: C(c) }, 'Choose a card to shuffle back into your deck.', { unique: false, ai: (y) => (y.kind === 'pokemon' ? 2 : 1) }); // 6 cards, or all if fewer
+            const x = await this.pickCard(p, 'search', p.discard.filter((y) => y.kind === 'pokemon' || basicEnergy(y)), 'prompt.q.fromDiscard', { c: C(c) }, 'Choose a card to shuffle back into your deck.', { of: 6, unique: false, ai: (y) => (y.kind === 'pokemon' ? 2 : 1) }); // 6 cards, or all if fewer
             if (!x) break;
             p.deck.push(this.pullFromDiscard(p, x)); n++;
           }
@@ -397,7 +397,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
         case 'cynthia': newHand(p, 6); break;
         case 'energyLoto': {
           const top = p.deck.slice(-7);
-          const x = await this.pickCard(p, 'search', top.filter((y) => y.kind === 'energy'), 'prompt.q.searchEnergyAny', { c: C(c) }, 'Choose an Energy card from the top of your deck.', { none: true, unique: false, ai: () => 1 });
+          const x = await this.pickCard(p, 'search', top.filter((y) => y.kind === 'energy'), 'prompt.q.searchEnergyAny', { c: C(c) }, 'Choose an Energy card from the top of your deck.', { look: top, none: true, unique: false, ai: () => 1 });
           if (x) { p.deck.splice(p.deck.indexOf(x), 1); p.hand.push(x); }
           shuffle(p.deck);
           L(x ? 'got' : 'nothing', { got: x ? C(x) : '' });
@@ -428,7 +428,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
         case 'fisherman': {
           let n = 0;
           for (let k = 0; k < 4; k++) {
-            const x = await this.pickCard(p, 'search', p.discard.filter(basicEnergy), 'prompt.q.fromDiscard', { c: C(c) }, 'Choose a basic Energy from your discard pile.', { unique: false, ai: () => 1 }); // 4, or all if fewer
+            const x = await this.pickCard(p, 'search', p.discard.filter(basicEnergy), 'prompt.q.fromDiscard', { c: C(c) }, 'Choose a basic Energy from your discard pile.', { of: 4, unique: false, ai: () => 1 }); // 4, or all if fewer
             if (!x) break;
             p.hand.push(this.pullFromDiscard(p, x)); n++;
           }
@@ -464,7 +464,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
           let n = 0;
           for (let k = 0; k < 3; k++) {
             if (!(await coin('search'))) continue;
-            const x = await this.pickCard(p, 'search', p.discard.filter((y) => y.kind === 'pokemon' && y.stage > 0), 'prompt.q.fromDiscard', { c: C(c) }, 'Choose an Evolution Pokémon from your discard pile.', { unique: false, ai: (y) => y.stage });
+            const x = await this.pickCard(p, 'search', p.discard.filter((y) => y.kind === 'pokemon' && y.stage > 0), 'prompt.q.fromDiscard', { c: C(c) }, 'Choose an Evolution Pokémon from your discard pile.', { of: 3, unique: false, ai: (y) => y.stage });
             if (x) { p.hand.push(this.pullFromDiscard(p, x)); n++; }
           }
           L('gotN', { n });
@@ -473,7 +473,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
         case 'mallow': {
           const picked = [];
           for (let k = 0; k < 2; k++) {
-            const x = await this.pickCard(p, 'search', p.deck.filter((y) => !picked.includes(y)), 'prompt.q.searchAny', { c: C(c) }, 'Choose a card to put on top of your deck.', { unique: false, ai: (y) => (y.ttype === 'supporter' ? 3 : y.kind === 'pokemon' ? 2 : 1) });
+            const x = await this.pickCard(p, 'search', p.deck.filter((y) => !picked.includes(y)), 'prompt.q.searchAny', { c: C(c) }, 'Choose a card to put on top of your deck.', { of: 2, unique: false, ai: (y) => (y.ttype === 'supporter' ? 3 : y.kind === 'pokemon' ? 2 : 1) });
             if (x) picked.push(x);
           }
           for (const x of picked) p.deck.splice(p.deck.indexOf(x), 1);
@@ -498,7 +498,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
           if (id === 'deck') {
             let n = 0;
             for (let k = 0; k < 3; k++) { // 3 Pokémon (all, if fewer): the player picks which
-              const x = await this.pickCard(p, 'search', p.discard.filter((y) => y.kind === 'pokemon'), 'prompt.q.toDeck', { c: C(c) }, 'Choose a Pokémon to shuffle into your deck.', { unique: false, ai: (y) => y.stage + (y.prizes || 0) });
+              const x = await this.pickCard(p, 'search', p.discard.filter((y) => y.kind === 'pokemon'), 'prompt.q.toDeck', { c: C(c) }, 'Choose a Pokémon to shuffle into your deck.', { of: 3, unique: false, ai: (y) => y.stage + (y.prizes || 0) });
               if (!x) break;
               p.deck.push(this.pullFromDiscard(p, x)); n++;
             }
@@ -551,7 +551,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
           const t = await this.pickMon(p, 'attachTo', this.allMons(p), 'prompt.q.attachTo', { c: C(c) }, 'Attach the Fire Energy to which Pokémon?', (x) => (x === p.active ? 2 : 0) + (x.card.type === 'Fire' ? 2 : 0) - this.energyGap(x) * -1);
           let n = 0;
           for (let k = 0; k < 2; k++) {
-            const en = await this.pickCard(p, 'discard', p.hand.filter((x) => x.kind === 'energy' && x.energyType === 'Fire'), 'prompt.q.energyFromHand', { c: C(c) }, 'Attach a Fire Energy from your hand.', { none: k > 0, unique: false, ai: () => 1 });
+            const en = await this.pickCard(p, 'discard', p.hand.filter((x) => x.kind === 'energy' && x.energyType === 'Fire'), 'prompt.q.energyFromHand', { c: C(c) }, 'Attach a Fire Energy from your hand.', { of: 2, none: k > 0, unique: false, ai: () => 1 });
             if (!en) break;
             await this.attachHandCard(p, en, t); n++;
           }
@@ -668,7 +668,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
       if (fx.searchAnyPerBench) {
         let n = 0;
         for (let k = 0; k < p.bench.length; k++) {
-          const x = await this.pickCard(p, 'search', p.deck, 'prompt.q.searchAny', { c: atk.name }, 'Choose a card from your deck.', { none: true, ai: (y) => (y.ttype === 'supporter' ? 3 : y.kind === 'pokemon' && y.stage > 0 ? 2 : 1) });
+          const x = await this.pickCard(p, 'search', p.deck, 'prompt.q.searchAny', { c: atk.name }, 'Choose a card from your deck.', { of: p.bench.length, none: true, ai: (y) => (y.ttype === 'supporter' ? 3 : y.kind === 'pokemon' && y.stage > 0 ? 2 : 1) });
           if (!x) break;
           p.hand.push(this.searchDeck(p, x)); n++;
         }
@@ -678,7 +678,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
       if (fx.searchAny) {
         let n = 0;
         for (let k = 0; k < fx.searchAny; k++) {
-          const x = await this.pickCard(p, 'search', p.deck, 'prompt.q.searchAny', { c: atk.name }, 'Choose a card from your deck.', { none: true, ai: (y) => (y.ttype === 'supporter' ? 3 : y.kind === 'pokemon' && y.stage > 0 ? 2 : 1) });
+          const x = await this.pickCard(p, 'search', p.deck, 'prompt.q.searchAny', { c: atk.name }, 'Choose a card from your deck.', { of: fx.searchAny, none: true, ai: (y) => (y.ttype === 'supporter' ? 3 : y.kind === 'pokemon' && y.stage > 0 ? 2 : 1) });
           if (!x) break;
           p.hand.push(this.searchDeck(p, x)); n++;
         }
@@ -702,7 +702,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
       if (fx.energyFromDiscard) {
         let n = 0;
         for (let k = 0; k < fx.energyFromDiscard; k++) {
-          const x = await this.pickCard(p, 'search', p.discard.filter(basicEnergy), 'prompt.q.fromDiscard', { c: atk.name }, 'Choose a basic Energy from your discard pile.', { ai: () => 1 });
+          const x = await this.pickCard(p, 'search', p.discard.filter(basicEnergy), 'prompt.q.fromDiscard', { c: atk.name }, 'Choose a basic Energy from your discard pile.', { of: fx.energyFromDiscard, ai: () => 1 });
           if (!x) break;
           p.hand.push(this.pullFromDiscard(p, x)); n++;
         }
@@ -725,7 +725,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
         let n = 0;
         for (let k = 0; k < fx.flipRecoverAny; k++) {
           if (!(await this.flip('attack', { atk: atk.name }, [{ key: 'coin.o.recover', params: {} }, { key: 'coin.o.nothing', params: {} }]))) continue;
-          const x = await this.pickCard(p, 'search', p.discard, 'prompt.q.fromDiscard', { c: atk.name }, 'Choose a card from your discard pile.', { unique: false, ai: (y) => (y.ttype === 'supporter' ? 3 : y.kind === 'pokemon' ? 2 : 1) });
+          const x = await this.pickCard(p, 'search', p.discard, 'prompt.q.fromDiscard', { c: atk.name }, 'Choose a card from your discard pile.', { of: fx.flipRecoverAny, unique: false, ai: (y) => (y.ttype === 'supporter' ? 3 : y.kind === 'pokemon' ? 2 : 1) });
           if (x) { p.hand.push(this.pullFromDiscard(p, x)); n++; }
         }
         this.plog(p, 'log.t.drewN', { n });
@@ -759,7 +759,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
         for (let k = 0; k < fx.shuffleDiscardPokemonType.n; k++) {
           const pool = p.discard.filter(fits);
           const x = pool.length > fx.shuffleDiscardPokemonType.n - k
-            ? await this.pickCard(p, 'search', pool, 'prompt.q.toDeck', { c: atk.name }, 'Choose a Pokémon from your discard pile to shuffle into your deck.', { unique: false, ai: (y) => y.stage + (y.prizes || 0) })
+            ? await this.pickCard(p, 'search', pool, 'prompt.q.toDeck', { c: atk.name }, 'Choose a Pokémon from your discard pile to shuffle into your deck.', { of: fx.shuffleDiscardPokemonType.n, unique: false, ai: (y) => y.stage + (y.prizes || 0) })
             : pool[0];
           if (!x) break;
           p.deck.push(this.pullFromDiscard(p, x)); n++;
@@ -781,9 +781,8 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
         const plan = new Map();
         for (let k = 0; k < n && pool.length; k++) {
           const left = (x) => x.hpLeft - (plan.get(x) || 0);
-          const live = pool.filter((x) => left(x) > 0);
-          if (!live.length) break;
-          const t = await this.pickMon(p, 'counter', live, 'prompt.q.counterK', { c: atk.name, k: k + 1, n }, `Place damage counter ${k + 1} of ${n}.`, (x) => (left(x) <= 10 ? 100 : 0) - left(x) / 10);
+          const live = pool; // counters may go past the HP left (only the Knock Out matters)
+          const t = await this.pickMon(p, 'counter', live, 'prompt.q.counterK', { c: atk.name, k: k + 1, n }, `Place damage counter ${k + 1} of ${n}.`, (x) => (left(x) <= 0 ? -1000 : left(x) <= 10 ? 100 : 0) - left(x) / 10);
           plan.set(t, (plan.get(t) || 0) + 10);
         }
         if (plan.size) { await this.spread(a, [...plan], { counters: true }); this.log('log.countersMany', { list: [...plan].map(([x, k]) => `${x.name} ×${k / 10}`).join(', ') }, 'dmg'); }
@@ -791,7 +790,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
       if (fx.supportersFromDiscard) {
         let n = 0;
         for (let k = 0; k < fx.supportersFromDiscard; k++) {
-          const x = await this.pickCard(p, 'search', p.discard.filter((y) => y.ttype === 'supporter'), 'prompt.q.fromDiscard', { c: atk.name }, 'Choose a Supporter from your discard pile.', { ai: () => 1 });
+          const x = await this.pickCard(p, 'search', p.discard.filter((y) => y.ttype === 'supporter'), 'prompt.q.fromDiscard', { c: atk.name }, 'Choose a Supporter from your discard pile.', { of: fx.supportersFromDiscard, ai: () => 1 });
           if (!x) break;
           p.hand.push(this.pullFromDiscard(p, x)); n++;
         }

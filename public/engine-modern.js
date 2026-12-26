@@ -157,7 +157,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'energyRetrievalM': {
           let n = 0;
           for (let k = 0; k < 2; k++) {
-            const en = await this.pickCard(p, 'search', p.discard.filter(basicEnergy), 'prompt.q.fromDiscard', { c: C(c) }, 'Choose a basic Energy from your discard pile to put into your hand.', { none: k > 0, ai: () => 1 });
+            const en = await this.pickCard(p, 'search', p.discard.filter(basicEnergy), 'prompt.q.fromDiscard', { c: C(c) }, 'Choose a basic Energy from your discard pile to put into your hand.', { of: 2, none: k > 0, ai: () => 1 });
             if (!en) break;
             p.hand.push(this.pullFromDiscard(p, en)); n++;
           }
@@ -177,9 +177,26 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           if (x) await benchFromDeck(x); else shuffle(p.deck);
           break;
         }
-        case 'buddyPoffin':
+        case 'buddyPoffin': {
+          // A player's screen picks both at once (up to 2, any copies); bots pick one at a time below.
+          const ok = (y) => isBasic(y) && y.hp <= 70;
+          const room = Math.min(2, MAX_BENCH - p.bench.length);
+          const ctl = this.controllers[p.idx];
+          if (ctl.chooseMany && room > 0 && p.deck.some(ok)) {
+            const ids = await ctl.chooseMany(this, p, { kind: 'search', title: 'prompt.gen.title', text: 'prompt.q.callFamily', params: { c: C(c) },
+              cards: p.deck.filter(ok), max: room, show: [...p.deck] });
+            for (const id of ids.slice(0, room)) {
+              const x = p.deck.find((y) => String(y.uid) === id && ok(y));
+              if (x && p.bench.length < MAX_BENCH) await benchFromDeck(x);
+            }
+            shuffle(p.deck);
+            break;
+          }
+        }
+        // falls through to the one-at-a-time picks
+        case 'buddyPoffinBot':
           for (let k = 0; k < 2 && p.bench.length < MAX_BENCH; k++) {
-            const x = await this.pickCard(p, 'search', p.deck.filter((y) => isBasic(y) && y.hp <= 70), 'prompt.q.callFamily', { c: C(c) }, 'Choose a Basic Pokémon (70 HP or less) to put onto your Bench.', { none: true, ai: pokeAi });
+            const x = await this.pickCard(p, 'search', p.deck.filter((y) => isBasic(y) && y.hp <= 70), 'prompt.q.callFamily', { c: C(c) }, 'Choose a Basic Pokémon (70 HP or less) to put onto your Bench.', { of: 2, none: true, ai: pokeAi });
             if (!x) break;
             await benchFromDeck(x);
           }
@@ -187,7 +204,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           break;
         case 'ultraBall': {
           for (let k = 0; k < 2; k++) {
-            const d = await this.pickCard(p, 'discard', p.hand, 'prompt.q.discardK', { c: C(c), k: k + 1, n: 2 }, 'Choose a card from your hand to discard.', { unique: false, ai: (x) => (x.kind === 'energy' ? 1 : x.ttype === 'stadium' ? 2 : 0) });
+            const d = await this.pickCard(p, 'discard', p.hand, 'prompt.q.discardK', { c: C(c), k: k + 1, n: 2 }, 'Choose a card from your hand to discard.', { of: 2, unique: false, ai: (x) => (x.kind === 'energy' ? 1 : x.ttype === 'stadium' ? 2 : 0) });
             if (d) p.discard.push(this.takeFromHand(p, d));
           }
           const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'pokemon'), 'prompt.q.searchPokemon', { c: C(c) }, 'Choose a Pokémon from your deck to put into your hand.', { ai: pokeAi });
@@ -197,7 +214,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'greatBall': case 'pokegear': {
           const top = p.deck.slice(-7).reverse();
           const ok = c.tkind === 'greatBall' ? (x) => x.kind === 'pokemon' : (x) => x.ttype === 'supporter';
-          const x = await this.pickCard(p, 'search', top.filter(ok), c.tkind === 'greatBall' ? 'prompt.q.searchPokemon' : 'prompt.q.searchSupporter', { c: C(c) }, 'Choose a card from the top of your deck to put into your hand.', { none: true, unique: false, ai: pokeAi });
+          const x = await this.pickCard(p, 'search', top.filter(ok), c.tkind === 'greatBall' ? 'prompt.q.searchPokemon' : 'prompt.q.searchSupporter', { c: C(c) }, 'Choose a card from the top of your deck to put into your hand.', { look: top, none: true, unique: false, ai: pokeAi });
           if (x) { p.deck.splice(p.deck.indexOf(x), 1); p.hand.push(x); L('got', { got: hide(x) }); } else L('nothing');
           shuffle(p.deck);
           break;
@@ -207,7 +224,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           const ok = c.tkind === 'palPad' ? (x) => x.ttype === 'supporter' : (x) => x.kind === 'pokemon' || basicEnergy(x);
           let n = 0;
           for (let k = 0; k < max; k++) {
-            const x = await this.pickCard(p, 'search', p.discard.filter(ok), 'prompt.q.toDeck', { c: C(c) }, 'Choose a card from your discard pile to shuffle into your deck.', { none: k > 0, unique: false, ai: (y) => (y.kind === 'pokemon' ? 2 : 1) });
+            const x = await this.pickCard(p, 'search', p.discard.filter(ok), 'prompt.q.toDeck', { c: C(c) }, 'Choose a card from your discard pile to shuffle into your deck.', { of: max, none: k > 0, unique: false, ai: (y) => (y.kind === 'pokemon' ? 2 : 1) });
             if (!x) break;
             p.deck.push(this.pullFromDiscard(p, x)); n++;
           }
@@ -230,7 +247,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           if (d) p.discard.push(this.takeFromHand(p, d));
           let n = 0;
           for (let k = 0; k < 2; k++) {
-            const x = await this.pickCard(p, 'search', p.deck.filter(basicEnergy), 'prompt.q.searchEnergy', { c: C(c) }, 'Choose a basic Energy from your deck.', { none: true, ai: () => 1 });
+            const x = await this.pickCard(p, 'search', p.deck.filter(basicEnergy), 'prompt.q.searchEnergy', { c: C(c) }, 'Choose a basic Energy from your deck.', { of: 2, none: true, ai: () => 1 });
             if (!x) break;
             p.hand.push(p.deck.splice(p.deck.indexOf(x), 1)[0]); n++;
           }
@@ -285,10 +302,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'trTransceiver': case 'trPetrel': case 'arven': {
           const want = c.tkind === 'arven' ? [['item', (x) => x.ttype === 'item'], ['tool', (x) => x.ttype === 'tool']]
             : c.tkind === 'trPetrel' ? [['trainer', (x) => x.kind === 'trainer']] : [['supporter', (x) => x.ttype === 'supporter' && x.name.includes('Team Rocket')]];
-          for (const [, ok] of want) {
-            const x = await this.pickCard(p, 'search', p.deck.filter(ok), 'prompt.q.searchTrainer', { c: C(c) }, 'Choose a Trainer card from your deck to put into your hand.', { ai: (y) => (y.tkind === 'rareCandy' ? 3 : y.tkind === 'ultraBall' ? 2 : 1) });
-            if (x) { toHand(x); L('got', { got: C(x) }); }
-          }
+          // Arven: one box for the Item and one for the Pokémon Tool, side by side.
+          const LABEL = { item: 'Item', tool: 'Pokémon Tool', trainer: 'Trainer', supporter: 'Supporter' };
+          const got = await this.pickEach(p, want.map(([k, ok]) => ({ label: { text: LABEL[k] }, ok, none: false, ai: (y) => (y.tkind === 'rareCandy' ? 3 : y.tkind === 'ultraBall' ? 2 : 1) })),
+            want.length > 1 ? 'prompt.q.searchEach' : 'prompt.q.searchTrainer', { c: C(c) }, 'Choose a Trainer card from your deck to put into your hand.');
+          for (const x of got) if (x) { toHand(x); L('got', { got: C(x) }); }
           shuffle(p.deck);
           break;
         }
@@ -297,7 +315,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             : c.tkind === 'clavell' ? [3, (x) => isBasic(x) && x.hp <= 120] : [3, (x) => isBasic(x) && isTR(x)];
           let got = 0;
           for (let k = 0; k < n; k++) {
-            const x = await this.pickCard(p, 'search', p.deck.filter(ok), 'prompt.q.searchPokemon', { c: C(c) }, 'Choose a Pokémon from your deck to put into your hand.', { none: true, ai: pokeAi });
+            const x = await this.pickCard(p, 'search', p.deck.filter(ok), 'prompt.q.searchPokemon', { c: C(c) }, 'Choose a Pokémon from your deck to put into your hand.', { of: n, none: true, ai: pokeAi });
             if (!x) break;
             p.hand.push(p.deck.splice(p.deck.indexOf(x), 1)[0]); got++;
           }
@@ -342,7 +360,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'rika': {
           const top = p.deck.splice(-4).reverse();
           for (let k = 0; k < 2 && top.length; k++) {
-            const x = (await this.pickCard(p, 'search', top, 'prompt.q.keepK', { c: C(c), k: k + 1, n: 2 }, 'Choose a card to put into your hand.', { unique: false, ai: pokeAi })) || top[0];
+            const x = (await this.pickCard(p, 'search', top, 'prompt.q.keepK', { c: C(c), k: k + 1, n: 2 }, 'Choose a card to put into your hand.', { of: 2, look: top, unique: false, ai: pokeAi })) || top[0];
             top.splice(top.indexOf(x), 1);
             p.hand.push(x);
           }
@@ -384,7 +402,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const pool = p.discard.filter(ok);
         if (!pool.length || !targets.length) break;
         const en = upTo || new Set(pool.map((x) => x.name)).size > 1
-          ? await this.pickCard(p, 'search', pool, 'prompt.q.attachWhichEnergy', { c: source }, 'Which Energy from your discard pile do you attach?', { none: upTo, ai: () => 1 })
+          ? await this.pickCard(p, 'search', pool, 'prompt.q.attachWhichEnergy', { c: source }, 'Which Energy from your discard pile do you attach?', { of: n, none: upTo, ai: () => 1 })
           : pool.at(-1);
         if (!en) break;
         const t = await this.pickMon(p, 'attachTo', targets, 'prompt.q.attachTo', { c: source }, `Attach ${en.name} from your discard pile to which Pokémon?`, (x) => (x === p.active ? 2 : 0) - this.energyGap(x) * -1);
@@ -572,7 +590,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'clairvoyantSense': await attachFromHand('Psychic', p.bench); this.plog(p, 'log.t.drewN', { n: this.draw(p, 2) }); break;
         case 'tandemUnit':
           for (let k = 0; k < 2 && p.bench.length < MAX_BENCH; k++) {
-            const x = await this.pickCard(p, 'search', p.deck.filter((y) => isBasic(y) && y.type === 'Lightning'), 'prompt.q.callFamily', { c: power.name }, 'Choose a Basic Lightning Pokémon to put onto your Bench.', { none: true, ai: (y) => y.hp });
+            const x = await this.pickCard(p, 'search', p.deck.filter((y) => isBasic(y) && y.type === 'Lightning'), 'prompt.q.callFamily', { c: power.name }, 'Choose a Basic Lightning Pokémon to put onto your Bench.', { of: 2, none: true, ai: (y) => y.hp });
             if (!x) break;
             p.bench.push(new Mon(this.searchDeck(p, x), this.turn));
             this.plog(p, 'log.bench', { c: C(x) });
@@ -597,7 +615,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'flipTheScript': p.flags.flipScript = true; this.plog(p, 'log.t.drewN', { n: this.draw(p, 3) }); break;
         case 'reconDirective': {
           const top = p.deck.splice(-2).reverse();
-          const x = (await this.pickCard(p, 'search', top, 'prompt.q.keepOne', { c: power.name }, 'Choose the card to put into your hand; the other goes to the bottom of your deck.', { unique: false, ai: (y) => (y.kind === 'trainer' ? 2 : 1) })) || top[0];
+          const x = (await this.pickCard(p, 'search', top, 'prompt.q.keepOne', { c: power.name }, 'Choose the card to put into your hand; the other goes to the bottom of your deck.', { look: top, unique: false, ai: (y) => (y.kind === 'trainer' ? 2 : 1) })) || top[0];
           p.hand.push(x);
           p.deck.unshift(...top.filter((y) => y !== x));
           this.plog(p, 'log.t.drewN', { n: 1 });
@@ -605,7 +623,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         }
         case 'attractCustomers': {
           const top = p.deck.slice(-6);
-          const x = await this.pickCard(p, 'search', top.filter((y) => y.ttype === 'supporter'), 'prompt.q.searchSupporter', { c: power.name }, 'Choose a Supporter from the top of your deck.', { none: true, unique: false, ai: () => 1 });
+          const x = await this.pickCard(p, 'search', top.filter((y) => y.ttype === 'supporter'), 'prompt.q.searchSupporter', { c: power.name }, 'Choose a Supporter from the top of your deck.', { look: top, none: true, unique: false, ai: () => 1 });
           if (x) { p.deck.splice(p.deck.indexOf(x), 1); p.hand.push(x); this.plog(p, 'log.t.got', { c: power.name, got: C(x) }); }
           shuffle(p.deck);
           break;
@@ -698,7 +716,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.callAny && p.bench.length < MAX_BENCH) {
         for (let k = 0; k < fx.callAny.n && p.bench.length < MAX_BENCH; k++) {
           const ok = (y) => isBasic(y) && (!fx.callAny.prefix || y.name.startsWith(fx.callAny.prefix)) && (!fx.callAny.tag || y.tags?.includes(fx.callAny.tag)); // Summoning Sign: Steven's Pokémon only; Keep Calling: Rapid Strike
-          const x = await this.pickCard(p, 'search', p.deck.filter(ok), 'prompt.q.callFamily', { c: atk.name }, 'Choose a Basic Pokémon to put onto your Bench.', { none: true, ai: (y) => y.hp + (y.prizes ? 50 : 0) });
+          const x = await this.pickCard(p, 'search', p.deck.filter(ok), 'prompt.q.callFamily', { c: atk.name }, 'Choose a Basic Pokémon to put onto your Bench.', { of: fx.callAny.n, none: true, ai: (y) => y.hp + (y.prizes ? 50 : 0) });
           if (!x) break;
           await this.benchFromDeck(p, x);
           p.flags.calledNow = true; // Strike and Run: switch only if Pokémon were benched
@@ -716,7 +734,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         let n = 0;
         for (let k = 0; k < fx.searchBasicEnergy.n; k++) {
           const ok = fx.searchBasicEnergy.type ? (x) => x.kind === 'energy' && x.energyType === fx.searchBasicEnergy.type : basicEnergy; // Water Reserve: "Water Energy cards"
-          const en = await this.pickCard(p, 'search', p.deck.filter(ok), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose a basic Energy from your deck.', { none: true, ai: () => 1 });
+          const en = await this.pickCard(p, 'search', p.deck.filter(ok), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose a basic Energy from your deck.', { of: fx.searchBasicEnergy.n, none: true, ai: () => 1 });
           if (!en) break;
           p.hand.push(p.deck.splice(p.deck.indexOf(en), 1)[0]); n++;
         }
@@ -726,7 +744,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.searchAttach && typeof fx.searchAttach === 'object') {
         let n = 0;
         for (let k = 0; k < fx.searchAttach.n; k++) {
-          const en = await this.pickCard(p, 'search', p.deck.filter((x) => basicEnergy(x) && x.energyType === fx.searchAttach.type), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose a basic Energy to attach.', { none: true, ai: () => 1 });
+          const en = await this.pickCard(p, 'search', p.deck.filter((x) => basicEnergy(x) && x.energyType === fx.searchAttach.type), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose a basic Energy to attach.', { of: fx.searchAttach.n, none: true, ai: () => 1 });
           if (!en) break;
           await this.hooks.onAttach?.({ p: p.idx, mon: a.id, card: en });
           a.energy.push(this.searchDeck(p, en)); n++;
@@ -737,7 +755,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         for (let k = 0; k < fx.searchAttachBench.n; k++) {
           // Helping Hand: any basic Energy (the player chooses which).
           const en = fx.searchAttachBench.type ? p.deck.find((x) => basicEnergy(x) && x.energyType === fx.searchAttachBench.type)
-            : await this.pickCard(p, 'search', p.deck.filter(basicEnergy), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose a basic Energy to attach.', { ai: () => 1 });
+            : await this.pickCard(p, 'search', p.deck.filter(basicEnergy), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose a basic Energy to attach.', { of: fx.searchAttachBench.n, ai: () => 1 });
           if (!en) break;
           const t = await this.pickMon(p, 'attachTo', p.bench, 'prompt.q.attachTo', { c: atk.name }, 'Attach the Energy to which Benched Pokémon?', (x) => -this.energyGap(x) * -1);
           await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: en });
@@ -792,10 +810,9 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const plan = new Map();
         for (let k = 0; k < fx.placeCounters.n && pool.length; k++) {
           const left = (x) => x.hpLeft - (plan.get(x) || 0);
-          const live = pool.filter((x) => left(x) > 0);
-          if (!live.length) break;
+          const live = pool; // counters may go past the HP left (only the Knock Out matters)
           const t = await this.pickMon(p, 'counter', live, 'prompt.q.counterK', { c: atk.name, k: k + 1, n: fx.placeCounters.n }, `Place damage counter ${k + 1} of ${fx.placeCounters.n} on which of the opponent's Pokémon?`,
-            (x) => (left(x) <= 10 ? 100 : 0) + (x.card.prizes ? 20 : 0) - left(x) / 10);
+            (x) => (left(x) <= 0 ? -1000 : left(x) <= 10 ? 100 : 0) + (x.card.prizes ? 20 : 0) - left(x) / 10);
           plan.set(t, (plan.get(t) || 0) + 10);
         }
         if (plan.size) {

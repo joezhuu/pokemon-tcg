@@ -76,7 +76,7 @@ deckKeys.forEach((key, i) => {
   DECKS[key] = { name: d.name, group: d.group, format: d.format || 'classic', types: d.types, featured: d.featured, list: Object.fromEntries(d.cards.map((c) => [c.id, c.count])) };
 });
 for (const s of index.modern || [])
-  DECKS[s.key] = { name: s.name, group: s.group, format: 'modern', types: s.types, featured: s.featured.map((f) => f.id), featuredImgs: s.featured.map((f) => f.img), counts: s.counts, lazy: true };
+  DECKS[s.key] = { name: s.name, group: s.group, format: 'modern', standard: !!s.standard, types: s.types, featured: s.featured.map((f) => f.id), featuredImgs: s.featured.map((f) => f.img), counts: s.counts, lazy: true };
 
 // Load a deck's cards if they aren't loaded yet (modern decks). Safe to call for any deck.
 const loading = {};

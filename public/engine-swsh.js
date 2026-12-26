@@ -51,7 +51,7 @@ export function installSwsh(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       const shuffleBack = async (ok, max) => {
         let n = 0;
         for (let k = 0; k < max; k++) {
-          const x = await this.pickCard(p, 'search', p.discard.filter(ok), 'prompt.q.fromDiscard', { c: C(c) }, 'Choose a card from your discard pile to shuffle into your deck.', { none: k > 0, unique: false, ai: (y) => (y.kind === 'pokemon' ? y.stage + 1 : 1) });
+          const x = await this.pickCard(p, 'search', p.discard.filter(ok), 'prompt.q.fromDiscard', { c: C(c) }, 'Choose a card from your discard pile to shuffle into your deck.', { of: max, none: k > 0, unique: false, ai: (y) => (y.kind === 'pokemon' ? y.stage + 1 : 1) });
           if (!x) break;
           p.deck.push(this.pullFromDiscard(p, x)); n++;
         }
@@ -106,7 +106,7 @@ export function installSwsh(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
           let n = 0;
           const ok = (x) => (x.kind === 'pokemon' && x.type === 'Water') || (x.kind === 'energy' && x.energyType === 'Water');
           for (let k = 0; k < 4; k++) {
-            const x = await this.pickCard(p, 'search', p.discard.filter(ok), 'prompt.q.fromDiscard', { c: C(c) }, 'Choose a Water Pokémon or Water Energy card from your discard pile.', { none: k > 0, unique: false, ai: (y) => (y.kind === 'pokemon' ? 2 : 1) });
+            const x = await this.pickCard(p, 'search', p.discard.filter(ok), 'prompt.q.fromDiscard', { c: C(c) }, 'Choose a Water Pokémon or Water Energy card from your discard pile.', { of: 4, none: k > 0, unique: false, ai: (y) => (y.kind === 'pokemon' ? 2 : 1) });
             if (!x) break;
             p.hand.push(this.pullFromDiscard(p, x)); n++;
           }
@@ -175,7 +175,7 @@ export function installSwsh(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       switch (act.pkind) {
         case 'battleSense': {
           const top = p.deck.splice(-3).reverse();
-          const x = await this.pickCard(p, 'search', top, 'prompt.q.keepK', { c: power.name, k: 1, n: 1 }, 'Choose the card to keep; the others are discarded.', { unique: false, ai: (y) => (y.tkind === 'rareCandy' ? 5 : y.ttype === 'supporter' ? 4 : y.kind === 'pokemon' && y.stage > 0 ? 3 : y.kind === 'energy' ? 2 : 1) }) || top[0];
+          const x = await this.pickCard(p, 'search', top, 'prompt.q.keepK', { c: power.name, k: 1, n: 1 }, 'Choose the card to keep; the others are discarded.', { look: top, unique: false, ai: (y) => (y.tkind === 'rareCandy' ? 5 : y.ttype === 'supporter' ? 4 : y.kind === 'pokemon' && y.stage > 0 ? 3 : y.kind === 'energy' ? 2 : 1) }) || top[0];
           top.splice(top.indexOf(x), 1);
           p.hand.push(x);
           p.discard.push(...top);
@@ -241,7 +241,7 @@ export function installSwsh(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         (!fx.bounceDefEnergy.may || (await this.yesNo(p, 'prompt.q.bounceEnergy', { c: atk.name, m: d.name, n: fx.bounceDefEnergy.n }, `Put up to ${fx.bounceDefEnergy.n} Energy attached to ${d.name} into the opponent's hand?`, 1)))) {
         let n = 0;
         for (let k = 0; k < fx.bounceDefEnergy.n && d.energy.length; k++) {
-          const en = await this.pickCard(p, 'discard', d.energy, 'prompt.q.bounceWhich', { c: atk.name, m: d.name }, 'Choose an Energy to return to the opponent’s hand.', { none: k > 0, unique: false, ai: (x) => (x.special ? 2 : 1) });
+          const en = await this.pickCard(p, 'discard', d.energy, 'prompt.q.bounceWhich', { c: atk.name, m: d.name }, 'Choose an Energy to return to the opponent’s hand.', { of: fx.bounceDefEnergy.n, none: k > 0, unique: false, ai: (x) => (x.special ? 2 : 1) });
           if (!en) break;
           o.hand.push(...d.energy.splice(d.energy.indexOf(en), 1)); n++;
         }

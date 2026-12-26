@@ -172,7 +172,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
         }
         case 'stellarWish': {
           const top = p.deck.splice(-5);
-          const x = await this.pickCard(p, 'search', top.filter((y) => y.kind === 'trainer'), 'prompt.q.searchTrainer', { c: power.name }, 'Choose a Trainer card to keep.', { none: true, unique: false, ai: (y) => (y.ttype === 'supporter' ? 3 : y.tkind === 'quickBall' ? 2 : 1) });
+          const x = await this.pickCard(p, 'search', top.filter((y) => y.kind === 'trainer'), 'prompt.q.searchTrainer', { c: power.name }, 'Choose a Trainer card to keep.', { look: top, none: true, unique: false, ai: (y) => (y.ttype === 'supporter' ? 3 : y.tkind === 'quickBall' ? 2 : 1) });
           if (x) { top.splice(top.indexOf(x), 1); p.hand.push(x); }
           p.deck.push(...top);
           shuffle(p.deck);
@@ -261,7 +261,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
         const n = k === 'shadyDealings2' ? 2 : 1;
         let got = 0;
         for (let i = 0; i < n; i++) {
-          const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'trainer'), 'prompt.q.searchTrainer', { c: pw }, 'Choose a Trainer card from your deck.', { none: true, ai: (y) => (y.ttype === 'supporter' ? 3 : y.tkind === 'quickBall' || y.tkind === 'rareCandy' ? 2 : 1) });
+          const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'trainer'), 'prompt.q.searchTrainer', { c: pw }, 'Choose a Trainer card from your deck.', { of: n, none: true, ai: (y) => (y.ttype === 'supporter' ? 3 : y.tkind === 'quickBall' || y.tkind === 'rareCandy' ? 2 : 1) });
           if (!x) break;
           p.hand.push(this.searchDeck(p, x)); got++;
         }
@@ -288,7 +288,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
       if (k === 'cruelCharge') {
         let n = 0;
         for (let i = 0; i < 2; i++) {
-          const en = await this.pickCard(p, 'discard', p.hand.filter(ofType('Psychic')), 'prompt.q.energyFromHand', { c: pw }, 'You may attach a basic Psychic Energy from your hand to this Pokémon.', { none: true, unique: false, ai: () => 1 });
+          const en = await this.pickCard(p, 'discard', p.hand.filter(ofType('Psychic')), 'prompt.q.energyFromHand', { c: pw }, 'You may attach a basic Psychic Energy from your hand to this Pokémon.', { of: 2, none: true, unique: false, ai: () => 1 });
           if (!en) break;
           await this.attachHandCard(p, en, m); n++;
         }
@@ -416,7 +416,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
       const benchBasics = async (max) => {
         let n = 0;
         for (let k = 0; k < max && p.bench.length < MAX_BENCH; k++) {
-          const x = await this.pickCard(p, 'search', p.deck.filter(isBasic), 'prompt.q.callFamily', { c: C(c) }, 'Choose a Basic Pokémon to put onto your Bench.', { none: true, ai: (y) => y.hp + (y.prizes ? 30 : 0) });
+          const x = await this.pickCard(p, 'search', p.deck.filter(isBasic), 'prompt.q.callFamily', { c: C(c) }, 'Choose a Basic Pokémon to put onto your Bench.', { of: max, none: true, ai: (y) => y.hp + (y.prizes ? 30 : 0) });
           if (!x) break;
           await this.benchFromDeck(p, x); n++;
         }
@@ -442,7 +442,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
         case 'milo': {
           let k = 0;
           for (let i = 0; i < 2 && p.hand.length; i++) {
-            const d = await this.pickCard(p, 'discard', p.hand, 'prompt.q.discardK', { c: C(c), k: i + 1, n: 2 }, 'Choose a card to discard (2 cards drawn for each).', { none: i > 0, unique: false, ai: (x) => (x.kind === 'energy' && p.hand.filter((y) => y.kind === 'energy').length > 1 ? 1 : -1) });
+            const d = await this.pickCard(p, 'discard', p.hand, 'prompt.q.discardK', { c: C(c), k: i + 1, n: 2 }, 'Choose a card to discard (2 cards drawn for each).', { of: 2, none: i > 0, unique: false, ai: (x) => (x.kind === 'energy' && p.hand.filter((y) => y.kind === 'energy').length > 1 ? 1 : -1) });
             if (!d) break;
             p.discard.push(this.takeFromHand(p, d)); k++;
           }
@@ -462,7 +462,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
           const top = p.deck.slice(-7);
           let n = 0;
           for (;;) { // "any number of Energy cards you find there"
-            const en = await this.pickCard(p, 'search', top.filter((x) => x.kind === 'energy' && p.deck.includes(x)), 'prompt.q.searchEnergyAny', { c: C(c) }, 'Take an Energy card? (Choose nothing to stop.)', { none: true, unique: false, ai: () => 1 });
+            const en = await this.pickCard(p, 'search', top.filter((x) => x.kind === 'energy' && p.deck.includes(x)), 'prompt.q.searchEnergyAny', { c: C(c) }, 'Take an Energy card? (Choose nothing to stop.)', { look: top, none: true, unique: false, ai: () => 1 });
             if (!en) break;
             p.deck.splice(p.deck.indexOf(en), 1); p.hand.push(en); n++;
           }
@@ -503,11 +503,10 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
           const paid = p.hand.length >= 2 && p.deck.some((x) => x.ttype === 'tool' || (x.kind === 'energy' && x.special)) &&
             (await this.yesNo(p, 'prompt.q.guzmaHala', { c: C(c) }, 'Discard 2 other cards to also take a Pokémon Tool and a Special Energy?', p.hand.length >= 4 ? 1 : -1));
           if (paid) for (let k = 0; k < 2; k++) await discardOther(k + 1, 2);
-          await take((x) => x.ttype === 'stadium', 'prompt.q.searchTrainer', 'Choose a Stadium card.', { none: true, ai: () => 1 });
-          if (paid) {
-            await take((x) => x.ttype === 'tool', 'prompt.q.searchTrainer', 'Choose a Pokémon Tool.', { none: true, ai: () => 1 });
-            await take((x) => x.kind === 'energy' && x.special, 'prompt.q.searchEnergyAny', 'Choose a Special Energy.', { none: true, ai: () => 1 });
-          }
+          const kinds = [{ label: { text: 'Stadium' }, ok: (x) => x.ttype === 'stadium', ai: () => 1 }];
+          if (paid) kinds.push({ label: { text: 'Pokémon Tool' }, ok: (x) => x.ttype === 'tool', ai: () => 1 }, { label: { text: 'Special Energy' }, ok: (x) => x.kind === 'energy' && x.special, ai: () => 1 });
+          const got = await this.pickEach(p, kinds, kinds.length > 1 ? 'prompt.q.searchEach' : 'prompt.q.searchTrainer', { c: C(c) }, 'Choose a card of each kind.');
+          for (const x of got) if (x) p.hand.push(p.deck.splice(p.deck.indexOf(x), 1)[0]);
           shuffle(p.deck);
           L('played');
           break;
@@ -718,7 +717,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
       // Ultimate Ray / Call to Muster: basic Energy from the deck, attached to your Pokémon in any way.
       if (fx.searchAttachAny) {
         for (let k = 0; k < fx.searchAttachAny.n; k++) {
-          const en = await this.pickCard(p, 'search', p.deck.filter(basicEnergy), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose a basic Energy to attach.', { none: true, ai: () => 1 });
+          const en = await this.pickCard(p, 'search', p.deck.filter(basicEnergy), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose a basic Energy to attach.', { of: fx.searchAttachAny.n, none: true, ai: () => 1 });
           if (!en) break;
           const t = await this.pickMon(p, 'attachTo', this.allMons(p), 'prompt.q.attachTo', { c: atk.name }, `Attach ${en.name} to which Pokémon?`, (x) => -this.energyGap(x) * -1);
           await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: en });
@@ -775,7 +774,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
       if (fx.peekOppTop && o.deck.length) this.plog(p, 'log.peekTop', { x: p.idx === 0 ? C(o.deck[o.deck.length - 1]) : { $hidden: true } });
       if (fx.searchStadium) { // "up to N" (true: 1)
         for (let k = 0; k < (fx.searchStadium === true ? 1 : fx.searchStadium); k++) {
-          const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.ttype === 'stadium'), 'prompt.q.searchTrainer', { c: atk.name }, 'Choose a Stadium card.', { none: true, ai: () => 1 });
+          const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.ttype === 'stadium'), 'prompt.q.searchTrainer', { c: atk.name }, 'Choose a Stadium card.', { of: (fx.searchStadium === true ? 1 : fx.searchStadium), none: true, ai: () => 1 });
           if (!x) break;
           p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.t.got', { c: atk.name, got: C(x) });
         }

@@ -48,8 +48,6 @@ function applyStaticText() {
   $('#rules-body').innerHTML = RULES_HTML[getLang()].replace('{classic}', counts.classic).replace('{modern}', counts.modern); // deck counts stay right as decks are added
   const slot = $('#rules-body [data-dice-chart]');
   if (slot) slot.innerHTML = diceChart();
-  $('#dice-label').textContent = t('ui.diceStyle').replace(/\s*[:：]\s*$/, ''); // a row label, not a prompt
-  document.querySelectorAll('input[name="dice"]').forEach((r) => { r.checked = r.value === diceStyle; });
 }
 
 // ---------------- Board rendering ----------------
@@ -93,9 +91,8 @@ function diceHtml(m) {
   const dice = [];
   for (let c = m.damage / 10; c > 0; c -= 6) dice.push(Math.min(6, c));
   const roll = changed && $('#opt-anim').checked ? 'roll' : '';
-  return `<div class="dice ${roll}" title="${esc(t('ui.diceTitle', { c: m.damage / 10, n: m.damage }))}">
-    ${dice.map((v) => dieFace(v)).join('')}
-    <span class="dsum">${m.damage}</span></div>`;
+  // Shown as one circled number, like PTCG Live.
+  return `<div class="dmg-badge ${roll}" title="${esc(t('ui.diceTitle', { c: m.damage / 10, n: m.damage }))}">${m.damage}</div>`;
 }
 
 // A die face in the chosen style: pips (like a classic die) or a printed number (like numbered damage dice).
@@ -152,7 +149,22 @@ function moveTo(el, rect, duration, easing = 'cubic-bezier(.3,.7,.3,1)') {
   return sleep(duration);
 }
 
+// Attacks play on the board: the attack name flashes over the attacker, it glows while charging,
+// then lunges at the defending Active (see onHit). No separate cut-in screen.
+let attacking = null; // { from, to } while an attack is being shown
 async function arenaOpen({ p, from, to, atk, type }) {
+  if (!animOn()) return;
+  const attEl = document.querySelector(`[data-mon="${from}"] .top-card`);
+  if (!attEl) return;
+  attacking = { from, to };
+  const r = attEl.getBoundingClientRect();
+  stamp(r, `<span style="background:var(--${type})">${esc(atk)}</span>`, 'atk-stamp', { dy: -r.height * 0.45, dur: 1500 });
+  attEl.style.setProperty('--c', `var(--${type})`);
+  attEl.classList.add('charging-mat');
+  chargeParticles(r, type);
+  await sleep(650);
+}
+async function arenaOpenCutIn({ p, from, to, atk, type }) { // the old cut-in screen, no longer used
   if (!animOn()) return;
   const att = monById(from), def = monById(to);
   const attEl = document.querySelector(`[data-mon="${from}"] .top-card`), defEl = document.querySelector(`[data-mon="${to}"] .top-card`);
@@ -418,21 +430,24 @@ async function onHit({ from, to, n, notes }) {
   if (!target || !targetEl) return;
   const attEl = source && (arena?.cards.get(from) || document.querySelector(`[data-mon="${from}"] .top-card`));
   const type = source?.card.type || 'Colorless';
-  const clash = inArena && arena.cards.has(from);
+  const clash = (inArena && arena.cards.has(from)) || (!!attEl && attacking?.from === from);
   const a = attEl?.getBoundingClientRect(), b = targetEl.getBoundingClientRect();
   const dir = a ? Math.sign(centerOf(b).x - centerOf(a).x) || 1 : 1;
 
   if (clash) {
-    attEl.classList.remove('charging');
-    // Dash: the attacker lunges forward (a long dash for Fighting/Colorless, a short step when firing a projectile).
+    attEl.classList.remove('charging', 'charging-mat');
+    // Dash: the attacker lunges at the target (a long dash for Fighting/Colorless, a short step when firing a projectile).
     const melee = type === 'Fighting' || type === 'Colorless';
-    const dx = (centerOf(b).x - centerOf(a).x) * (melee ? 0.55 : 0.18);
+    const k = melee ? 0.7 : 0.2;
+    const dx = (centerOf(b).x - centerOf(a).x) * k, dy = (centerOf(b).y - centerOf(a).y) * k;
+    const holder = attEl.closest('.mon') || attEl;
+    holder.style.zIndex = 20;
     attEl.animate([
       { transform: 'none' },
-      { transform: `translateX(${-dx * 0.15}px) scale(.97)`, offset: 0.2 },
-      { transform: `translateX(${dx}px) rotate(${dir * 6}deg) scale(1.08)`, offset: 0.55, easing: 'cubic-bezier(.2,.8,.3,1)' },
+      { transform: `translate(${-dx * 0.15}px, ${-dy * 0.15}px) scale(.97)`, offset: 0.2 },
+      { transform: `translate(${dx}px, ${dy}px) rotate(${dir * 6}deg) scale(1.08)`, offset: 0.55, easing: 'cubic-bezier(.2,.8,.3,1)' },
       { transform: 'none' },
-    ], { duration: melee ? 620 : 540, easing: 'ease-in-out' });
+    ], { duration: melee ? 620 : 540, easing: 'ease-in-out' }).finished.then(() => { holder.style.zIndex = ''; });
     await sleep(melee ? 300 : 160);
     if (!notes.includes('miss')) await projectile(type, attEl.getBoundingClientRect(), targetEl.getBoundingClientRect(), dir);
   }
@@ -470,6 +485,12 @@ function koStamp() {
 }
 
 async function arenaClose() {
+  if (attacking) {
+    attacking = null;
+    document.querySelectorAll('.charging-mat').forEach((x) => x.classList.remove('charging-mat'));
+    await sleep(250);
+    render();
+  }
   if (!arena) return;
   const a = arena;
   await sleep(450);
@@ -497,7 +518,7 @@ const TOUR = [
   { id: 'prizes', sel: '#you-prizes' },
   { id: 'piles', sel: '#you-piles' },
   { id: 'opp', sel: '.mat.opp' },
-  { id: 'midbar', sel: '#midbar' },
+  { id: 'midbar', sel: '#turn-card' },
   { id: 'moves', sel: '#actions-panel' },
   { id: 'viewer' },
   { id: 'coach', sel: '#btn-settings' },
@@ -526,6 +547,8 @@ function runTour() {
     };
     function show() {
       const step = TOUR[i], last = i === TOUR.length - 1;
+      if (step.sel === '#log-panel') setLog(true); // the log is a floating card on the board
+      if (step.sel === '#actions-panel') { document.body.classList.remove('no-side'); syncAnalysisBtn(); }
       const target = step.sel && document.querySelector(step.sel);
       el.classList.toggle('no-target', !target);
       tip.innerHTML = `<div class="tour-step">${i + 1} / ${TOUR.length}</div>
@@ -562,11 +585,11 @@ function runTour() {
 // Anime-style evolution: the Pokémon rises to centre stage, the evolution card merges into it, it turns into a
 // glowing silhouette that flickers between the old and new form faster and faster, then a flash reveals the new form.
 async function onEvolve({ p, mon, from, to }) {
-  if (!animOn()) return;
+  if (!animOn() || !$('#opt-evo').checked) return;
   const spotEl = document.querySelector(`[data-mon="${mon}"] .top-card`);
   if (!spotEl) return;
   const home = spotEl.getBoundingClientRect();
-  const handCard = p === 0 ? document.querySelector(`#hand [data-card="${to.uid}"]`) : document.querySelector('#opp-hand .ocard:last-child img');
+  const handCard = p === 0 ? document.querySelector(`#hand [data-uids~="${to.uid}"]`) : document.querySelector('#opp-hand .ocard:last-child img');
   const ov = document.createElement('div');
   ov.className = 'evolve-stage';
   ov.innerHTML = `<div class="ev-rays"></div><div class="ev-glow"></div>
@@ -635,7 +658,7 @@ async function onEvolve({ p, mon, from, to }) {
 // Benching: the card flies from the hand into its new Bench slot (Gary's turns face up on the way).
 function onBench({ p, card }) {
   if (!animOn()) return;
-  const from = p === 0 ? document.querySelector(`#hand [data-card="${card.uid}"]`) : document.querySelector('#opp-hand .ocard:last-child img');
+  const from = p === 0 ? document.querySelector(`#hand [data-uids~="${card.uid}"]`) : document.querySelector('#opp-hand .ocard:last-child img');
   if (!from) return;
   arrivingCards.add(card.uid);
   if (p === 0) from.style.visibility = 'hidden';
@@ -643,9 +666,71 @@ function onBench({ p, card }) {
   track(fly(from, () => document.querySelector(`[data-cuid="${card.uid}"]`) || from, { front: card.img, faceUp: p === 0 }).then(() => reveal(card.uid)));
 }
 
+// Your Item and Supporter cards: the card moves from your hand onto the table, right of your Active Pokémon,
+// and stays there while you search or choose. When the card is done, it moves to your discard pile.
+const inPlay = new Set();
+let tableCard = null;
+const onTable = () => true; // every Trainer you play: Item, Supporter, Tool and Stadium
+async function playOnTable(card) {
+  if (!onTable(card)) return;
+  inspect(null);
+  tableCard?.el.remove();
+  const from = document.querySelector(`#hand [data-uids~="${card.uid}"]`);
+  const el = document.createElement('div');
+  el.className = 'table-card';
+  el.innerHTML = `<img src="${card.img}" alt="${esc(cardName(card))}" draggable="false">`;
+  inspectables.set('t' + card.uid, card);
+  el.dataset.inspect = 't' + card.uid;
+  placeTableCard(el);
+  document.body.append(el);
+  tableCard = { el, card };
+  inPlay.add(card.uid);
+  // The flight starts from the card in your hand, then the hand is redrawn without it.
+  const flight = from && animOn() ? (el.style.visibility = 'hidden', fly(from, el, { front: card.img, faceUp: true })) : null;
+  render(); // the card leaves the hand now, and is not in the discard pile yet
+  if (flight) { await Promise.race([flight, sleep(900)]); el.style.visibility = ''; }
+}
+function placeTableCard(el) {
+  const act = document.querySelector('#you-active');
+  const r = act?.getBoundingClientRect();
+  if (!r) return;
+  const img = act.querySelector('img');
+  const h = img ? img.getBoundingClientRect().height : r.height;
+  el.style.height = `${h}px`;
+  // Halfway between the right end of your Bench and your Deck/Discard, level with the middle of your side.
+  const bench = document.querySelector('#you-bench')?.getBoundingClientRect();
+  const piles = document.querySelector('#you-piles')?.getBoundingClientRect();
+  const top = img ? img.getBoundingClientRect().top : r.top;
+  const cx = bench && piles ? (bench.right + piles.left) / 2 : r.right + h;
+  const cy = bench ? (top + bench.bottom) / 2 : top + h / 2;
+  el.style.left = `${cx - (h * 63 / 88) / 2}px`;
+  el.style.top = `${cy - h / 2}px`;
+}
+addEventListener('resize', () => tableCard && placeTableCard(tableCard.el));
+async function onTrainerDone({ p, card }) {
+  if (p !== 0 || !tableCard || tableCard.card.uid !== card.uid) return;
+  const { el } = tableCard;
+  tableCard = null;
+  inPlay.delete(card.uid);
+  // Where the card ends up: the discard pile (Items, Supporters), the Stadium spot, or the Pokémon holding the Tool.
+  const me = game?.players[0];
+  const holder = me && [me.active, ...me.bench].find((m) => m?.tools?.some((x) => x.card.uid === card.uid));
+  const pile = me?.discard.includes(card) ? document.querySelector('#you-piles [data-pile="discard"]')
+    : game?.stadium?.card === card ? document.querySelector('#stadium')
+    : holder ? document.querySelector(`[data-mon="${holder.id}"]`) : null;
+  if (pile && !pile.hidden && animOn()) {
+    el.style.visibility = 'hidden';
+    await Promise.race([fly(el, pile, { front: card.img, faceUp: true }), sleep(900)]);
+  }
+  render();
+  el.remove();
+}
+function clearTable() { tableCard?.el.remove(); tableCard = null; inPlay.clear(); }
+
 // Gary's Trainer cards: the card flips face up at centre stage with what it does, then goes to the discard pile.
 async function onTrainer({ p, card, label }) {
-  if (p !== 1 || !animOn()) return;
+  if (p === 0) return playOnTable(card);
+  if (p !== 1 || !animOn() || !$('#opt-oppcard').checked) return;
   inspect(null);
   const from = document.querySelector('#opp-hand .ocard:last-child img');
   const k = card.stadium || card.tkind;
@@ -686,7 +771,7 @@ async function onAttach({ p, mon, card }) {
   if (!animOn()) return;
   const dropped = p === 0 && lastDrop && Date.now() - lastDrop.at < 1500 ? lastDrop.rect : null;
   lastDrop = null;
-  const handCard = p === 0 ? document.querySelector(`#hand [data-card="${card.uid}"]`) : document.querySelector('#opp-hand .ocard:last-child img');
+  const handCard = p === 0 ? document.querySelector(`#hand [data-uids~="${card.uid}"]`) : document.querySelector('#opp-hand .ocard:last-child img');
   // A card you just dragged starts its flight where you released it, not back in the hand.
   const from = dropped ? { getBoundingClientRect: () => dropped } : handCard;
   const monEl = document.querySelector(`[data-mon="${mon}"]`);
@@ -759,7 +844,7 @@ function applyEngine(e) {
   const host = $('#start-engine');
   if (!host.querySelector('#start-engine-change')) {
     host.innerHTML = '<small></small><span><b></b> <button class="linkish" id="start-engine-change"></button></span>';
-    $('#start-engine-change').onclick = openSettings;
+    $('#start-engine-change').onclick = () => openSettings('engine');
   }
   host.querySelector('small').textContent = t('ui.engineLabel');
   host.querySelector('b').textContent = engineLabel(e);
@@ -871,7 +956,14 @@ function renderEngineBox() {
 // Going on- or offline changes what Gary can think with (Jev needs the internet).
 for (const ev of ['online', 'offline']) window.addEventListener(ev, () => { if (engine) applyEngine(engine); });
 
-function openSettings() {
+// Menu has two tabs: Settings and Decision engine.
+function setMenuTab(tab) {
+  $('#settings .dialog').dataset.mtab = tab;
+  document.querySelectorAll('.menu-tabs [data-mtab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mtab === tab)));
+}
+document.querySelectorAll('.menu-tabs [data-mtab]').forEach((b) => (b.onclick = () => setMenuTab(b.dataset.mtab)));
+function openSettings(tab) {
+  setMenuTab(tab === 'engine' ? 'engine' : 'settings');
   if ($('#settings').hidden) settingsFrom = document.activeElement;
   $('#settings').hidden = false;
   $('#settings .dialog').focus();
@@ -958,6 +1050,7 @@ function endDrag(cancel = false) {
   const d = drag;
   drag = null;
   if (!d?.started) return;
+  lastDragAt = Date.now();
   document.body.classList.remove('dragging');
   d.zones.forEach((z) => z.el.classList.remove('drop-ok', 'drop-hover', 'drop-weak'));
   const pz = $('#play-zone');
@@ -1013,7 +1106,7 @@ function chooseFromMenu(actions, x, y) {
 document.addEventListener('pointerdown', (e) => {
   const el = e.target.closest('#hand .hcard');
   if (!el || !decision || e.button !== 0) return;
-  const card = inspectables.get('c' + el.dataset.card);
+  const card = actCardFor(inspectables.get('c' + el.dataset.card));
   if (!card) return;
   e.preventDefault();
   drag = { el, card, x0: e.clientX, y0: e.clientY, started: false };
@@ -1156,11 +1249,14 @@ function callCoinStage() {
 
 function prizesHtml(p) {
   const slots = Array.from({ length: PRIZES }, (_, i) => (i < p.prizes.length ? backImg() : '<div class="slot"></div>')).join('');
-  return `${slots}<div class="cap">${esc(t('ui.prizes'))}: ${p.prizes.length}</div>`;
+  // One column of overlapping cards; the count badge and the name sit outside, like Deck and Discard.
+  return `<div class="pz-box">${slots}</div><span class="count">${p.prizes.length}</span><div class="cap">${esc(t('ui.prizes'))}</div>`;
 }
 
 function pilesHtml(p) {
-  const top = p.discard.at(-1);
+  // A Trainer still being played sits on the table, not in the discard pile yet.
+  const disc = p.discard.filter((c) => !inPlay.has(c.uid));
+  const top = disc.at(-1);
   if (top) inspectables.set('d' + p.idx, top);
   // Seen from above: the top card back, a few slightly misaligned cards peeking out from under it,
   // and a shadow that grows with the number of cards left (a thicker deck casts a bigger shadow).
@@ -1172,11 +1268,11 @@ function pilesHtml(p) {
     : '<div class="empty"></div>';
   const tilt = (c) => ((c.uid * 37) % 15) - 7;
   const discard = top
-    ? `<div class="stack discard" data-inspect="d${p.idx}">${p.discard.slice(-3).map((c) =>
+    ? `<div class="stack discard">${disc.slice(-3).map((c) =>
         `<img src="${c.img}" alt="" style="transform: rotate(${tilt(c)}deg)">`).join('')}</div>`
     : '<div class="empty"></div>';
   return `<div class="pile" data-pile="deck">${deck}<span class="count">${p.deck.length}</span><div>${esc(t('ui.deck'))}</div></div>
-    <div class="pile" data-pile="discard">${discard}<span class="count">${p.discard.length}</span><div>${esc(t('ui.discard'))}</div></div>`;
+    <div class="pile" data-pile="discard">${discard}<span class="count">${disc.length}</span><div>${esc(t('ui.discard'))}</div></div>`;
 }
 
 // ---------------- Hand layout and draw animation ----------------
@@ -1278,13 +1374,17 @@ function fly(from, to, { front = null, delay = 0, rot = 0, offsetY = 0, faceUp =
 }
 
 // Where a card currently is on screen: in your hand, or on the board (top of a Pokémon or tucked under one).
-const cardEl = (uid) => document.querySelector(`#hand [data-card="${uid}"]`) || document.querySelector(`[data-cuid="${uid}"]`);
+const cardEl = (uid) => document.querySelector(`#hand [data-uids~="${uid}"]`) || document.querySelector(`[data-cuid="${uid}"]`);
 // Gary's cards still flying into his hand (by position in the fan, 1-based), hidden until they land.
 const oppArriving = new Set();
 
 function reveal(uid) {
   arrivingCards.delete(uid);
-  document.querySelectorAll(`[data-card="${uid}"], [data-cuid="${uid}"]`).forEach((e) => e.classList.remove('arriving'));
+  // A hand card stack (2 of the same name) carries every copy in data-uids: a new copy may not be the first one.
+  document.querySelectorAll(`[data-card="${uid}"], [data-cuid="${uid}"], #hand [data-uids~="${uid}"]`).forEach((e) => {
+    if (e.matches('#hand .hcard') && (e.dataset.uids || '').split(' ').some((u) => arrivingCards.has(Number(u)))) return; // another copy still flying
+    e.classList.remove('arriving');
+  });
 }
 
 function flyNewCards(you, opp, newCards) {
@@ -1298,6 +1398,7 @@ function flyNewCards(you, opp, newCards) {
       if (!from || !target()) { arrivingCards.delete(c.uid); return; }
       const stage = staged && prizeFrom.stage;
       fly(from, target, { front: c.img, delay: i * 120, faceUp: !!staged }).then(() => reveal(c.uid));
+      setTimeout(() => arrivingCards.has(c.uid) && reveal(c.uid), 3000 + i * 120); // never leave a drawn card hidden
       if (stage) closePrizeStage(stage);
     });
     const extra = opp.hand.length - seenOppHand;
@@ -1355,44 +1456,98 @@ function render() {
     <span class="ocount" title="${esc(t('ui.handCount'))}">${n}</span>`;
 
   const newCards = you.hand.filter((c) => !seenHand.has(c.uid));
-  $('#hand').innerHTML = you.hand.map((c) => {
+  // Shown in the same order as a deck search: Pokémon, Supporter, Item, Tool, Stadium, other Trainers, Energy; A-Z inside.
+  // A card you just played sits on the table, so it is not in your hand any more (the engine may not have moved it yet).
+  const handNow = you.hand.filter((c) => !inPlay.has(c.uid));
+  const handSorted = [...handNow].sort((a, b) => cardOrder(a) - cardOrder(b) || cardName(a).localeCompare(cardName(b)));
+  // Copies of the same card share one picture with a count badge; data-uids lists every copy it stands for.
+  const handGroups = [];
+  for (const c of handSorted) {
     inspectables.set('c' + c.uid, c);
-    const arriving = arrivingCards.has(c.uid) || (animateDraws && newCards.includes(c)) ? 'arriving' : '';
-    return `<div class="hcard ${arriving}" data-inspect="c${c.uid}" data-card="${c.uid}"><img src="${c.img}" alt="${esc(cardName(c))}" draggable="false"></div>`;
+    const g = handGroups.find((x) => sameCard(x[0], c));
+    if (g) g.push(c); else handGroups.push([c]);
+  }
+  $('#hand').innerHTML = handGroups.map((g) => {
+    const c = g[0];
+    const arriving = g.some((x) => arrivingCards.has(x.uid) || (animateDraws && newCards.includes(x))) ? 'arriving' : '';
+    return `<div class="hcard ${arriving}" data-inspect="c${c.uid}" data-card="${c.uid}" data-uids="${g.map((x) => x.uid).join(' ')}"><img src="${c.img}" alt="${esc(cardName(c))}" draggable="false">${g.length > 1 ? `<span class="dup-n">×${g.length}</span>` : ''}</div>`;
   }).join('');
-  layoutHand();
-  markPlayable();
-  dropStalePreview();
+  $('#hand-count').textContent = handNow.length;
+  // New cards stay hidden until they land, so the draw animation must run even if a step before it fails.
+  try {
+    layoutHand();
+    markPlayable();
+    ctrDraw?.();
+    dropStalePreview();
+  } catch (err) { console.error('render: hand step failed', err); }
   flyNewCards(you, opp, newCards);
 
   const cur = game.current;
   $('#turn-info').innerHTML = game.phase === 'setup' ? esc(t('ui.setup'))
     : game.winner ? esc(t('ui.gameOver'))
-    : `${esc(t('ui.turn', { n: game.turn }))} · <span class="${cur.idx ? 'opp' : 'you'}">${esc(t(cur.idx ? 'ui.oppTurn' : 'ui.yourTurn'))}</span>${game.modern ? ` <span class="rules-chip" title="${esc(t('format.modern.note.plain'))}">${esc(t('ui.modernBadge'))}</span>` : ''}`;
+    : `${esc(t('ui.turn', { n: game.turn }))} · <span class="${cur.idx ? 'opp' : 'you'}">${esc(t(cur.idx ? 'ui.oppTurn' : 'ui.yourTurn'))}</span>`;
+  // Turn indicators: green while the Energy attach / Supporter is still free this turn, grey once used.
+  const pillsOn = game.phase === 'main' && !game.winner;
+  $('#turn-pills').hidden = !pillsOn;
+  if (pillsOn) {
+    const pe = $('#pill-energy'), ps = $('#pill-support');
+    pe.textContent = t('ui.pillEnergy');
+    ps.textContent = t('ui.pillSupport');
+    pe.classList.toggle('on', !cur.flags.energy);
+    ps.hidden = !game.modern; // Classic rules have no Supporters
+    ps.classList.toggle('on', !cur.flags.supporter && game.turn !== 1);
+  }
   // The Stadium in play sits between the two players.
   const st = game.stadium?.card;
   if (st) inspectables.set('s' + st.uid, st);
   $('#stadium').hidden = !st;
-  $('#stadium').innerHTML = st ? `<img src="${st.img}" alt="" data-inspect="s${st.uid}"><span><small>${icon('landmark')} ${esc(t('ui.stadium'))}</small><b data-inspect="s${st.uid}">${esc(st.name)}</b></span>` : '';
+  // On the side of the player who played it: below the middle lane for you, above it for Gary.
+  $('#stadium').classList.toggle('opp-side', game.stadium?.owner === 1);
+  $('#stadium').innerHTML = st ? `<img src="${st.imgLarge || st.img}" alt="${esc(st.name)}" data-inspect="s${st.uid}">` : ''; // full card, Active size
 }
 
 // Hovering a card shows a large floating preview next to it. It never takes space in the layout, so nothing jumps.
 function inspect(card, reason = null, anchor = null) {
   const pv = $('#preview');
   previewAnchor = card ? anchor : null;
-  if (!card) { pv.hidden = true; return; }
+  if (!card) { pv.hidden = true; previewPinned = false; return; }
   // Hovering a Pokémon in play also explains its current state.
   const key = anchor?.dataset.inspect || '';
   const mon = key.startsWith('m') ? monById(Number(key.slice(1))) : null;
   const why = reason ? `<div class="why">${icon('lightbulb')} ${esc(t(reason[0], reason[1]))}</div>` : '';
   pv.innerHTML = `<img src="${card.imgLarge}" alt="${esc(cardName(card))}"><div class="explain">${why}${explainCard(card, mon)}</div>`;
+  pv.classList.remove('live'); // hover panels let the mouse pass through; a click pins and makes it live
   pv.hidden = false;
   if (anchor) placePreview(anchor);
 }
 
+// Click an attack, ability or retreat line in the pinned info panel to play it.
+$('#preview').addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el || !decision) return;
+  const [kind, idx] = el.dataset.act.split(':');
+  const mon = monById(Number(el.dataset.actMon));
+  const acts = actsFor(kind, mon, Number(idx));
+  inspect(null);
+  if (acts.length === 1) return decision.pick(acts[0]);
+  if (acts.length > 1) openModal(() => `<h2>${esc(t('group.' + kind))}</h2>
+    <div class="choice-words">${acts.map((a, i) => `<button class="opt-word" data-i="${i}">${esc(t(a.label.key, a.label.params))}</button>`).join('')}</div>`,
+  (body) => body.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => { closeModal(); decision?.pick(acts[Number(b.dataset.i)]); })), 'sheet');
+});
+
 // ---------------- Plain-language card explanations ----------------
+// A Trainer's printed text without the rule reminder at the bottom of the card
+// ("You may play only 1 Supporter card during your turn.", the Stadium and Tool rules, and older versions of them).
+const RULE_REMINDER = /\s*(You may play (only 1|any number of|as many) (Supporter|Item|Stadium)|You may attach any number of Pok\S{1,2}mon Tools|You can play only one Supporter|This Stadium stays in play)[\s\S]*$/i;
+const OLD_STADIUM = /^\s*(This card stays in play when you play it\. Discard this card if another Stadium card comes into play\.|Attach a Pok\S{1,2}mon Tool to 1 of your Pok\S{1,2}mon that doesn't already have a Pok\S{1,2}mon Tool attached( to it)?\.)\s*/i;
+const trainerText = (card) => (card.text || '').replace(OLD_STADIUM, '').replace(RULE_REMINDER, '').trim();
 // Built from how each card works in the engine, so the explanation always matches what the game does.
 function costText(cost) {
+  // One symbol per Energy, as on the card (two Fire symbols, not "2 Fire"); colorless ones last.
+  const sorted = [...cost.filter((c) => c !== 'Colorless'), ...cost.filter((c) => c === 'Colorless')];
+  return `<span class="cost-icons">${sorted.map((c) => energyIcon(c)).join('')}</span>`;
+}
+function costWords(cost) {
   const counts = {};
   for (const c of cost) counts[c] = (counts[c] || 0) + 1;
   const parts = Object.entries(counts).filter(([k]) => k !== 'Colorless').map(([k, n]) => `${n} ${energyIcon(k)} ${esc(t('type.' + k))}`);
@@ -1668,6 +1823,36 @@ function attackEffects(atk, owner) {
   return out;
 }
 
+// Sorts deck-search cards into groups: Pokémon, Supporter, Item, Pokémon Tool, Stadium, other Trainers, Energy.
+// items: [{ c: card, html }]; returns [[label, items], ...] without empty groups, names A-Z inside each group.
+const CARD_ORDER = ['pokemon', 'supporter', 'item', 'tool', 'stadium', 'trainer', 'energy'];
+function cardOrder(c) {
+  const k = c.kind === 'trainer' ? (['supporter', 'item', 'tool', 'stadium'].includes(c.ttype) ? c.ttype : 'trainer') : c.kind === 'energy' ? 'energy' : 'pokemon';
+  return CARD_ORDER.indexOf(k);
+}
+function searchGroups(items) {
+  const groups = [['pokemon', 'Pokémon'], ['supporter', 'Supporter'], ['item', 'Item'], ['tool', 'Pokémon Tool'],
+    ['stadium', 'Stadium'], ['trainer', t('group.trainer')], ['energy', t('group.energy')]];
+  const key = (c) => c.kind === 'trainer' ? (['supporter', 'item', 'tool', 'stadium'].includes(c.ttype) ? c.ttype : 'trainer') : c.kind === 'energy' ? 'energy' : 'pokemon';
+  const out = groups.map(([k, label]) => [label, items.filter((x) => key(x.c) === k)
+    .sort((a, b) => cardName(a.c).localeCompare(cardName(b.c)))]).filter(([, list]) => list.length);
+  // The kinds you are searching for come first (e.g. Supporter before Pokémon); the rest keep the order above.
+  const has = ([, list]) => list.some((x) => x.pick);
+  return [...out.filter(has), ...out.filter((g) => !has(g))];
+}
+
+// Moves you can start by clicking them in the info panel: attack (by index), ability, retreat.
+function actsFor(kind, mon, idx) {
+  if (!decision || !mon) return [];
+  return decision.actions.filter((a) => a.kind === kind && (
+    kind === 'attack' ? mon === decision.p.active && a.index === idx
+    : kind === 'power' ? a.target === mon
+    : mon === decision.p.active));
+}
+function actAttr(kind, mon, idx = 0) {
+  return actsFor(kind, mon, idx).length ? `data-act="${kind}:${idx}" data-act-mon="${mon.id}"` : '';
+}
+
 function explainCard(card, mon = null) {
   const L = (k, p) => esc(t(k, p));
   if (card.kind === 'energy') {
@@ -1678,8 +1863,8 @@ function explainCard(card, mon = null) {
     const k = card.stadium || card.tool || card.tkind;
     const kind = card.ttype ? `<p class="ttype">${icon(TTYPE_ICON[card.ttype])} ${t('ttype.' + card.ttype)}</p>` : '';
     const vstar = card.power?.vstar ? `<h4>${icon('star')} ${L('ex.vstar')}: ${esc(card.power.name)}</h4><p>${L('pw.' + card.power.kind)}</p>` : '';
-    const tm = card.attacks?.length ? `<h4>${icon('swords')} ${L('ex.tmAttack')}</h4>${card.attacks.map((a) => `<div class="atk-ex"><div class="atk-name"><b>${esc(a.name)}</b></div><div class="atk-cost">${L('ex.cost')} ${costText(a.cost)}</div>${attackEffects(a).map((x) => `<div class="fx">• ${x}</div>`).join('')}</div>`).join('')}` : '';
-    return `${kind}<h4>${icon('info')} ${L('ex.what')}</h4><p>${L(`tr.${k}.what`)}</p>${vstar}${tm}
+    const tm = card.attacks?.length ? `<h4>${icon('swords')} ${L('ex.tmAttack')}</h4>${card.attacks.map((a) => `<div class="atk-ex"><div class="atk-name"><b>${esc(a.name)}</b></div><div class="atk-cost">${costText(a.cost)}</div>${a.text ? `<div class="card-text">${esc(a.text)}</div>` : ''}</div>`).join('')}` : '';
+    return `${kind}${trainerText(card) ? `<div class="card-text tr-text">${esc(trainerText(card))}</div>` : ''}<h4>${icon('info')} ${L('ex.what')}</h4><p>${L(`tr.${k}.what`)}</p>${vstar}${tm}
       <h4>${icon('lightbulb')} ${L('ex.when')}</h4><p>${L(`tr.${k}.tip`)}</p>`;
   }
   const facts = [
@@ -1689,9 +1874,10 @@ function explainCard(card, mon = null) {
     L('ex.hp', { hp: card.hp, n: card.hp / 10 }),
     card.weakness ? t('ex.weak', { t: '\u0000' }).replace('\u0000', `${energyIcon(card.weakness)} <b>${esc(t('type.' + card.weakness))}</b>`) : L('ex.noWeak'),
     card.resistance ? t('ex.res', { t: '\u0000' }).replace('\u0000', `${energyIcon(card.resistance)} <b>${esc(t('type.' + card.resistance))}</b>`) : L('ex.noRes'),
-    card.retreat ? L('ex.retreat', { n: card.retreat }) : L('ex.retreat0'),
+    actAttr('retreat', mon) ? `<span class="act-click" ${actAttr('retreat', mon)}>${card.retreat ? L('ex.retreat', { n: card.retreat }) : L('ex.retreat0')}</span>`
+      : card.retreat ? L('ex.retreat', { n: card.retreat }) : L('ex.retreat0'),
   ];
-  const attacks = card.attacks.map((a) => {
+  const attacks = card.attacks.map((a, ai) => {
     const dmg = a.fx.timesSelfCounters || a.fx.flipMulti ? '' : a.base ? L('ex.dmg', { n: a.base }) : L('ex.noDmg');
     const fx = attackEffects(a);
     let ready = '';
@@ -1701,10 +1887,9 @@ function explainCard(card, mon = null) {
         ? `<div class="ready no">${icon('x')} ${L('now.missing')} ${costText(miss)}</div>`
         : `<div class="ready yes">${icon('circle-check')} ${L('now.ready')}</div>`;
     }
-    return `<div class="atk-ex"><div class="atk-name"><b>${esc(a.name)}</b>${a.damage ? `<span class="atk-dmg">${esc(a.damage)}</span>` : ''}</div>
-      <div class="atk-cost">${L('ex.cost')} ${costText(a.cost)}</div>
-      ${dmg ? `<div>${dmg}</div>` : ''}${fx.map((x) => `<div class="fx">• ${x}</div>`).join('') || (dmg ? '' : '')}
-      ${!fx.length ? `<div class="fx muted">${L('ex.noFx')}</div>` : ''}${ready}</div>`;
+    return `<div class="atk-ex ${actAttr('attack', mon, ai) ? 'act-click' : ''}" ${actAttr('attack', mon, ai)}><div class="atk-name"><b>${esc(a.name)}</b>${a.damage ? `<span class="atk-dmg">${esc(a.damage)}</span>` : ''}</div>
+      <div class="atk-cost">${costText(a.cost)}</div>
+      ${a.text ? `<div class="card-text">${esc(a.text)}</div>` : ''}${ready}</div>`;
   }).join('');
   let now = '';
   if (mon) {
@@ -1715,17 +1900,28 @@ function explainCard(card, mon = null) {
       ? L('now.energy') + ' ' + Object.entries(counts).map(([k, n]) => `${n} ${energyIcon(k)} ${esc(t('type.' + k))}`).join(' + ')
       : L('now.noEnergy');
     const conds = mon.conditions().map((s) => stx(s)).join(', ');
+    // Tools attached, each with what it does; a changed Retreat Cost is shown as the number it is now.
+    let rc = null;
+    try { rc = owner ? game.retreatCost(owner, mon) : null; } catch { rc = null; }
+    const tools = (mon.tools || []).map((x) => {
+      const k = x.card.tool || x.card.tkind;
+      const what = t(`tr.${k}.what`);
+      return `<div class="now-tool">${icon('wrench')} <b>${esc(cardName(x.card))}</b> attached: ${esc(what && what !== `tr.${k}.what` ? what : x.card.text || '')}</div>`;
+    }).join('');
+    const rcLine = tools && rc != null && rc !== card.retreat ? `<div class="now-tool">Retreat Cost now: <b>${rc}</b></div>` : '';
     now = `<div class="now"><h4>${icon('info')} ${L(owner?.idx === 1 ? 'now.titleOpp' : 'now.title')}</h4>
-      <div>${L('now.hp', { a: mon.hpLeft, b: mon.maxHp })}</div><div>${energy}</div>${conds ? `<div>${L('now.status')} ${conds}</div>` : ''}</div>`;
+      <div>${L('now.hp', { a: mon.hpLeft, b: mon.maxHp })}</div><div>${energy}</div>${conds ? `<div>${L('now.status')} ${conds}</div>` : ''}${tools}${rcLine}</div>`;
   }
   const power = card.power
-    ? `<h4>${icon('sparkles')} ${L(card.power.vstarPower ? 'ex.vstar' : card.power.ability ? 'ex.ability' : 'ex.power')}: ${esc(card.power.name)}</h4><p>${card.powerKind ? L('pw.' + card.powerKind) : esc(card.power.text)}</p>`
+    ? `<h4>${icon('sparkles')} ${L(card.power.vstarPower ? 'ex.vstar' : card.power.ability ? 'ex.ability' : 'ex.power')}</h4><div class="atk-ex pw-ex ${actAttr('power', mon) ? 'act-click' : ''}" ${actAttr('power', mon)}><div class="atk-name"><b>${esc(card.power.name)}</b></div><p class="card-text">${card.power.text ? esc(card.power.text) : card.powerKind ? L('pw.' + card.powerKind) : ''}</p></div>`
     : '';
-  return `${now}<h4>${icon('info')} ${L('ex.what')}</h4><ul class="facts">${facts.map((f) => `<li>${f}</li>`).join('')}</ul>${power}
-    <h4>${icon('swords')} ${L('ex.attacks')}</h4>${attacks}`;
+  return `${now}${power}${card.attacks.length ? `<h4>${icon('swords')} ${L('ex.attacks')}</h4>${attacks}` : ''}
+    <h4>${icon('info')} ${L('ex.what')}</h4><ul class="facts">${facts.map((f) => `<li>${f}</li>`).join('')}</ul>`;
 }
 
 function placePreview(anchor) {
+  // A card that was redrawn is gone from the page: hide the panel instead of drawing it in the top-left corner.
+  if (anchor && !anchor.isConnected) { inspect(null); return; }
   const pv = $('#preview'), r = anchor.getBoundingClientRect(), m = 14;
   const w = pv.offsetWidth, h = pv.offsetHeight;
   // Beside the card if there is room (right first), otherwise above it.
@@ -1739,8 +1935,31 @@ function placePreview(anchor) {
   pv.style.top = `${Math.max(8, Math.min(innerHeight - h - 8, top))}px`;
 }
 
+// Click a discard pile to browse every card in it (yours or Gary's).
+document.addEventListener('click', (e) => {
+  const pile = e.target.closest('.pile[data-pile="discard"]');
+  if (!pile || !game || !$('#modal').hidden) return;
+  const owner = game.players[pile.closest('#opp-piles') ? 1 : 0];
+  if (!owner?.discard.length) return;
+  const cards = owner.discard.filter((c) => !inPlay.has(c.uid));
+  if (!cards.length) return;
+  // One big window: every card once, in the search order, with a copy count. No groups.
+  const stacks = stackCards(cards);
+  stacks.forEach((s) => inspectables.set('c' + s.card.uid, s.card));
+  openModal(() => `<div class="search-actions"><h2 class="sa-title">${esc(t('ui.discard'))} (${cards.length})</h2>
+      <div class="sa-right"><button class="primary" data-close>${esc(t('ui.close'))}</button></div></div>
+    <div class="pk-grid">${stacks.map((s) => stackTile(s, s.cards.length, '')).join('')}</div>`,
+  (body) => body.querySelector('[data-close]').onclick = closeModal, 'sheet big');
+});
+
+// After a click in the search window the clicked card shows no panel until the mouse moves to another card.
+let inspectMute = null;
 document.addEventListener('mouseover', (e) => {
+  return; // Hover shows nothing: right-click opens the info panel.
+  if (previewPinned) return; // a pinned panel stays put while the mouse moves around
   const el = e.target.closest('[data-inspect]');
+  if (inspectMute && el?.dataset.inspect === inspectMute) return;
+  inspectMute = null;
   if (!el || !inspectables.has(el.dataset.inspect)) return;
   const card = inspectables.get(el.dataset.inspect);
   const reason = el.classList.contains('unplayable') && game ? whyNot(card, game.players[0]) : null;
@@ -1754,11 +1973,32 @@ document.addEventListener('load', (e) => { if (e.target.tagName === 'IMG') e.tar
 // The preview must never outlive the card it belongs to: hide it on any click, when the page loses the mouse,
 // and whenever the hovered card is re-rendered or removed (e.g. a choice window closing).
 let previewAnchor = null;
-document.addEventListener('pointerdown', () => inspect(null), true);
-document.addEventListener('mouseleave', () => inspect(null));
-window.addEventListener('blur', () => inspect(null));
+// Hover shows the panel and leaving hides it. A click on a card pins it: it then stays
+// (and can be clicked) until the next click outside the panel.
+let previewPinned = false;
+let lastDragAt = 0;
+document.addEventListener('pointerdown', (e) => {
+  if (e.target.closest?.('#preview')) return;
+  if (previewPinned) { previewPinned = false; inspect(null); }
+}, true);
+// Right-click pins the panel (left-click only plays or picks); it works in search windows too.
+document.addEventListener('contextmenu', (e) => {
+  const el = e.target.closest('[data-inspect]');
+  if (!el || el.closest('#preview') || !inspectables.has(el.dataset.inspect)) return;
+  e.preventDefault();
+  inspectMute = null;
+  const card = inspectables.get(el.dataset.inspect);
+  const reason = el.classList.contains('unplayable') && game ? whyNot(card, game.players[0]) : null;
+  inspect(card, reason, el);
+  previewPinned = true;
+  $('#preview').classList.add('live');
+  $('#preview img')?.addEventListener('load', () => !$('#preview').hidden && placePreview(el), { once: true });
+});
+document.addEventListener('mouseleave', () => { if (!previewPinned) inspect(null); });
+window.addEventListener('blur', () => { if (!previewPinned) inspect(null); });
 function dropStalePreview() { if (previewAnchor && !previewAnchor.isConnected) inspect(null); }
 document.addEventListener('mouseout', (e) => {
+  if (previewPinned) return;
   const el = e.target.closest('[data-inspect]');
   if (el && !el.contains(e.relatedTarget)) inspect(null);
 });
@@ -1869,15 +2109,48 @@ function whyNot(c, p) {
 }
 
 // Dim hand cards that have no legal play in the current decision.
+// The engine lists one move per card NAME (two Psychic Energy give one "attach" move, on one copy).
+// Any copy with the same name stands for it, so every copy is playable and can be dragged.
+const sameCard = (a, b) => a.uid === b.uid || (a.name === b.name && a.kind === b.kind && a.energyType === b.energyType);
+function actCardFor(card) {
+  if (!decision || !card) return card;
+  const acts = decision.actions.filter((a) => a.card);
+  return (acts.find((a) => a.card.uid === card.uid) || acts.find((a) => sameCard(a.card, card)))?.card || card;
+}
 function markPlayable() {
-  const playable = new Set(decision ? decision.actions.filter((a) => a.card).map((a) => a.card.uid) : []);
-  document.querySelectorAll('#hand .hcard').forEach((el) => el.classList.toggle('unplayable', !!decision && !playable.has(Number(el.dataset.card))));
+  const cards = decision ? decision.actions.filter((a) => a.card).map((a) => a.card) : [];
+  document.querySelectorAll('#hand .hcard').forEach((el) => {
+    const c = inspectables.get('c' + el.dataset.card);
+    el.classList.toggle('unplayable', !!decision && !(c && cards.some((x) => sameCard(x, c))));
+  });
   document.querySelector('#end-slot .k-end')?.classList.toggle('go', !!decision && onlyEndLeft(decision.actions));
+  markAbilities();
+}
+
+// Ability marks on your Pokémon: a green ▲ when its Ability can be used now, a red ▼ once it was used this turn.
+const abilityUsed = new Map(); // Pokémon id -> turn its Ability was used
+function markAbilities() {
+  document.querySelectorAll('#you-active .mon[data-mon], #you-bench .mon[data-mon]').forEach((el) => {
+    const id = Number(el.dataset.mon);
+    const ready = !!decision && decision.actions.some((a) => a.kind === 'power' && a.target?.id === id);
+    // Used this turn: the rules engine's own record (kept across a page refresh), or the move you just made.
+    const me = game?.players[0];
+    // Only a Pokémon whose current card has an Ability (an evolved one may have none) shows the used mark.
+    const hasPower = !!game?.allMons?.(me)?.find((m) => m.id === id)?.card?.power;
+    const used = !ready && !!game && hasPower && (!!me?.flags?.powers?.[id] || abilityUsed.get(id) === game.turn) && game.current === me;
+    const top = el.querySelector('.top-card');
+    let mark = top?.querySelector('.ab-mark');
+    if (!ready && !used) { mark?.remove(); return; }
+    if (!top) return;
+    if (!mark) { mark = document.createElement('span'); top.append(mark); }
+    mark.className = `ab-mark ${ready ? 'ready' : 'used'}`;
+    mark.title = ready ? 'Ability ready to use' : 'Ability used this turn';
+  });
 }
 
 function highlight(act, on) {
   const sels = [];
-  if (act.card) sels.push(`[data-card="${act.card.uid}"]`);
+  if (act.card) sels.push(`[data-card="${act.card.uid}"]`, `#hand [data-uids~="${act.card.uid}"]`);
   if (act.target) sels.push(`[data-mon="${act.target.id}"]`);
   if (act.kind === 'attack' || act.kind === 'retreat') sels.push('#you-active .mon');
   for (const sel of sels) document.querySelectorAll(sel).forEach((el) => el.classList.toggle('hl', on));
@@ -1955,12 +2228,112 @@ function clearActions(html = '') {
   $('#end-slot').innerHTML = '';
 }
 
+// Picks left from a series filled in one window: { key, queue: [ids] }. Only card picks from your deck, hand or
+// discard pile take part; other questions in between (which Pokémon gets it) still ask.
+let series = null;
+// Damage counters you placed in one window: Pokémon id -> counters still to hand to the rules engine.
+let counterPlan = null;
+// Damage counters on the board: the damage left shows right of your Active Pokémon, with a Confirm button.
+// Each target gets a "- 10 +" bar at the bottom of its card. Starts at 0, never below 0.
+let ctrDraw = null; // redraws the bars after the board is drawn again
+function chooseCounters(prompt) {
+  const total = prompt.params.n * 10;
+  const mons = prompt.options.map((o) => o.mon);
+  const put = new Map(mons.map((m) => [String(m.id), 0]));
+  const used = () => [...put.values()].reduce((a, b) => a + b, 0);
+  // The attack's own damage is already on the Active Pokémon: show it now, before the counters and any Knock Out.
+  try { render(); } catch (err) { console.error('counters: render failed', err); }
+  return new Promise((resolve) => {
+    inspect(null);
+    const panel = document.createElement('div');
+    panel.id = 'ctr-panel';
+    panel.innerHTML = `<p class="ctr-help">${esc(t('ui.counterHelp', { c: prompt.params.c || '' }))}</p>
+      <div class="ctr-pool"><span class="ctr-left"></span><small>${esc(t('ui.counterLeft'))}</small></div>
+      <button class="primary" data-confirm disabled>${esc(t('ui.confirm'))}</button>`;
+    document.body.append(panel);
+    const ok = panel.querySelector('[data-confirm]');
+    const place = () => {
+      const a = document.querySelector('#you-active .top-card') || document.querySelector('#you-active');
+      if (!a) return;
+      const r = a.getBoundingClientRect();
+      panel.style.left = `${Math.round(r.right + 24)}px`;
+      panel.style.top = `${Math.round(r.top + r.height / 2 - panel.offsetHeight / 2)}px`;
+    };
+    const monEl = (id) => document.querySelector(`#opp-active .mon[data-mon="${id}"], #opp-bench .mon[data-mon="${id}"]`);
+    const draw = () => {
+      panel.querySelector('.ctr-left').textContent = total - used();
+      for (const m of mons) {
+        const el = monEl(m.id), top = el?.querySelector('.top-card');
+        if (!top) continue;
+        el.classList.add('ctr-target');
+        let bar = top.querySelector('.ctr-bar');
+        if (!bar) {
+          bar = document.createElement('span');
+          bar.className = 'ctr-bar';
+          bar.innerHTML = `<button type="button" data-ctr="-1" data-ctr-id="${m.id}">&minus;</button><b></b><button type="button" data-ctr="1" data-ctr-id="${m.id}">+</button>`;
+          top.append(bar);
+        }
+        const n = put.get(String(m.id));
+        bar.querySelector('b').textContent = n;
+        // HP left after the planned damage, shown live (never below 0).
+        const hpNow = Math.max(0, m.hpLeft - n), ratio = m.maxHp ? hpNow / m.maxHp : 0;
+        const hpText = el.querySelector('.hptext');
+        if (hpText) hpText.textContent = `${hpNow}/${m.maxHp} ${t('ui.hp')}`;
+        const hpBar = el.querySelector('.hpbar');
+        if (hpBar) {
+          hpBar.classList.toggle('low', ratio <= 0.3);
+          hpBar.classList.toggle('mid', ratio > 0.3 && ratio <= 0.6);
+          if (hpBar.firstElementChild) hpBar.firstElementChild.style.width = `${ratio * 100}%`;
+        }
+        bar.querySelector('[data-ctr="-1"]').disabled = n <= 0;
+        bar.querySelector('[data-ctr="1"]').disabled = used() >= total;
+      }
+      // Done when all are placed, or when no Pokémon can take another one.
+      ok.disabled = used() !== total;
+      place();
+    };
+    // The bar buttons are handled here first, so a click never reaches the card under them.
+    const onClick = (e) => {
+      const b = e.target.closest?.('[data-ctr]');
+      if (!b) return;
+      e.preventDefault(); e.stopPropagation();
+      const id = b.dataset.ctrId, m = mons.find((x) => String(x.id) === id);
+      if (!m) return;
+      const step = Number(b.dataset.ctr) * 10;
+      if (step > 0 && used() < total) put.set(id, put.get(id) + 10);
+      if (step < 0 && put.get(id) > 0) put.set(id, put.get(id) - 10);
+      draw();
+    };
+    const onResize = () => place();
+    document.addEventListener('click', onClick, true);
+    window.addEventListener('resize', onResize);
+    ctrDraw = draw;
+    ok.onclick = () => {
+      if (ok.disabled) return;
+      ctrDraw = null;
+      document.removeEventListener('click', onClick, true);
+      window.removeEventListener('resize', onResize);
+      panel.remove();
+      document.querySelectorAll('.ctr-target').forEach((el) => {
+        el.classList.remove('ctr-target');
+        el.querySelectorAll('.ctr-bar').forEach((x) => x.remove());
+      });
+      counterPlan = new Map([...put].filter(([, n]) => n > 0).map(([id, n]) => [id, n / 10]));
+      const first = [...counterPlan.keys()][0];
+      counterPlan.set(first, counterPlan.get(first) - 1);
+      resolve(first);
+    };
+    draw();
+  });
+}
+const seriesKey = (pr) => { if (!['search', 'discard'].includes(pr.kind) || !pr.options.some((o) => o.card)) return null; try { const { k, ...rest } = pr.params || {}; return `||`; } catch { return null; } };
+
 class HumanController {
   constructor(myGame) { this.myGame = myGame; this.n = 0; this.lastWinTurn = -1; }
 
   async chooseAction(g, p, actions) {
     if (this.myGame !== gameId) return stale();
-    if (!tourDone()) await runTour();
+    series = null;
     const id = ++this.n;
     return new Promise((resolve) => {
       decision = {
@@ -1968,6 +2341,7 @@ class HumanController {
         pick: (a) => {
           highlight(a, false);
           rememberForUndo(g, a);
+          if (a.kind === 'power' && a.target) abilityUsed.set(a.target.id, g.turn);
           const ranking = decision.ranking;
           decision = null;
           if (drag) endDrag(true);
@@ -2012,9 +2386,44 @@ class HumanController {
 
   choose(g, p, prompt) {
     if (this.myGame !== gameId) return stale();
+    // The next pick of a series you already filled in one window (a card that takes 2): answered for you.
+    const sKey = seriesKey(prompt);
+    if (series && sKey) {
+      const next = series.key === sKey ? series.queue[0] : undefined;
+      if (next !== undefined && prompt.options.some((o) => o.id === next)) { series.queue.shift(); if (!series.queue.length) series = null; return Promise.resolve(next); }
+      series = null;
+    }
+    // Damage counters: all placed in one window, then each later "counter k of n" is answered from that plan.
+    if (prompt.kind === 'counter') {
+      const ids = prompt.options.map((o) => o.id);
+      if (counterPlan && prompt.params?.k > 1) {
+        const id = ids.find((x) => counterPlan.get(x) > 0);
+        if (id) { counterPlan.set(id, counterPlan.get(id) - 1); return Promise.resolve(id); }
+      }
+      counterPlan = null;
+      if (prompt.options.every((o) => o.mon) && prompt.params?.n > 1) return chooseCounters(prompt);
+    } else counterPlan = null;
     if (prompt.kind === 'prize') return choosePrize(prompt);
     if (prompt.kind === 'rps') return chooseRps(prompt);
     if (prompt.kind === 'setup-active' && prompt.options.every((o) => o.card)) return chooseActiveStage(prompt);
+    // A search of cards, or a card to pick from your hand (to discard it): the big picker window with one empty box,
+    // a Confirm button, and Show hand to look at the board and your discard pile first.
+    const cardOpts = prompt.options.filter((o) => !o.label);
+    if (['search', 'discard'].includes(prompt.kind) && cardOpts.length && cardOpts.every((o) => o.card)) {
+      const noneOk = prompt.options.some((o) => o.id === 'none');
+      // A card that takes several (`of`): one box per card, all at once. The later picks are answered from the boxes.
+      const of = Math.max(1, Math.min(prompt.of || 1, cardOpts.length));
+      return openPicker({ prompt, slots: Array.from({ length: of }, () => ({})), noneOk,
+        picks: cardOpts.map((o) => ({ id: o.id, card: o.card })), pool: prompt.show || cardOpts.map((o) => o.card),
+        words: prompt.options.filter((o) => o.label && o.id !== 'none'),
+        done: (ids) => {
+          const got = ids.filter(Boolean);
+          const queue = got.slice(1);
+          if (noneOk) while (queue.length < of - 1) queue.push('none'); // took fewer: the rest are "nothing"
+          series = of > 1 && queue.length ? { key: sKey, queue } : null;
+          return got[0] || 'none';
+        } });
+    }
     return new Promise((resolve) => {
       openModal(() => {
         const small = prompt.kind === 'prize' || prompt.options.length > 8;
@@ -2029,11 +2438,80 @@ class HumanController {
         };
         // Alone, word answers are the choice itself (Yes / No, a number); next to cards, they are the way out ("Nothing").
         const word = (o) => `<button data-id="${o.id}" class="${pictured.length ? 'textlink' : o.id === 'yes' ? 'primary' : 'opt-word'}">${esc(t(o.label.key, o.label.params))}</button>`;
+        // A deck search also shows the rest of the deck, greyed out: you can look but not take.
+        const names = new Set(pictured.map((o) => o.card && cardName(o.card)));
+        const rest = (prompt.show || []).filter((c) => !names.has(cardName(c)))
+          .sort((a, b) => cardName(a).localeCompare(cardName(b)));
+        rest.forEach((c) => inspectables.set('c' + c.uid, c));
+        const restHtml = rest.length ? `<p class="deck-rest">${esc(t('ui.deck'))} (${prompt.show.length})</p>
+          <div class="choice-grid small">${rest.map((c) => `<div class="pick-card off" data-inspect="c${c.uid}"><img src="${c.img}" alt="${esc(cardName(c))}"></div>`).join('')}</div>` : '';
+        // Searches pick in two steps: click a card to select it (click again to unselect), then Confirm.
+        // Confirm with nothing selected means "nothing" when the card allows it, so there is no Nothing button.
+        const isSearch = prompt.kind === 'search' && pictured.length;
+        const noneOk = isSearch && words.some((o) => o.id === 'none');
+        const others = isSearch ? words.filter((o) => o.id !== 'none') : words;
+        if (isSearch) {
+          const items = [...pictured.filter((o) => o.card).map((o) => ({ c: o.card, html: pic(o), pick: true })),
+            ...rest.map((c) => ({ c, html: `<div class="pick-card off" data-inspect="c${c.uid}"><img src="${c.img}" alt="${esc(cardName(c))}"></div>` }))];
+          const loose = pictured.filter((o) => !o.card);
+          return `${searchBar(t(prompt.title, prompt.params), others.map(word).join(''),
+              `<button class="primary" data-confirm ${noneOk ? '' : 'disabled'}>${esc(t('ui.confirm'))}</button>`)}
+            <p>${esc(t(prompt.text, prompt.params))}</p>
+            ${loose.length ? `<div class="choice-grid small">${loose.map(pic).join('')}</div>` : ''}
+            ${searchGroups(items).map(([label, list]) => `<p class="deck-rest">${esc(label)} (${list.length})</p>
+              <div class="choice-grid small">${list.map((x) => x.html).join('')}</div>`).join('')}`;
+        }
+        const confirm = '';
+        if (prompt.show) {
+          // Deck search: the whole deck in groups (Pokémon, Trainers by kind, Energy); pickable cards bright, the rest grey.
+          const pickable = pictured.filter((o) => o.card);
+          const items = [...pickable.map((o) => ({ c: o.card, html: pic(o), pick: true })),
+            ...rest.map((c) => ({ c, html: `<div class="pick-card off" data-inspect="c${c.uid}"><img src="${c.img}" alt="${esc(cardName(c))}"></div>` }))];
+          const grouped = searchGroups(items);
+          // Confirm (and Nothing) stay in a bar at the top right while the deck scrolls under it.
+          return `<div class="search-actions">${words.map(word).join('')}${confirm}</div>
+            <h2>${esc(t(prompt.title, prompt.params))}</h2><p>${esc(t(prompt.text, prompt.params))}</p>
+            ${grouped.map(([label, list]) => `<p class="deck-rest">${esc(label)} (${list.length})</p>
+              <div class="choice-grid small">${list.map((x) => x.html).join('')}</div>`).join('')}`;
+        }
         return `<h2>${esc(t(prompt.title, prompt.params))}</h2><p>${esc(t(prompt.text, prompt.params))}</p>
           ${pictured.length ? `<div class="choice-grid ${small ? 'small' : ''}">${pictured.map(pic).join('')}</div>` : ''}
+          ${confirm}${restHtml}
           ${words.length ? `<div class="choice-words ${pictured.length ? 'aside' : ''}">${words.map(word).join('')}</div>` : ''}`;
-      }, (body) => body.querySelectorAll('[data-id]').forEach((b) => (b.onclick = () => { closeModal(); resolve(b.dataset.id); })), 'sheet');
+      }, (body) => {
+        const ok = body.querySelector('[data-confirm]');
+        let chosen = null;
+        body.querySelectorAll('[data-id]').forEach((b) => (b.onclick = () => {
+          const isCard = b.classList.contains('pick-card');
+          if (!ok || !isCard) { closeModal(); resolve(b.dataset.id); return; }
+          chosen = chosen === b.dataset.id ? null : b.dataset.id;
+          body.querySelectorAll('.pick-card[data-id]').forEach((x) => x.classList.toggle('chosen', x.dataset.id === chosen));
+          ok.disabled = !chosen && !noneOk;
+        }));
+        const noneOk = prompt.options.some((o) => o.id === 'none');
+        if (ok) ok.onclick = () => {
+          if (chosen) { closeModal(); resolve(chosen); }
+          else if (noneOk) { closeModal(); resolve('none'); }
+        };
+      }, 'sheet');
     });
+  }
+
+  // Several picks in one window, at most one card per group (Dawn: a Basic, a Stage 1 and a Stage 2).
+  // Each group has its own box; a card goes to its group's box.
+  chooseGroups(g, p, prompt) {
+    if (this.myGame !== gameId) return stale();
+    return openPicker({ prompt, slots: prompt.groups.map((gr, gi) => ({ gi, label: gr.label.text ?? t(gr.label.key) })), noneOk: true,
+      picks: prompt.groups.flatMap((gr, gi) => gr.cards.map((c) => ({ id: String(c.uid), card: c, gi }))),
+      pool: prompt.show || prompt.groups.flatMap((gr) => gr.cards), done: (ids) => ids.filter(Boolean) });
+  }
+
+  // Pick up to prompt.max cards in one window (Buddy-Buddy Poffin: up to 2). Every copy can be picked.
+  chooseMany(g, p, prompt) {
+    if (this.myGame !== gameId) return stale();
+    return openPicker({ prompt, slots: Array.from({ length: prompt.max }, () => ({})), noneOk: true,
+      picks: prompt.cards.map((c) => ({ id: String(c.uid), card: c })),
+      pool: prompt.show || prompt.cards, done: (ids) => ids.filter(Boolean) });
   }
 
   callCoin() {
@@ -2059,7 +2537,149 @@ function closeModal() {
   inspect(null);
   modalRenderer = null;
   $('#modal').hidden = true;
+  // Closing a peek window (a discard pile) while a search is parked keeps the search parked on the deck.
 }
+
+// One picture per card name, in the search order (Pokémon, Supporter, Item, Tool, Stadium, Trainer, Energy; A-Z).
+function stackCards(cards) {
+  const map = new Map();
+  for (const c of cards) {
+    const k = cardName(c);
+    if (map.has(k)) map.get(k).cards.push(c); else map.set(k, { name: k, card: c, cards: [c], picks: [] });
+  }
+  return [...map.values()].sort((a, b) => cardOrder(a.card) - cardOrder(b.card) || a.name.localeCompare(b.name));
+}
+const stackTile = (s, n, cls, attrs = '') => `<div class="pk-card ${cls}" ${attrs} data-inspect="c${s.card.uid}">
+  <img src="${s.card.img}" alt="${esc(s.name)}" draggable="false">${n > 1 ? `<span class="dup-n">×${n}</span>` : ''}</div>`;
+
+// The big search window. Cards are listed once each, in order, with a copy count.
+// Above them sit the empty boxes, one per card you may take. Click a card: one copy moves into a box and the
+// count goes down. Click a box to put the card back. Confirm takes what is in the boxes.
+//   slots: [{ gi?, label? }]  picks: [{ id, card, gi? }]  pool: every card shown (the deck, or the top X cards)
+function openPicker({ prompt, slots, picks, pool, noneOk, words = [], done }) {
+  return new Promise((resolve) => {
+    const stacks = stackCards(pool);
+    for (const pk of picks) {
+      let s = stacks.find((x) => x.name === cardName(pk.card));
+      if (!s) { s = { name: cardName(pk.card), card: pk.card, cards: [pk.card], picks: [] }; stacks.push(s); }
+      s.picks.push(pk);
+    }
+    stacks.forEach((s) => inspectables.set('c' + s.card.uid, s.card));
+    const filled = slots.map(() => null); // each box holds a pick ({ id, card, gi }) or null
+    const used = (s) => filled.filter((f) => f && s.picks.includes(f)).length;
+    const free = (s) => s.picks.find((pk) => !filled.includes(pk));
+    // All boxes at once: "Choose card 1 of 2..." becomes "Choose 2 cards...".
+    const allAtOnce = { 'prompt.q.discardK': 'prompt.q.discardN', 'prompt.q.keepK': 'prompt.q.keepN' }[prompt.text];
+    const text = slots.length > 1 && allAtOnce ? t(allAtOnce, { ...prompt.params, n: slots.length }) : t(prompt.text, prompt.params);
+    const title = t(prompt.title, prompt.params);
+    const wordBtn = (o) => `<button class="opt-word" data-word="${esc(o.id)}">${esc(t(o.label.key, o.label.params))}</button>`;
+    let root;
+    const draw = () => {
+      root.querySelector('.pk-slots').innerHTML = slots.map((sl, i) => {
+        const f = filled[i];
+        return `<div class="pk-slot ${f ? 'full' : ''}" data-slot="${i}">${f ? `<img src="${f.card.img}" alt="${esc(cardName(f.card))}" data-inspect="c${f.card.uid}">` : ''}
+          ${sl.label ? `<span class="pk-slot-label">${esc(sl.label)}</span>` : ''}</div>`;
+      }).join('');
+      filled.forEach((f) => f && inspectables.set('c' + f.card.uid, f.card));
+      root.querySelector('.pk-grid').innerHTML = stacks.map((s, i) => {
+        const left = s.cards.length - used(s);
+        const can = !!free(s);
+        return stackTile(s, left, `${can ? 'can' : 'off'} ${left ? '' : 'gone'}`, `data-stack="${i}"`);
+      }).join('');
+      const n = filled.filter(Boolean).length;
+      const ok = root.querySelector('[data-confirm]');
+      ok.disabled = !n && !noneOk;
+      root.querySelector('.pk-count').textContent = slots.length > 1 ? `${n} / ${slots.length}` : '';
+    };
+    const finish = (v) => { inspect(null); closeModal(); resolve(v); };
+    openModal(() => `<div class="pk-root">${searchBar(title, `<span class="many-count pk-count"></span>${words.map(wordBtn).join('')}`,
+        `<button class="primary" data-confirm>${esc(t('ui.confirm'))}</button>`)}
+      <p class="pk-text">${esc(text)}</p>
+      <div class="pk-slots"></div>
+      <div class="pk-grid"></div></div>`,
+    (body) => {
+      root = body.querySelector('.pk-root');
+      root.addEventListener('click', (e) => {
+        const w = e.target.closest('[data-word]');
+        if (w) return finish(w.dataset.word);
+        if (e.target.closest('[data-confirm]')) {
+          const ids = filled.map((f) => f?.id || null);
+          if (!ids.some(Boolean) && !noneOk) return;
+          return finish(done(ids));
+        }
+        const slot = e.target.closest('[data-slot]');
+        if (slot) { filled[Number(slot.dataset.slot)] = null; inspectMute = slot.querySelector('[data-inspect]')?.dataset.inspect || null; inspect(null); draw(); return; }
+        const st = e.target.closest('[data-stack]');
+        if (!st) return;
+        const pk = free(stacks[Number(st.dataset.stack)]);
+        if (!pk) return;
+        // A group's card goes to its own box; otherwise the first empty box (or the only box, swapping).
+        let i = pk.gi != null ? slots.findIndex((sl) => sl.gi === pk.gi) : filled.indexOf(null);
+        if (i < 0 && slots.length === 1) i = 0;
+        if (i < 0) return;
+        filled[i] = pk;
+        // No info panel for the clicked card; hovering another card shows it again.
+        inspectMute = st.dataset.inspect;
+        inspect(null);
+        draw();
+      });
+      draw();
+    }, 'sheet big');
+  });
+}
+
+// The top bar of a search window: the card's name on the left; Show hand and Confirm on the right.
+function searchBar(title, extra, confirm) {
+  return `<div class="search-actions"><h2 class="sa-title">${esc(title)}</h2>
+    <div class="sa-right">${extra}<button class="sa-peek" data-park title="Shrink this window onto your deck to look at your hand, discard pile and board">${icon('minimize')} Show hand</button>${confirm}</div></div>`;
+}
+
+// Show hand: the search window shrinks onto the played Trainer card (or your deck). Its cards (and what you selected) are kept as they are.
+// Click the chip on the deck to bring it back.
+let parked = null;
+function parkModal() {
+  const body = $('#modal-body');
+  if (parked || $('#modal').hidden) return;
+  const deck = $('#you-piles [data-pile="deck"]');
+  const frag = document.createDocumentFragment();
+  while (body.firstChild) frag.append(body.firstChild);
+  parked = { frag, renderer: modalRenderer, cls: body.className };
+  const chip = document.createElement('button');
+  chip.id = 'parked-chip';
+  chip.type = 'button';
+  chip.innerHTML = `${icon('layers')} <span>${esc(parked.frag.querySelector('.sa-title')?.textContent || 'Search')}</span><small>Back to search</small>`;
+  // The chip covers the bottom of the Trainer card you played (on the table); with no such card, it sits on your deck.
+  const onCard = tableCard?.el.isConnected ? tableCard.el : null;
+  const r = (onCard || deck)?.getBoundingClientRect();
+  chip.onclick = unparkModal;
+  document.body.append(chip);
+  if (onCard && r) {
+    chip.classList.add('on-card');
+    chip.style.width = `${r.width}px`;
+    chip.style.left = `${r.left + r.width / 2}px`;
+    chip.style.top = `${r.bottom - chip.offsetHeight / 2}px`;
+  } else if (r) { chip.style.left = `${r.left + r.width / 2}px`; chip.style.top = `${r.top + r.height / 2}px`; }
+  parked.chip = chip;
+  modalRenderer = null;
+  $('#modal').hidden = true;
+  body.className = 'dialog';
+  if (r) chip.animate([{ transform: 'translate(-50%,-50%) scale(4)', opacity: 0.2 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }], { duration: 260, easing: 'ease-out' });
+}
+function unparkModal() {
+  if (!parked) return;
+  const body = $('#modal-body');
+  inspect(null);
+  body.innerHTML = '';
+  body.append(parked.frag);
+  body.className = `${parked.cls} parked-src`;
+  modalRenderer = parked.renderer;
+  parked.chip.remove();
+  parked = null;
+  $('#modal').hidden = false;
+  body.animate([{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 200, easing: 'ease-out' });
+}
+function dropParked() { parked?.chip.remove(); parked = null; }
+document.addEventListener('click', (e) => { if (e.target.closest('[data-park]')) parkModal(); });
 
 // ---------------- Prize cards ----------------
 // The prize stage: your face-down Prize cards fan out, you pick one, it rises to the centre, spins and flips
@@ -2211,8 +2831,7 @@ function setupStage(mode, title, sub, cards, extra = '') {
       $('#preview .explain')?.insertAdjacentHTML('afterbegin', `<h3 class="pv-name">${esc(cardName(c))}</h3>`);
       placePreview(b);
     };
-    b.onmouseenter = b.showInfo;
-    b.onfocus = () => b.matches(':focus-visible') && b.showInfo();
+    b.oncontextmenu = (e) => { e.preventDefault(); b.showInfo(); }; // right-click shows the info; hover does nothing
     b.onmouseleave = b.onblur = () => inspect(null);
     b.addEventListener('pointerdown', (e) => { b.touched = e.pointerType !== 'mouse'; });
   });
@@ -2230,10 +2849,16 @@ function liftToCentre(c, anim) {
 }
 
 function chooseActiveStage(prompt) {
-  const cards = prompt.options.map((o) => o.card);
+  // Show the whole opening hand (7 cards); only the Basic Pokémon can be picked, the rest are greyed out.
+  const basics = prompt.options.map((o) => o.card);
+  const hand = game?.players[0]?.hand || [];
+  const cards = basics.every((c) => hand.includes(c)) ? hand : basics;
   const el = setupStage('active', t(prompt.title, prompt.params), t(prompt.text, prompt.params), cards);
   return new Promise((resolve) => {
-    el.querySelectorAll('.st-card').forEach((b) => (b.onclick = async () => {
+    el.querySelectorAll('.st-card').forEach((b) => {
+      if (!basics.some((c) => String(c.uid) === b.dataset.uid)) b.classList.add('off');
+    });
+    el.querySelectorAll('.st-card:not(.off)').forEach((b) => (b.onclick = async () => {
       if (el.classList.contains('picked')) return;
       if (b.touched && !b.classList.contains('armed')) {
         el.querySelectorAll('.armed').forEach((x) => x.classList.remove('armed'));
@@ -2261,7 +2886,7 @@ function chooseActiveStage(prompt) {
 }
 
 function chooseBenchStage(basics) {
-  const picked = new Set(basics.slice(0, 5).map((c) => c.uid));
+  const picked = new Set(); // start empty: the player adds the Pokémon they want on the Bench
   const el = setupStage('bench', t('ui.benchTitle'), t('ui.benchText'), basics,
     `<div class="st-actions"><span class="st-count"></span><button class="primary st-ok">${icon('circle-check')} ${esc(t('ui.confirm'))}</button></div>`);
   const count = () => { el.querySelector('.st-count').textContent = t('ui.benchCount', { n: picked.size }); };
@@ -2273,7 +2898,7 @@ function chooseBenchStage(basics) {
       else if (picked.size < 5) picked.add(uid);
       b.classList.toggle('sel', picked.has(uid));
       count();
-      b.showInfo(); // a click hides the tooltip; keep showing the card it was about
+      inspect(null); // left click only chooses
     };
   });
   count();
@@ -2376,6 +3001,7 @@ function gameHooks(myGame) {
     onEvolve: (info) => (myGame === gameId ? onEvolve(info) : stale()),
     onBench: (info) => (myGame === gameId ? onBench(info) : undefined),
     onTrainer: (info) => (myGame === gameId ? onTrainer(info) : stale()),
+    onTrainerDone: (info) => (myGame === gameId ? onTrainerDone(info) : stale()),
     onHit: (info) => (myGame === gameId ? onHit(info) : stale()),
     onAttackEnd: () => (myGame === gameId ? arenaClose() : stale()),
     onPrize: (p, card) => (myGame === gameId ? onPrize(p, card) : stale()),
@@ -2385,9 +3011,11 @@ function gameHooks(myGame) {
 }
 
 async function startGame(deckKey) {
-  const myGame = ++gameId;
-  const others = Object.keys(DECKS).filter((k) => k !== deckKey && formatOf(k) === formatOf(deckKey));
-  const oppDeck = oppChoice !== 'random' && oppChoice !== deckKey && formatOf(oppChoice) === formatOf(deckKey) ? oppChoice : others[Math.floor(Math.random() * others.length)];
+  const myGame = ++gameId; dropParked(); clearTable();
+  // Gary plays a deck from the same format tab (Standard picks only Standard decks).
+  const fmtNow = inFormat(deckKey, deckFormat) ? deckFormat : formatOf(deckKey);
+  const others = Object.keys(DECKS).filter((k) => k !== deckKey && inFormat(k, fmtNow));
+  const oppDeck = oppChoice !== 'random' && oppChoice !== deckKey && inFormat(oppChoice, fmtNow) ? oppChoice : others[Math.floor(Math.random() * others.length)];
   await Promise.all([loadDeck(deckKey), loadDeck(oppDeck)]);
   if (myGame !== gameId) return;
   clearSave();
@@ -2404,7 +3032,7 @@ async function startGame(deckKey) {
 }
 
 async function resumeGame(save, { note = { key: 'ui.restored', params: {} } } = {}) {
-  const myGame = ++gameId;
+  const myGame = ++gameId; dropParked(); clearTable();
   await Promise.all(save.game.players.map((p) => loadDeck(p.deckKey)));
   logEntries = (save.log || []).filter((e) => e.key !== 'ui.restored');
   resetTable();
@@ -2486,25 +3114,30 @@ function deckTile(k, d) {
 }
 
 // Classic (1999–2000 rules) or Modern (Scarlet & Violet rules) decks; the choice is remembered.
-let deckFormat = (() => { try { return localStorage.getItem('tcg-format') || 'classic'; } catch { return 'classic'; } })();
+// Standard (today's tournament cards: regulation marks H, I and J) is first and the default, then Modern, then Classic.
+const FORMATS = ['standard', 'modern', 'classic'];
+let deckFormat = (() => { try { const f = localStorage.getItem('tcg-format2'); return FORMATS.includes(f) ? f : 'standard'; } catch { return 'standard'; } })();
 const formatOf = (k) => DECKS[k]?.format || 'classic';
+// Standard decks are the Modern decks whose every card is Standard-legal (scripts/standard-legal.mjs marks them).
+const inFormat = (k, f) => (f === 'standard' ? DECKS[k]?.format === 'modern' && !!DECKS[k].standard : formatOf(k) === f);
+const groupsFor = (f) => (f === 'classic' ? DECK_GROUPS : MODERN_GROUPS);
 
 // The rules that change between the two eras, as numbers you can read at a glance (the full text is on the rules page).
 const FORMAT_RULES = {
   classic: ['trainers', 'prizeEach', 'powers'],
   modern: ['supporter', 'stadium', 'items', 'prize2', 'prize3', 'gx', 'abilities'],
+  standard: ['supporter', 'stadium', 'items', 'prize2', 'prize3', 'abilities'],
 };
 // Three cards of the first deck of each era stand for it on its tab.
 function eraCards(f) {
-  const groups = f === 'modern' ? MODERN_GROUPS : DECK_GROUPS;
-  const d = Object.values(DECKS).find((x) => x.group === groups[0]);
+  const d = f === 'standard' ? Object.values(DECKS).find((x) => x.standard) : Object.values(DECKS).find((x) => x.group === groupsFor(f)[0]);
   return d ? d.featured.slice(0, 3).map((n, i) => d.featuredImgs?.[i] || CARDS[n]?.img).filter(Boolean) : [];
 }
 
 function renderDeckChoices() {
-  if (selectedDeck && formatOf(selectedDeck) !== deckFormat) selectedDeck = null;
-  const groups = deckFormat === 'modern' ? MODERN_GROUPS : DECK_GROUPS;
-  const tabs = `<div class="format-tabs" role="group" aria-label="${esc(t('ui.formatPick'))}">${['classic', 'modern'].map((f) => `
+  if (selectedDeck && !inFormat(selectedDeck, deckFormat)) selectedDeck = null;
+  const groups = groupsFor(deckFormat).filter((g) => Object.keys(DECKS).some((k) => DECKS[k].group === g && inFormat(k, deckFormat)));
+  const tabs = `<div class="format-tabs" role="group" aria-label="${esc(t('ui.formatPick'))}">${FORMATS.map((f) => `
     <button class="ftab ${f === deckFormat ? 'on' : ''}" data-format="${f}" aria-pressed="${f === deckFormat}">
       <span class="era-fan" aria-hidden="true">${eraCards(f).map((src) => `<img src="${src}" alt="" loading="lazy">`).join('')}</span>
       <span class="era-text"><b>${esc(t('format.' + f))}</b><small>${esc(t('format.' + f + '.sub'))}</small></span></button>`).join('')}</div>
@@ -2515,12 +3148,12 @@ function renderDeckChoices() {
   $('#deck-choices').innerHTML = tabs + groups.map((g) => `
     <section class="deck-section">
       <div class="deck-group"><span>${esc(t('deckgroup.' + g))}</span><small>${esc(t('deckgroup.' + g + '.sub'))}</small></div>
-      <div class="deck-grid ${g}">${Object.entries(DECKS).filter(([, d]) => d.group === g).map(([k, d]) => deckTile(k, d)).join('')}</div>
+      <div class="deck-grid ${g}">${Object.entries(DECKS).filter(([k, d]) => d.group === g && inFormat(k, deckFormat)).map(([k, d]) => deckTile(k, d)).join('')}</div>
     </section>`).join('');
   document.querySelectorAll('.ftab').forEach((b) => (b.onclick = () => {
     if (b.dataset.format === deckFormat) return;
     deckFormat = b.dataset.format;
-    try { localStorage.setItem('tcg-format', deckFormat); } catch { /* storage unavailable */ }
+    try { localStorage.setItem('tcg-format2', deckFormat); } catch { /* storage unavailable */ }
     oppChoice = 'random';
     renderDeckChoices();
     document.querySelector(`.ftab[data-format="${deckFormat}"]`)?.focus(); // the buttons were rebuilt
@@ -2546,8 +3179,8 @@ let deckLoading = false;
 function renderStartBar() {
   if (oppChoice === selectedDeck) oppChoice = 'random';
   // Gary's decks grouped like the deck chooser (same group names and order), so same-named decks are told apart.
-  const eligible = Object.entries(DECKS).filter(([k]) => k !== selectedDeck && formatOf(k) === deckFormat);
-  const groups = deckFormat === 'modern' ? MODERN_GROUPS : DECK_GROUPS;
+  const eligible = Object.entries(DECKS).filter(([k]) => k !== selectedDeck && inFormat(k, deckFormat));
+  const groups = groupsFor(deckFormat);
   const byGroup = groups.map((g) => [g, eligible.filter(([, d]) => d.group === g)]);
   const rest = eligible.filter(([, d]) => !groups.includes(d.group));
   if (rest.length) byGroup.push([null, rest]);
@@ -2586,19 +3219,12 @@ function switchLanguage(lang) {
 
 document.querySelectorAll('.lang button').forEach((b) => (b.onclick = () => switchLanguage(b.dataset.lang)));
 $('#opt-hints').onchange = renderDecision;
-document.querySelectorAll('.dice-pick .die-slot').forEach((el) => { el.innerHTML = dieFace(5, el.dataset.die); });
-document.querySelectorAll('input[name="dice"]').forEach((r) => (r.onchange = () => {
-  diceStyle = r.value;
-  try { localStorage.setItem('diceStyle', diceStyle); } catch { /* storage unavailable */ }
-  render();
-  applyStaticText();
-}));
 $('#btn-start').onclick = () => startGame(selectedDeck);
 $('#opt-opp').onchange = (e) => { oppChoice = e.target.value; renderStartBar(); };
 $('#btn-new').onclick = () => {
   const inProgress = game && !game.winner && !$('#table').hidden;
   if (!inProgress) { closeModal(); openStart(); return; }
-  openModal(() => `<h2>${icon('rotate-ccw')} ${esc(t('ui.newConfirm.title'))}</h2><p>${esc(t('ui.newConfirm.text'))}</p>
+  openModal(() => `<h2>${icon('door-open')} ${esc(t('ui.newConfirm.title'))}</h2><p>${esc(t('ui.newConfirm.text'))}</p>
     <div class="row"><button id="new-cancel">${esc(t('ui.cancel'))}</button><button class="primary danger" id="new-ok">${esc(t('ui.newConfirm.ok'))}</button></div>`,
   () => {
     $('#new-cancel').onclick = closeModal;
@@ -2608,7 +3234,7 @@ $('#btn-new').onclick = () => {
 
 // Cancel the current game: its async turn loop goes stale, overlays close and the saved state is deleted.
 function abandonGame() {
-  gameId++;
+  gameId++; dropParked(); clearTable();
   game = null;
   decision = null;
   undoStack = [];
@@ -2627,9 +3253,34 @@ function abandonGame() {
   $('#table').hidden = true;
   openStart();
 }
-$('#btn-tour').onclick = () => runTour();
-$('#btn-settings').onclick = openSettings;
-$('#engine-badge').onclick = openSettings;
+// Full screen on/off.
+$('#btn-full').onclick = () => {
+  if (document.fullscreenElement) document.exitFullscreen?.();
+  else document.documentElement.requestFullscreen?.().catch(() => {});
+};
+document.addEventListener('fullscreenchange', () => {
+  $('#btn-full i').className = 'ic ' + (document.fullscreenElement ? 'ic-minimize' : 'ic-maximize');
+  $('#btn-full').title = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+});
+// Side bar (Your move / Game log) hidden or shown, remembered between visits.
+function setSide(hidden) {
+  document.body.classList.toggle('no-side', hidden);
+  try { localStorage.setItem('sideHidden', hidden ? '1' : '0'); } catch { /* ignore */ }
+}
+try { if (localStorage.getItem('sideHidden') === '1') setSide(true); } catch { /* ignore */ }
+// Analysis button, bottom left of the board: shows or hides the Your move panel.
+function syncAnalysisBtn() { $('#btn-analysis').setAttribute('aria-pressed', String(!document.body.classList.contains('no-side'))); }
+syncAnalysisBtn();
+$('#btn-analysis').onclick = () => { setSide(!document.body.classList.contains('no-side')); syncAnalysisBtn(); };
+// Game log button, bottom right of the board: opens or closes the log as a floating card on the board.
+function setLog(open) {
+  document.body.classList.toggle('log-open', open);
+  $('#btn-log').setAttribute('aria-pressed', String(open));
+  if (open) $('#log').scrollTop = $('#log').scrollHeight;
+}
+$('#btn-log').onclick = () => setLog(!document.body.classList.contains('log-open'));
+$('#btn-settings').onclick = () => openSettings('settings');
+$('#engine-badge').onclick = () => openSettings('engine');
 let settingsFrom = null; // where focus goes back to when Settings closes
 function closeSettings() {
   $('#settings').hidden = true;
@@ -2640,13 +3291,14 @@ $('#settings-close').onclick = closeSettings;
 $('#settings').onclick = (e) => { if (e.target.id === 'settings') closeSettings(); };
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#settings').hidden) closeSettings(); });
 // Remember the settings between visits.
-for (const id of ['opt-coach', 'opt-hints', 'opt-anim']) {
+for (const id of ['opt-coach', 'opt-hints', 'opt-anim', 'opt-evo', 'opt-oppcard']) {
   try { const v = localStorage.getItem(id); if (v != null) $('#' + id).checked = v === '1'; } catch { /* storage unavailable */ }
   $('#' + id).addEventListener('change', (e) => { try { localStorage.setItem(id, e.target.checked ? '1' : '0'); } catch { /* ignore */ } });
 }
 // The rules page highlights the rules you are playing with (or the tab picked on the start screen).
 $('#btn-rules').onclick = $('#start-rules').onclick = () => {
-  const fmt = game && $('#start').hidden ? (game.modern ? 'modern' : 'classic') : deckFormat;
+  if (!$('#settings').hidden) closeSettings(); // How to play now opens from Settings
+  const fmt = game && $('#start').hidden ? (game.modern ? 'modern' : 'classic') : deckFormat === 'standard' ? 'modern' : deckFormat;
   $('#rules-body').dataset.format = fmt;
   document.querySelectorAll('#rules-body thead th[class]').forEach((th) => { th.dataset.you = th.classList.contains('c-' + fmt) ? t('rules.youPlay') : ''; });
   $('#rules').hidden = false;
@@ -2660,3 +3312,19 @@ await Promise.race([refreshEngine(), new Promise((r) => setTimeout(r, 1500))]);
 const saved = loadSave();
 if (saved?.game) resumeGame(saved).catch(() => { clearSave(); openStart(); });
 else openStart();
+
+// Main-screen End turn button in the middle lane. It mirrors the side bar's End turn button.
+(() => {
+  const src = () => document.querySelector('#end-slot .k-end');
+  const mid = document.getElementById('mid-end');
+  const slot = document.getElementById('end-slot');
+  if (!mid || !slot) return;
+  const sync = () => {
+    const b = src();
+    mid.hidden = !b || b.disabled;
+    mid.classList.toggle('go', !!b?.classList.contains('go'));
+  };
+  mid.addEventListener('click', () => src()?.click());
+  new MutationObserver(sync).observe(slot, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'disabled'] });
+  sync();
+})();

@@ -1,30 +1,16 @@
-// Translation lookup. The strings live in one file per language: i18n/en.js, tr.js, ja.js and es.js.
-// Templates use {param}; special params ($card, $pl, …) are resolved here in t().
-// Card, attack, Ability and deck names stay as printed on the (English) card images in every language.
+// Text lookup. English only: the strings live in i18n/en.js.
+// Templates use {param}; special params ($card, $pl, ...) are resolved here in t().
+// Card, attack, Ability and deck names stay as printed on the card images.
 
 import * as en from './i18n/en.js';
-import * as tr from './i18n/tr.js';
-import * as ja from './i18n/ja.js';
-import * as es from './i18n/es.js';
 
 const EN = en.STRINGS;
-export const LANGS = ['en', 'tr', 'ja', 'es'];
-export const CARD_TEXT_TR = tr.CARD_TEXT;
-export const RULES_HTML = { en: en.RULES, tr: tr.RULES, ja: ja.RULES, es: es.RULES };
+export const LANGS = ['en'];
+export const CARD_TEXT_TR = {};
+export const RULES_HTML = { en: en.RULES };
 
-const DICT = { en: EN, tr: tr.STRINGS, ja: ja.STRINGS, es: es.STRINGS };
-// The saved choice, else the system language when we have it, else English.
-let lang = 'en';
-try {
-  const saved = localStorage.getItem('lang');
-  lang = LANGS.includes(saved) ? saved : LANGS.find((l) => navigator.language?.toLowerCase().startsWith(l)) || 'en';
-} catch { /* storage unavailable */ }
-
-export const getLang = () => lang;
-export function setLang(l) {
-  lang = l;
-  try { localStorage.setItem('lang', l); } catch { /* storage unavailable */ }
-}
+export const getLang = () => 'en';
+export function setLang() { /* English only */ }
 
 export function cardName(c) {
   if (c.kind === 'energy' && !c.special) return t('energy', { t: t('type.' + c.energyType) });
@@ -46,10 +32,6 @@ function resolve(v) {
   return String(v);
 }
 
-// Spanish Energy names agree with "Energía" (feminine), unlike the type names on their own ("tipo Psíquico").
-const ENERGY_ES = [[/Energía Psíquico/g, 'Energía Psíquica'], [/Energía Oscuridad/g, 'Energía Oscura'], [/Energía Metal\b/g, 'Energía Metálica'], [/Energía Incoloro/g, 'Energía Incolora']];
-
 export function t(key, params = {}) {
-  const s = (DICT[lang][key] ?? EN[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => resolve(params[k]));
-  return lang === 'es' ? ENERGY_ES.reduce((x, [re, to]) => x.replace(re, to), s) : s;
+  return (EN[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => resolve(params[k]));
 }
