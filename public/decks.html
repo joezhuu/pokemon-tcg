@@ -28,7 +28,6 @@
     .tile .fan .f2 { right: 6%; transform: rotate(9deg); }
     .tile .fan .backs { position: static; height: 180px; width: 100%; object-fit: contain; box-shadow: none; }
     .tile .types { display: flex; gap: 6px; margin-top: 6px; }
-    .type-chip { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #1d2a4d; color: #fff; }
     .tile .counts { font-size: 13px; margin-top: 6px; }
     .tile .counts b { margin-left: 4px; }
     .tile .counts b:first-child { margin-left: 0; }
@@ -112,7 +111,7 @@
     .tile { position: relative; }
     .tile .warn { position: absolute; top: 8px; left: 8px; z-index: 3; color: #d7262e; font-size: 22px; line-height: 1; text-shadow: 0 0 3px #fff; }
     .tile .actions { display: none; position: absolute; inset: 0; border-radius: 12px; background: rgba(9, 18, 44, .78); z-index: 2; }
-    .tile.open .actions { display: block; }
+    .tile:hover .actions, .tile:focus-within .actions { display: block; }
     .act-del { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: #d7262e; cursor: pointer; display: flex; align-items: center; justify-content: center; }
     .act-del span { display: block; width: 14px; height: 3px; background: #fff; border-radius: 2px; }
     .act-row { position: absolute; left: 0; right: 0; bottom: 14px; display: flex; justify-content: center; gap: 14px; }
@@ -166,13 +165,11 @@
           ? `<div class="fan">${d.cover.map((src, i) => `<img class="f${i}" src="${esc(src)}" alt="">`).join('')}</div>`
           : '<div class="fan"><img class="backs" src="/img/deck-back.png" alt=""></div>';
         const kinds = d.counts || {};
-        const types = (d.types || []).map((t) => `<span class="type-chip">${esc(t)}</span>`).join('');
         const warn = total !== 60 ? `<span class="warn" title="This deck has ${total} cards. It needs 60.">⚠</span>` : '';
         return `<div class="tile" data-key="${esc(d.key)}">
           ${warn}
           <div class="art">${art}</div>
           <div class="name">${esc(d.name)}</div>
-          <div class="types">${types}</div>
           <div class="counts"><b>${kinds.pokemon || 0}</b> Pokémon <b>${kinds.trainer || 0}</b> Trainers <b>${kinds.energy || 0}</b> Energy</div>
           <div class="meta">Last modified ${esc(fmtDate(d.updated || d.created))}</div>
           <div class="actions">
@@ -191,12 +188,7 @@
         t.onclick = (e) => {
           const act = e.target.closest('[data-act]')?.dataset.act;
           const key = t.dataset.key;
-          if (!act) {
-            // Click a deck: show its buttons. Click again to hide them.
-            grid.querySelectorAll('.tile.open').forEach((x) => { if (x !== t) x.classList.remove('open'); });
-            t.classList.toggle('open');
-            return;
-          }
+          if (!act) return; // hovering a deck shows its buttons; a click on the picture does nothing
           if (act === 'delete') confirmDelete(key);
           if (act === 'edit') openEdit(key);
           if (act === 'view') openView(key);
