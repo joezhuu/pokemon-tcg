@@ -70,6 +70,11 @@ export const STRINGS = {
   'note.weakness': 'Weakness ×2', 'note.resistance': 'Resistance −30', 'note.defender': 'Defender −20', 'note.shield': 'damage prevented', 'note.harden': 'Harden: prevented',
   'stage.0': 'Basic', 'stage.1': 'Stage 1', 'stage.2': 'Stage 2',
   'hidden': 'a card',
+  'log.played': '{P}: played {c}{d}.', 'log.detail': '{P}: {d}.',
+  'detail.discarded': 'discarded {l}', 'detail.bottom': 'put {l} on the bottom of the deck', 'detail.shuffled': 'shuffled {l} into the deck',
+  'detail.backDeck': 'put {l} from the discard pile into the deck', 'detail.drew': 'drew {l}', 'detail.took': 'took {l}',
+  'detail.tookDiscard': 'took {l} from the discard pile', 'detail.milled': 'discarded {l} from the top of the deck',
+  'detail.benched': 'put {l} on the Bench', 'detail.attached': 'attached {l} from the deck',
 
   // ---- Coins & dice ----
   'ui.animate': 'Show coin & dice animations', 'ui.callIt': 'Call it!',
