@@ -155,3 +155,33 @@ export async function saveDeck({ name, text }, user) {
 export async function deleteDeck(key, user) {
   return db.prepare('DELETE FROM decks WHERE key = ? AND user_id = ?').run(key, user.id).changes > 0;
 }
+
+// A built-in deck, copied into the user's own decks as a list (the built-in deck itself never changes).
+export async function cloneBuiltin(key, { name }, user) {
+  if (!/^[a-z0-9-]+$/.test(key)) return { error: 'No such deck.' };
+  const index = JSON.parse(await readFile(join(DECK_DIR, 'index.json'), 'utf8'));
+  const known = [...(index.decks || []), ...(index.modern || []).map((s) => s.key)];
+  if (!known.includes(key)) return { error: 'No such deck.' };
+  const deck = JSON.parse(await readFile(join(DECK_DIR, key, 'cards.json'), 'utf8'));
+  const text = deck.cards.map((c) => `${c.count} ${c.name} ${c.set} ${String(c.id).split('-').pop()}`).join('\n');
+  return saveDeck({ name: name || `${deck.name || key} (copy)`, text }, user);
+}
+
+// The owner changes the list of an imported deck. Same checks as a new import.
+export async function updateDeck(key, { name, text }, user) {
+  const old = db.prepare('SELECT * FROM decks WHERE key = ? AND user_id = ?').get(key, user.id);
+  if (!old) return { error: 'No such deck.' };
+  name = clean(name ?? old.name, 40);
+  if (!name) return { error: 'Give the deck a name.' };
+  if (typeof text !== 'string' || text.length > 20000) return { error: 'Paste a deck list.' };
+  const { found, missing, notes } = await parseList(text);
+  const problems = checkDeck(found);
+  if (missing.length || problems.length) return { error: 'The deck cannot be saved yet.', missing, problems, notes };
+  const modern = found.some((f) => f.modern);
+  const cards = found.map((f) => ({ ...f.card, count: f.count }));
+  const format = modern ? 'modern' : 'classic';
+  const standard = modern && found.every((f) => f.standard || f.card.kind === 'energy') ? 1 : 0;
+  db.prepare('UPDATE decks SET name = ?, format = ?, standard = ?, cards = ?, list = ? WHERE key = ? AND user_id = ?')
+    .run(name, format, standard, JSON.stringify(cards), text.trim(), key, user.id);
+  return { deck: summary({ key, name, author: user.name, created: old.created, format, standard: !!standard, cards, list: text.trim() }), notes };
+}

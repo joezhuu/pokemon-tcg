@@ -3712,9 +3712,13 @@ function renderPlayPanel() {
   $('#pp-deck').innerHTML = d
     ? `<small>Your deck</small><div class="pp-name">${esc(d.name)}</div>
        ${stats ? `<div class="pp-stats"><span><b>${stats.pokemon}</b> Pokémon</span><span><b>${stats.trainer}</b> Trainers</span><span><b>${stats.energy}</b> Energy</span></div>` : ''}
-       <div class="pp-links"><a class="pp-link" href="#deck-choices">Change deck</a><button class="pp-link" data-import>Import deck</button>${d.user ? '<button class="pp-link danger" data-delete>Delete deck</button>' : ''}</div>`
+       <div class="pp-links"><a class="pp-link" href="#deck-choices">Change deck</a><button class="pp-link" data-import>Import deck</button>${d.user ? '<button class="pp-link" data-edit>Edit deck</button><button class="pp-link danger" data-delete>Delete deck</button>' : '<button class="pp-link" data-clone>Copy and edit</button>'}</div>`
     : '<small>Your deck</small><div class="pp-name empty">Pick a deck below</div><div class="pp-links"><a class="pp-link" href="#deck-choices">Choose a deck</a><button class="pp-link" data-import>Import deck</button></div>';
   $('#pp-deck [data-import]').onclick = () => needLogin('Log in to import your own decks.', openImport);
+  const copy = $('#pp-deck [data-clone]');
+  if (copy) copy.onclick = () => needLogin('Log in to make your own copy of a deck.', () => cloneBuiltinDeck(selectedDeck));
+  const edit = $('#pp-deck [data-edit]');
+  if (edit) edit.onclick = () => needLogin('Log in to edit your decks.', openEditDeck);
   const del = $('#pp-deck [data-delete]');
   if (del) del.onclick = () => deleteUserDeck(selectedDeck);
   const off = !selectedDeck || deckLoading;
@@ -4031,20 +4035,21 @@ async function loadUserDecks() {
   } catch { /* the server is unreachable: the built-in decks still work */ }
 }
 
-function openImport() {
+function openImport(edit = null) {
   let checked = null;
   const name0 = (() => { try { return localStorage.getItem('tcg-name') || ''; } catch { return ''; } })();
-  openModal(() => `<h2>${icon('package')} Import a deck</h2>
+  openModal(() => `<h2>${icon('package')} ${edit ? 'Edit deck' : 'Import a deck'}</h2>
     <p class="imp-help">Paste a deck list (PTCG Live format, one card per line, like <code>4 Dragapult ex TWM 130</code>).
       Only cards the game already knows can be used.</p>
-    <label class="imp-row"><span>Deck name</span><input id="imp-name" maxlength="40" placeholder="My Dragapult"></label>
-    <textarea id="imp-text" rows="12" placeholder="Pokémon: 16&#10;4 Dreepy TWM 128&#10;..."></textarea>
+    <label class="imp-row"><span>Deck name</span><input id="imp-name" maxlength="40" placeholder="My Dragapult" value="${esc(edit?.name || '')}"></label>
+    <textarea id="imp-text" rows="12" placeholder="Pokémon: 16&#10;4 Dreepy TWM 128&#10;...">${esc(edit?.text || '')}</textarea>
     <div id="imp-result"></div>
     <div class="row"><button id="imp-cancel">Cancel</button><button id="imp-check">Check</button><button class="primary" id="imp-save" disabled>Save deck</button></div>`,
   () => {
     const out = $('#imp-result');
     $('#imp-cancel').onclick = closeModal;
     $('#imp-text').oninput = () => { checked = null; $('#imp-save').disabled = true; };
+    if (edit) $('#imp-check').click();
     $('#imp-check').onclick = async () => {
       out.innerHTML = '<p>Checking…</p>';
       try {
@@ -4063,9 +4068,12 @@ function openImport() {
       if (!checked) return;
       const name = $('#imp-name').value.trim();
       if (!name) { $('#imp-name').focus(); out.insertAdjacentHTML('afterbegin', '<p class="imp-bad">Give the deck a name.</p>'); return; }
-      const res = await fetch('/api/decks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, text: checked }) });
+      const res = edit
+        ? await fetch('/api/decks/' + edit.key, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, text: checked }) })
+        : await fetch('/api/decks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, text: checked }) });
       const r = await res.json();
       if (!res.ok) { out.innerHTML = `<p class="imp-bad">${esc(r.error || 'Could not save.')}</p>`; return; }
+      if (edit) { removeUserDeck(edit.key); }
       addUserDeck(r.deck);
       closeModal();
       deckFormat = r.deck.standard ? 'standard' : r.deck.format;
@@ -4116,6 +4124,27 @@ async function openReview() {
       openReview();
     }));
   });
+}
+
+// A built-in deck is read-only. "Copy and edit" saves a copy as the user's own deck, then opens it for editing.
+async function cloneBuiltinDeck(key) {
+  const d = DECKS[key];
+  const res = await fetch('/api/decks/clone/' + key, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: (d?.name || key) + ' (copy)' }) });
+  const r = await res.json();
+  if (!res.ok) { alert(r.error || 'Could not copy the deck.'); return; }
+  addUserDeck(r.deck);
+  deckFormat = r.deck.standard ? 'standard' : r.deck.format;
+  selectedDeck = r.deck.key;
+  renderDeckChoices();
+  document.querySelector(`.deck[data-deck="${r.deck.key}"]`)?.click();
+  openEditDeck();
+}
+
+// Opens the user's own deck in the list editor, filled with its current list.
+async function openEditDeck() {
+  const key = selectedDeck;
+  const info = await (await fetch('/api/decks/' + key + '/info')).json();
+  openImport({ key, name: info.name, text: info.list || '' });
 }
 
 function deleteUserDeck(key) {

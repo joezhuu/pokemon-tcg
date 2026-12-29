@@ -369,6 +369,18 @@ const server = createServer(async (req, res) => {
     const r = await decks.saveDeck(input, user);
     return send(res, r.error ? 400 : 200, r);
   }
+  const cm = url.pathname.match(/^\/api\/decks\/clone\/([a-z0-9-]+)$/);
+  if (cm && req.method === 'POST') {
+    let input; try { input = await readBody(req, 4 * 1024); } catch (err) { return send(res, 400, { error: err.message }); }
+    const r = await decks.cloneBuiltin(cm[1], input, user);
+    return send(res, r.error ? 400 : 200, r);
+  }
+  const um = url.pathname.match(/^\/api\/decks\/(u-[0-9a-f]{10})$/);
+  if (um && req.method === 'PUT') {
+    let input; try { input = await readBody(req, 64 * 1024); } catch (err) { return send(res, 400, { error: err.message }); }
+    const r = await decks.updateDeck(um[1], input, user);
+    return send(res, r.error ? 400 : 200, r);
+  }
   const dm = url.pathname.match(/^\/api\/decks\/(u-[0-9a-f]{10})(\/info)?$/);
   if (dm && req.method === 'GET') {
     const d = dm[2] ? await decks.deckInfo(dm[1]) : await decks.getDeck(dm[1]);
