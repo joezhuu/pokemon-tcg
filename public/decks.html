@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Decks · Ninja Drake Academy</title>
-  <link rel="stylesheet" href="/style.css">
+
   <style>
     body { margin: 0; font-family: system-ui, sans-serif; background: #09122c; color: #fff; }
     header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 14px 20px; background: rgba(255,255,255,.05); }
@@ -145,7 +145,103 @@
     .deck .actions .act-btn { width: 46px; height: 46px; border-radius: 50%; border: 0; background: #fff; color: #1d2a4d; cursor: pointer; display: flex; align-items: center; justify-content: center; }
     .ftabs { display: flex; gap: 10px; margin: 6px 0 4px; flex-wrap: wrap; }
     .ftabs .ftab { font: inherit; padding: 12px 18px; border-radius: 12px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); color: #fff; cursor: pointer; }
-    .ftabs .ftab.on { background: #ffcb05; color: #1d2a4d; border-color: #ffcb05; font-weight: 800; }  </style>
+    .ftabs .ftab.on { background: #ffcb05; color: #1d2a4d; border-color: #ffcb05; font-weight: 800; }    /* Play page deck tiles (copied from style.css) */
+:root {
+  --bg: #0d1b3e;
+  --mat: #1b3f8f;
+  --mat-2: #24509f;
+  --mat-line: rgba(255, 255, 255, .16);
+  --panel: #fbfaf6;
+  --ink: #1d2320;
+  --muted: #6b726e;
+  --line: #d9d6cc;
+  --yellow: #ffcb05;
+  --yellow-dark: #c7a008;
+  --blue: #2a75bb;
+  --navy: #3c5aa6;
+  --you: #2a75bb;
+  --opp: #d33b3b;
+  --good: #2e9d57;
+  --Grass: #3f9b4a;
+  --Fire: #e5562f;
+  --Water: #3a8ee0;
+  --Lightning: #f2c12e;
+  --Psychic: #9c5bc0;
+  --Fighting: #b8642f;
+  --Colorless: #bdb8aa;
+
+  --side-w: clamp(280px, 25vw, 380px);
+  --header-h: 54px;
+  --active-h: max(96px, min(21vh, calc((100vw - var(--side-w) - 190px) / 4.4), 250px));
+  --active-w: calc(var(--active-h) * .716);
+  --card-h: calc(var(--active-h) * .74);
+  --card-w: calc(var(--card-h) * .716);
+  --prize-h: calc(var(--active-h) * .29);
+  --prize-w: calc(var(--prize-h) * .716);
+  --pile-h: calc(var(--active-h) * .46);
+  --pile-w: calc(var(--pile-h) * .716);
+  --hand-h: max(80px, min(15.5vh, 220px));
+  --hand-w: calc(var(--hand-h) * .716);
+  font-family: Nunito, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+.deck-section { margin-bottom: 18px; }
+.deck-group { display: flex; align-items: baseline; gap: 10px; color: #fff; margin: 0 2px 10px; border-bottom: 1px solid rgba(255,255,255,.14); padding-bottom: 6px; }
+.deck-group span { font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 19px; }
+.deck-group small { color: rgba(255,255,255,.6); font-size: 13px; }
+.deck-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.deck-grid.trainer { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.deck { position: relative; display: flex; flex-direction: column; padding: 0; text-align: left; border: none; border-radius: 18px; overflow: hidden; background: var(--panel); color: var(--ink);
+  box-shadow: 0 6px 18px rgba(0,0,0,.35); transition: transform .18s ease, box-shadow .18s ease; cursor: pointer; }
+.deck:hover { transform: translateY(-4px); box-shadow: 0 12px 26px rgba(0,0,0,.45); }
+.deck:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
+.deck.sel { transform: translateY(-4px); box-shadow: 0 0 0 4px var(--yellow), 0 14px 30px rgba(0,0,0,.5); }
+.deck-art { position: relative; height: 150px; overflow: hidden;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--c1) 85%, #fff) 0%, var(--c1) 45%, color-mix(in srgb, var(--c2) 80%, #000) 100%); }
+.deck-grid.trainer .deck-art { height: 172px; }
+.deck-art::before { content: ''; position: absolute; width: 220px; height: 220px; right: -60px; top: -70px; border-radius: 50%; opacity: .16;
+  background: linear-gradient(transparent 46%, #fff 46% 54%, transparent 54%), radial-gradient(circle, transparent 18%, #fff 18% 26%, transparent 26% 62%, #fff 62% 70%, transparent 70%); }
+.deck-art::after { content: ''; position: absolute; inset: auto 0 0 0; height: 40%; background: linear-gradient(transparent, rgba(0,0,0,.18)); }
+.deck .fan { position: absolute; inset: 0; z-index: 1; }
+.deck .fan img { position: absolute; left: 50%; bottom: -26px; height: 84%; border-radius: 7px; box-shadow: 0 6px 14px rgba(0,0,0,.4); transform-origin: 50% 100%; transition: transform .25s ease; }
+.deck .fan img:nth-child(1) { transform: translateX(-50%) translateX(-58%) rotate(-11deg); }
+.deck .fan img:nth-child(2) { transform: translateX(-50%) translateY(-6px); z-index: 2; }
+.deck .fan img:nth-child(3) { transform: translateX(-50%) translateX(58%) rotate(11deg); }
+.deck:hover .fan img:nth-child(1), .deck.sel .fan img:nth-child(1) { transform: translateX(-50%) translateX(-72%) rotate(-16deg); }
+.deck:hover .fan img:nth-child(2), .deck.sel .fan img:nth-child(2) { transform: translateX(-50%) translateY(-14px) scale(1.04); }
+.deck:hover .fan img:nth-child(3), .deck.sel .fan img:nth-child(3) { transform: translateX(-50%) translateX(72%) rotate(16deg); }
+.deck-body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.deck .d-name { font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 22px; line-height: 1; color: var(--navy); }
+.deck .d-sub { font-size: 13px; color: var(--muted); line-height: 1.35; min-height: 2.7em; }
+.deck .d-types { display: flex; gap: 6px; flex-wrap: nowrap; overflow: hidden; }
+.chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 800; padding: 2px 8px 2px 3px; border-radius: 99px; background: #f0eee6; color: #3c4a43; white-space: nowrap; }
+.chip .ei { width: 18px; height: 18px; border-width: 1px; }
+.chip .ei i { width: 11px; height: 11px; }
+.deck .d-stats { display: flex; gap: 12px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 7px; margin-top: auto; }
+.deck .d-stats b { color: var(--ink); font-size: 13px; }
+.deck-section { margin-bottom: 26px; }
+.deck-group { justify-content: space-between; margin-bottom: 14px; }
+.deck-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.deck-grid.trainer { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.deck-art { height: clamp(140px, 17vh, 190px); }
+.deck-grid.trainer .deck-art { height: clamp(160px, 21vh, 230px); }
+.deck-body { padding: 14px 16px 16px; }
+.deck-section { margin-bottom: 16px; }
+.deck-group { margin-bottom: 10px; }
+.deck-grid.trainer .deck-art { height: clamp(130px, 17vh, 200px); }
+.deck-art { height: clamp(112px, 14vh, 165px); }
+.deck-body { padding: 11px 14px 13px; gap: 5px; }
+.deck .d-sub { min-height: 2.6em; font-size: 12.5px; }
+.deck-art { position: relative; }
+.deck.loading { pointer-events: none; }
+.deck.loading .fan { opacity: .35; transition: opacity .2s; }
+.deck.loading .deck-art::after { content: ''; position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px;
+  background: url(vendor/lucide/loader.svg) center / contain no-repeat; filter: invert(1); animation: spin 1s linear infinite; }
+.deck::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; z-index: 3; background: var(--yellow);
+  transform: scaleX(0); transform-origin: left; transition: transform .3s cubic-bezier(.3,.7,.3,1); }
+.deck.sel { transform: translateY(-6px); box-shadow: 0 18px 36px rgba(0,0,0,.55); }
+.deck.sel::after { transform: scaleX(1); }
+.deck-rest { margin: 14px 0 6px; font-weight: 700; opacity: .8; }
+  </style>
 </head>
 <body>
   <header>
@@ -156,7 +252,7 @@
     </nav>
   </header>
   <main>
-    <h1>Decks</h1>
+
     <div id="tabs" class="ftabs"></div>
     <div id="grid" class="grid-wrap"></div>
     <p id="status" class="empty"></p>
@@ -250,7 +346,7 @@
       renderTabs();
       const createTile = '<button class="deck create-tile" id="create"><div class="plus">+</div><div class="label">Create a Deck</div></button>';
       if (tab === 'mine') {
-        grid.innerHTML = `<div class="deck-group"><span>My decks</span><small>Decks you imported or built, saved on this site</small></div>`
+        grid.innerHTML = `<div class="deck-group"><span>My decks</span></div>`
           + `<div class="deck-grid">${createTile}${decks.map(myTile).join('')}</div>`;
         document.getElementById('create').onclick = openCreate;
         grid.querySelectorAll('.deck[data-key]').forEach((t) => {
@@ -263,7 +359,7 @@
           };
         });
       } else if (tab === 'battle') {
-        grid.innerHTML = `<div class="deck-group"><span>Battle And Theme</span><small>Decks for battles and themes.</small></div>`
+        grid.innerHTML = `<div class="deck-group"><span>Battle And Theme</span></div>`
           + `<div class="deck-grid">${(builtins || []).map(builtinTile).join('')}</div>`;
       } else {
         grid.innerHTML = '<div class="deck-group"><span>Standard</span><small>Coming later</small></div>';
