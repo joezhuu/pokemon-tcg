@@ -571,6 +571,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'quickSearch': if (usable(mon) && !p.flags.quickSearch && p.deck.length) A('search your deck for any card and put it into your hand. Once per turn.'); break;
             case 'restart': if (usable(mon) && p.hand.length < 3 && p.deck.length) A('draw until you have 3 cards in your hand. Once per turn.'); break;
             case 'solarTransfer': if ((p.flags.solar?.[mon.id] || 0) < 10 && this.allMons(p).length > 1 && this.allMons(p).some((x) => x.energy.some((en) => basicEnergy(en) && en.energyType === 'Grass'))) A('move a basic Grass Energy from one of your PokAcmon to another. As often as you like.'); break;
+            case 'metallicSignal': if (usable(mon) && p.deck.some((x) => x.kind === 'pokemon' && x.stage > 0 && x.type === 'Metal')) A('take up to 2 Evolution Metal PokAcmon from your deck. Once per turn.'); break;
             case 'gentleFin': if (usable(mon) && p.active === mon && p.bench.length < MAX_BENCH && p.discard.some((x) => isBasic(x) && x.hp <= 70)) A('put a Basic PokAcmon with 70 HP or less from your discard pile onto your Bench. Once per turn, only while Active.'); break;
             case 'skyTransport': if (usable(mon) && p.bench.length) A('switch your Active PokAcmon with one of your Benched PokAcmon. Once per turn.'); break;
             case 'stoneArms': if (usable(mon) && handEnergy('Fighting') && this.allMons(p).some((x) => x.card.type === 'Fighting')) A('attach a basic Fighting Energy from your hand to one of your Fighting PokAcmon. Once per turn.'); break;
@@ -674,6 +675,17 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           if (!from || !to) break;
           to.energy.push(...from.energy.splice(from.energy.findIndex(g), 1));
           this.log('log.energyMoved', { a: from.name, b: to.name, t: { $type: 'Grass' } });
+          break;
+        }
+        case 'metallicSignal': {
+          let n = 0;
+          for (let k = 0; k < 2; k++) {
+            const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'pokemon' && y.stage > 0 && y.type === 'Metal'), 'prompt.q.searchPokemon', { c: power.name }, 'Choose an Evolution Metal PokAcmon.', { of: 2, none: k > 0, ai: (y) => y.stage });
+            if (!x) break;
+            p.hand.push(this.searchDeck(p, x)); n++;
+          }
+          shuffle(p.deck);
+          this.plog(p, 'log.t.drewN', { n });
           break;
         }
         case 'gentleFin': {
@@ -907,6 +919,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const n = fx.benchPerOppPrizes * this.prizesTaken(o);
         if (n) { await this.spread(a, o.bench.map((x) => [x, n])); this.log('log.benchSnipe', { n, list: o.bench.map((x) => x.name).join(', ') }, 'dmg'); }
       }
+      if (fx.koIfDefBasic && d && o.active === d && d.card.stage === 0 && !this.effectsBlocked(d)) { d.damage = Math.max(d.damage, d.maxHp); this.log('log.axeBlast', { m: d.name }, 'dmg'); } // Axe Blast
       if (fx.koIfDefCondition && d && o.active === d && d.conditions().length && !this.effectsBlocked(d)) { d.damage = Math.max(d.damage, d.maxHp); this.log('log.abyssEye', { m: d.name }, 'dmg'); } // Abyss Eye
       if (fx.dittoTransform && this.allMons(p).includes(a) && p.deck.some((y) => y.kind === 'pokemon') &&
         (await this.flip('attack', { atk: atk.name }, [{ key: 'coin.o.transform', params: {} }, { key: 'coin.o.nothing', params: {} }]))) {

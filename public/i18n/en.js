@@ -448,7 +448,7 @@ export const STRINGS = {
   'log.t.revive': '{P}: played {c}. {m} is back on the Bench.', 'log.t.copied': '{P}: {c} copies {c2} from the opponent’s discard pile!',
   'log.t.fervor': '{P}: played {c} and revealed {list}: {n} Fire Energy to the hand.', 'log.t.switched': '{P}: {m} is now Active.',
   'log.t.stadium': '{P}: put the Stadium {c} into play.',
-  'note.reduce': 'reduced', 'note.sturdy': 'Sturdy: left at 10 HP', 'note.barrier10': 'Strange Barrier: only 10',
+  'note.reduce': 'reduced', 'log.axeBlast': '{m} is a Basic Pokémon and is Knocked Out.', 'note.sturdy': 'Sturdy: left at 10 HP', 'note.barrier10': 'Strange Barrier: only 10',
   'tag.shield': 'Protected', 'tag.destinyBond': 'Destiny Bond', 'tag.sandAttack': 'Sand-attack', 'tag.noAttack': 'Can’t attack', 'tag.noRetreat': 'Can’t retreat',
   'tag.noEnergy': 'No Energy', 'tag.amnesia': 'Amnesia', 'tag.cooldown': 'Resting', 'tag.focus': 'Focused', 'tag.reduce': 'Guarded', 'tag.mirrorShell': 'Mirror Shell', 'tag.noPower': 'Power off',
   'rule.power': 'Rule: Pokémon Powers are special abilities written above the attacks. Some work all the time; others you use on your turn before attacking. Most stop working while the Pokémon is Asleep, Confused or Paralyzed.',

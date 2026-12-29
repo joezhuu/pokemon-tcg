@@ -28,6 +28,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       let cut = 0;
       if (d.card.powerKind === 'diamondCoat') cut += 30;
       if (tool(d, 'customVest') && !isMega(d.card) && a && isMega(a.card)) cut += 60; // Custom Vest
+      if (q && d.energyTypes.some((t) => t === 'Metal')) cut += 20 * this.allMons(q).filter((x) => x.card.powerKind === 'gearCoating' && this.powerOn(x)).length; // Gear Coating
       if (q && q.until.ironDefender >= this.turn && q !== this.current && d.card.type === 'Metal') cut += 30; // Iron Defender
       const steven = d.name.startsWith("Steven's");
       if (steven && q?.bench.some((x) => x.card.powerKind === 'stonePalace')) cut += 30;
