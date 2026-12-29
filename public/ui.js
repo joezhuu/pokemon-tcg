@@ -2152,13 +2152,14 @@ function logLine(e) {
   return el;
 }
 function log(e) {
+  if (e.kind === 'rule') return; // the how-to-play notes are not part of the game log
   if (e.kind === 'ko' && e.key === 'log.ko') { koStamp(); recentKOs.push(t(e.key, e.params)); }
   logEntries.push(e);
   $('#log').append(logLine(e));
   $('#log').scrollTop = $('#log').scrollHeight;
 }
 function renderLog() {
-  $('#log').replaceChildren(...logEntries.map(logLine));
+  $('#log').replaceChildren(...logEntries.filter((e) => e.kind !== 'rule').map(logLine));
   $('#log').scrollTop = $('#log').scrollHeight;
 }
 

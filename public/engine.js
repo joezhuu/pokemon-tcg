@@ -268,7 +268,10 @@ export class Game {
   allMons(p) { return [p.active, ...p.bench].filter(Boolean); }
   slot(p, m) { return { $slot: p.active === m ? ['active'] : ['bench', p.bench.indexOf(m) + 1] }; }
   slotEn(p, m) { return p.active === m ? 'Active' : `Bench ${p.bench.indexOf(m) + 1}`; }
-  log(key, params = {}, kind = 'sys', pl = null) { this.hooks.onLog?.({ key, params, kind, pl }); }
+  log(key, params = {}, kind = 'sys', pl = null) {
+    if (this.logBuf) this.logBuf.push({ key, params, kind, pl }); // an action in progress: perform() sorts these out
+    else this.hooks.onLog?.({ key, params, kind, pl });
+  }
   // Something only p may see (a drawn card, a searched card): the log shows it on p's screen and "a card" elsewhere.
   secret(p, v) { return { $secret: p.idx, v }; }
   plog(p, key, params = {}) { this.log(key, { P: PL(p), ...params }, p.idx === 0 ? 'you' : 'opp', p.idx); }
@@ -953,7 +956,79 @@ export class Game {
   }
 
   // Returns true when the action ends the turn.
+  // The game log says what moved: every action that moves cards between hand, deck and discard pile gets one line
+  // naming them ("Gary: played Ultra Ball, discarded A and B, took C"). It reads the cards' places before and after,
+  // so it works for every card. (Copied games for the search player have no log: they skip all of it.)
+  cardPlaces() {
+    const m = new Map();
+    for (const q of this.players) {
+      const put = (arr, zone) => arr.forEach((card, i) => m.set(card.uid, { card, pl: q.idx, zone, i, n: arr.length }));
+      put(q.hand, 'hand'); put(q.deck, 'deck'); put(q.discard, 'discard'); put(q.lost || [], 'lost');
+      for (const mon of this.allMons(q)) for (const card of mon.allCards()) m.set(card.uid, { card, pl: q.idx, zone: 'board' });
+    }
+    if (this.stadium) m.set(this.stadium.card.uid, { card: this.stadium.card, pl: this.stadium.owner, zone: 'stadium' });
+    return m;
+  }
+  // [{k, cards}] for player q: what happened to q's cards between two cardPlaces() readings.
+  moveParts(before, after, q, skip) {
+    const moves = [];
+    for (const [uid, b] of before) {
+      const a = after.get(uid);
+      if (!a || skip.has(uid) || b.pl !== q.idx || a.pl !== q.idx || a.zone === b.zone) continue;
+      moves.push({ card: b.card, from: b.zone, to: a.zone, b, a });
+    }
+    const of = (from, to) => moves.filter((x) => x.from === from && x.to === to);
+    const sec = (list) => list.map((x) => this.secret(q, C(x.card)));
+    const parts = [];
+    const add = (k, list) => { if (list.length) parts.push({ k, cards: sec(list) }); };
+    add('discarded', of('hand', 'discard'));
+    // Was the deck shuffled? The cards that stayed in it are in a different order.
+    const order = (m) => [...m.values()].filter((x) => x.pl === q.idx && x.zone === 'deck' && before.get(x.card.uid)?.zone === 'deck' && after.get(x.card.uid)?.zone === 'deck').sort((x, y) => x.i - y.i).map((x) => x.card.uid).join();
+    const shuffled = order(before) !== order(after);
+    const toDeck = of('hand', 'deck'), fromDeck = of('deck', 'hand');
+    const hand = (m) => [...m.values()].filter((x) => x.pl === q.idx && x.zone === 'hand' && !skip.has(x.card.uid)).sort((x, y) => x.i - y.i);
+    if (toDeck.length && fromDeck.length) { // the hand went into the deck and a new hand was drawn: name the whole hand each time
+      add(shuffled ? 'shuffled' : 'bottom', hand(before));
+      add('backDeck', of('discard', 'deck'));
+      add('drew', hand(after));
+    } else {
+      add(shuffled ? 'shuffled' : 'bottom', toDeck);
+      add('backDeck', of('discard', 'deck'));
+      // drawn from the top (the end of the array) or searched for
+      add(fromDeck.length && !shuffled && fromDeck.every((x) => x.b.i >= x.b.n - fromDeck.length) ? 'drew' : 'took', fromDeck);
+    }
+    add('tookDiscard', of('discard', 'hand'));
+    add('milled', of('deck', 'discard'));
+    add('benched', of('deck', 'board').filter((x) => x.card.kind === 'pokemon'));
+    add('attached', of('deck', 'board').filter((x) => x.card.kind !== 'pokemon'));
+    return parts;
+  }
+
   async perform(p, act) {
+    if (!this.hooks.onLog || this.logBuf || !['trainer', 'power', 'attack', 'stadium'].includes(act.kind)) return this.performCore(p, act);
+    const before = this.cardPlaces();
+    const buf = this.logBuf = [];
+    let ended;
+    try { ended = await this.performCore(p, act); } finally { this.logBuf = null; }
+    const after = this.cardPlaces();
+    const skip = new Set([act.card?.uid, act.card2?.uid].filter(Boolean));
+    const mine = this.moveParts(before, after, p, skip), theirs = this.moveParts(before, after, this.opp(p), skip);
+    const hasSecret = (e) => Object.values(e.params || {}).some((v) => v && typeof v === 'object' && '$secret' in v);
+    const vague = (e) => e.key === 'log.drew' || /drewN?$|\.got$/.test(e.key) || (hasSecret(e) && !e.key.startsWith('log.prize')) || (act.kind === 'trainer' && e.key.startsWith('log.t.') && !('m' in e.params) && !('src' in e.params));
+    const out = [];
+    if (act.kind === 'trainer' && (mine.length || theirs.length)) out.push({ key: 'log.played', params: { P: PL(p), c: C(act.card), d: { $parts: mine, lead: true } }, kind: p.idx === 0 ? 'you' : 'opp', pl: p.idx });
+    for (const e of buf) {
+      if ((mine.length || theirs.length) && vague(e)) continue;
+      out.push(e);
+    }
+    // Cards moved by a power, attack or Stadium: say it after the line that names it. Trainers carry it in their own line.
+    if (act.kind !== 'trainer' && mine.length) out.push({ key: 'log.detail', params: { P: PL(p), d: { $parts: mine } }, kind: p.idx === 0 ? 'you' : 'opp', pl: p.idx });
+    if (theirs.length) { const q = this.opp(p); out.push({ key: 'log.detail', params: { P: PL(q), d: { $parts: theirs } }, kind: q.idx === 0 ? 'you' : 'opp', pl: q.idx }); }
+    for (const e of out) this.hooks.onLog(e);
+    return ended;
+  }
+
+  async performCore(p, act) {
     switch (act.kind) {
       case 'bench': {
         this.hooks.onBench?.({ p: p.idx, card: act.card });
