@@ -55,7 +55,10 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       const q = this.ownerOf(m);
       return !!q && q.active === m && this.allMons(this.opp(q)).some((x) => x.card.powerKind === 'lifeLocked' && this.powerOn(x));
     },
-    statusImmune(m) { return this.modern && tool(m, 'ancientBooster') && tagged(m.card, 'Ancient'); },
+    statusImmune(m) {
+      return this.modern && ((tool(m, 'ancientBooster') && tagged(m.card, 'Ancient')) ||
+        (m.card.type === 'Water' && m.energy.some((en) => en.special === 'bubblyWater'))); // Bubbly Water Energy
+    },
 
     // How many Prize cards a Knock Out gives (Mega Evolution ex 3, ex/V 2; Shadowy Concealment takes 1 off).
     prizeValue(q, m) {
@@ -353,6 +356,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         case 'cook': if (p.active?.damage && once('cook')) T('cook', { m: p.active.name }, `heal 70 damage from your Active ${p.active.name}.`); break;
         case 'secretBox': if (others >= 3 && once('sbox')) T('secretBox', {}, 'discard 3 other cards from your hand to take an Item, a Pokémon Tool, a Supporter and a Stadium from your deck.'); break;
         case 'drayton': if (p.deck.length && once('drayton')) T('drayton', {}, 'look at the top 7 cards of your deck and take a Pokémon and a Trainer from them.'); break;
+        case 'zinniasTrust': if (p.bench.length && once('zinnia')) T('zinniasTrust', {}, 'switch your Active PokAcmon with a Benched one, then move an Energy from the old Active to the new one.'); break;
         case 'surfer': if (p.bench.length && once('surfer')) T('surfer', {}, 'switch your Active Pokémon with a Benched one, then draw until you have 5 cards.'); break;
         case 'brocksScouting': if (deckHas((x) => x.kind === 'pokemon') && once('scout')) T('brocksScouting', {}, 'take up to 2 Basic Pokémon or 1 Evolution Pokémon from your deck.'); break;
         case 'irisFightingSpirit': if (others >= 1 && p.deck.length && once('iris')) T('irisFightingSpirit', {}, 'discard another card from your hand, then draw until you have 6 cards.'); break;
@@ -533,6 +537,18 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
           for (const x of got) if (x) { p.deck.splice(p.deck.indexOf(x), 1); top.splice(top.indexOf(x), 1); p.hand.push(x); n++; }
           shuffle(p.deck);
           L('gotN', { n });
+          break;
+        }
+        case 'zinniasTrust': {
+          const old = p.active;
+          const t = await this.pickMon(p, 'promote', p.bench, 'prompt.q.switchSelf', { c: C(c) }, 'Choose which Benched PokAcmon becomes Active.', (x) => x.hpLeft / 10 + x.energy.length * 5);
+          this.swapActive(p, t);
+          L('switch', { m: p.active.name });
+          if (old.energy.length) { // move an Energy from the PokAcmon that went to the Bench to the new Active
+            const en = await this.chooseEnergy(p, old, old.energy, 'prompt.q.moveFrom', `Move which Energy from ${old.name} to ${p.active.name}?`);
+            if (en) { p.active.energy.push(...old.energy.splice(old.energy.indexOf(en), 1)); this.log('log.energyMoved', { a: old.name, b: p.active.name, t: { $type: en.energyType } }); }
+          }
+          await this.becameActive(p);
           break;
         }
         case 'surfer': {

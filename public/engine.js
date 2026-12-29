@@ -81,6 +81,7 @@ export class Mon {
     if (this.card.tags?.includes('Ancient') && this.tools.some((t) => t.card.tool === 'ancientBooster')) hp += 60;
     if (this.card.stage === 2 && liveGame?.stadiumIs('gravityMountain')) hp -= 30;
     if (this.tools.some((t) => t.card.tool === 'bigCharm')) hp += 30;
+    if (this.card.type === 'Grass') hp += 20 * this.energy.filter((en) => en.special === 'growingGrass').length; // Growing Grass Energy
     return hp;
   }
   get hpLeft() { return Math.max(0, this.maxHp - this.damage); }
@@ -947,6 +948,7 @@ export class Game {
         if (this.modern) await this.swshAttached(p, c, m);
         if (c.special === 'potion') await this.heal(m, 10);
         if (c.special === 'fullHeal' && m.conditions().length) { m.status = {}; this.log('log.cured', { m: m.name }, 'heal'); }
+        if (this.modern && this.statusImmune(m) && m.conditions().length) { m.status = {}; this.log('log.cured', { m: m.name }, 'heal'); } // Bubbly Water Energy
         if (c.special) this.learn('specialEnergy');
         else if (!m.card.attacks.some((x) => x.cost.includes(c.energyType))) this.learn('offType', { t: { $type: c.energyType }, m: m.name });
         break;
@@ -1463,12 +1465,15 @@ export class Game {
     // Both Active Pokémon step into the arena for the whole attack, coin flips included.
     await this.hooks.onAttack?.({ p: p.idx, from: a.id, to: d.id, atk: atk.name, type: a.card.type });
     this.attacking = a; // spread() knows this damage comes from an attack (shields, "takes less damage from attacks")
+    const nitro = this.modern && a.card.type === 'Fire' ? a.energy.filter((en) => en.special === 'nitroFire') : [];
     try {
       await this.resolveAttack(p, atk);
     } finally {
       this.attacking = null;
       await this.hooks.onAttackEnd?.();
     }
+    // Nitro Fire Energy discarded by this Fire PokAcmon's own attack goes back to the hand (before Knock Outs are handled).
+    for (const en of nitro) if (p.discard.includes(en)) { p.hand.push(this.pullFromDiscard(p, en)); this.plog(p, 'log.t.icePop', { c: C(en) }); }
     // Swallow Dive: "if this Pokémon used Agility during your last turn" (recorded after this attack's own damage).
     if (this.allMons(p).includes(a)) a.effects.lastAtk = { atk: atk.name, expires: this.turn + 2 };
     if (this.modern) this.checkEnergyRules();

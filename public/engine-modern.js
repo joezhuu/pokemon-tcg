@@ -567,6 +567,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'superCold': if (handEnergy('Water')) A('attach a basic Water Energy from your hand to one of your Pokémon. As often as you like.'); break;
             case 'quickSearch': if (usable(mon) && !p.flags.quickSearch && p.deck.length) A('search your deck for any card and put it into your hand. Once per turn.'); break;
             case 'restart': if (usable(mon) && p.hand.length < 3 && p.deck.length) A('draw until you have 3 cards in your hand. Once per turn.'); break;
+            case 'solarTransfer': if ((p.flags.solar?.[mon.id] || 0) < 10 && this.allMons(p).length > 1 && this.allMons(p).some((x) => x.energy.some((en) => basicEnergy(en) && en.energyType === 'Grass'))) A('move a basic Grass Energy from one of your PokAcmon to another. As often as you like.'); break;
             case 'deepSeaDraw': if (usable(mon) && p.deck.length) A('draw a card, then you may put a card from your hand on the bottom of your deck. Once per turn.'); break;
             case 'oceanicGain': if (usable(mon) && p.active === mon && mon.damage) A('heal 50 damage from this PokAcmon. Once per turn, only while Active.'); break;
             case 'clairvoyantSense': if (usable(mon) && p.bench.length && handEnergy('Psychic')) A('attach a basic Psychic Energy from your hand to one of your Benched Pokémon, then draw 2 cards. Once per turn.'); break;
@@ -653,6 +654,17 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'quickSearch': p.flags.quickSearch = true; await anyCard(); break;
         case 'starAlchemy': p.vstarUsed = true; await anyCard(); break;
         case 'restart': this.plog(p, 'log.t.drewN', { n: this.draw(p, Math.max(0, 3 - p.hand.length)) }); break;
+        case 'solarTransfer': {
+          p.flags.powers[m.id] = false; // as often as you like (capped at 10 a turn so a bot can't loop)
+          (p.flags.solar ||= {})[m.id] = (p.flags.solar[m.id] || 0) + 1;
+          const g = (en) => basicEnergy(en) && en.energyType === 'Grass';
+          const from = await this.pickMon(p, 'chargeFrom', this.allMons(p).filter((x) => x.energy.some(g)), 'prompt.q.moveFrom', { c: power.name }, 'Move a basic Grass Energy away from which PokAcmon?', (x) => (x === p.active ? -1 : 1));
+          const to = await this.pickMon(p, 'sabrinaTo', this.allMons(p).filter((x) => x !== from), 'prompt.q.moveTo', { c: power.name }, 'Move it onto which PokAcmon?', (x) => (x === p.active ? 5 : 0));
+          if (!from || !to) break;
+          to.energy.push(...from.energy.splice(from.energy.findIndex(g), 1));
+          this.log('log.energyMoved', { a: from.name, b: to.name, t: { $type: 'Grass' } });
+          break;
+        }
         case 'deepSeaDraw': {
           this.plog(p, 'log.t.drewN', { n: this.draw(p, 1) });
           const x = await this.pickCard(p, 'discard', p.hand, 'prompt.q.deepSeaBottom', { c: power.name }, 'You may put a card from your hand on the bottom of your deck.', { none: true, unique: false, ai: () => -2 });
