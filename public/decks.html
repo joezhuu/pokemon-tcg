@@ -145,15 +145,16 @@
     .deck .actions .act-row { position: absolute; left: 0; right: 0; bottom: 14px; display: flex; justify-content: center; gap: 14px; }
     .deck .actions .act-btn { width: 46px; height: 46px; border-radius: 50%; border: 0; background: #fff; color: #1d2a4d; cursor: pointer; display: flex; align-items: center; justify-content: center; }
     .ftabs { display: flex; gap: 10px; margin: 6px 0 4px; flex-wrap: wrap; }
-    .ftabs .dtab { font: inherit; padding: 12px 18px; border-radius: 12px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); color: #fff; cursor: pointer; }
-    .ftabs .dtab.on { background: #ffcb05; color: #1d2a4d; border-color: #ffcb05; font-weight: 800; }
+    .ftabs .dtab { font-family: Nunito, ui-sans-serif, system-ui, "Segoe UI", sans-serif; font-weight: 800; padding: 12px 18px; border-radius: 12px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); color: #fff; cursor: pointer; }
+    .ftabs .dtab b { font: inherit; font-weight: 800; color: inherit; letter-spacing: 0; }
+    .ftabs .dtab.on { background: #ffcb05; color: #1d2a4d; border-color: #ffcb05; }
     .deck-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
     @media (max-width: 1400px) { .deck-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
     @media (max-width: 1000px) { .deck-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     @media (max-width: 720px) { .deck-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     body { height: auto; overflow: auto; display: block; }
     body > header, header { position: static; top: auto; left: auto; right: auto; z-index: auto; height: auto; min-height: 0; padding: 14px 20px; display: flex; align-items: center; gap: 20px; }
-    .ftabs .dtab { font-size: 15px; padding: 9px 16px; line-height: 1.2; height: auto; min-height: 0; width: auto; border-radius: 10px; }
+    .ftabs .dtab { font-size: 15px; letter-spacing: 0; padding: 9px 16px; line-height: 1.2; height: auto; min-height: 0; width: auto; border-radius: 10px; }
     .ftabs { margin: 6px 0 14px; }
   </style>
 </head>
