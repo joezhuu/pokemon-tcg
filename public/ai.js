@@ -4,7 +4,7 @@ import { canPay, STAGES } from './engine.js';
 import { PRIZES } from './cards.js';
 import { api } from './api.js';
 
-// engine: 'cpu' (rule-based, in the browser) or 'model' (a decision model behind /api/decide: local Kev/Laya or hosted Jev).
+// engine: 'cpu' (rule-based, in the browser) or 'model' (a decision model behind /api/decide: local Kev/Laya).
 export const aiConfig = { endpoint: '/api/decide', model: 'kev-latest', engine: 'cpu' }; // 'model' once the chosen engine is ready (ui.js)
 
 export async function askDecider(state, questions) {

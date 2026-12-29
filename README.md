@@ -36,8 +36,7 @@
 ### Play in your browser
 
 **[pokemon.space.fast](https://pokemon.space.fast)**: the landing page, and the game itself at [/play](https://pokemon.space.fast/play/).
-The browser version plays with the built-in CPU engine and needs nothing installed. For smarter opponents (Kev on your Mac, Jev in
-the cloud) and offline play, install the macOS app.
+The browser version plays with the built-in CPU engine and needs nothing installed. For a smarter opponent pick PoryZero (the search player) in Settings. For Kev on your Mac and offline play, install the macOS app.
 
 ### macOS app
 
@@ -51,7 +50,7 @@ The app is ad-hoc signed, not notarized with an Apple Developer ID. The cask rem
 
 ### Run it from source
 
-You need Node 21.7+ and `cwebp` (`brew install webp`). This version can use every engine (CPU, Kev and Jev).
+You need Node 21.7+ and `cwebp` (`brew install webp`). This version can use every engine (CPU, PoryZero and Kev).
 
 ```bash
 git clone https://github.com/f/pokemon-tcg.git
@@ -74,7 +73,7 @@ npm start        # → http://localhost:8787
 - **Drag and drop.** Pick up a card and only the places it can legally go light up.
 - **Four languages.** English, Türkçe, 日本語 and Español cover every screen, rule, card explanation and deck description.
 - **Offline.** The built-in CPU engine and local models need no internet. Your game is saved before every decision and resumes where you left off.
-- **macOS app.** The app has no title bar (drag the top bar to move the window). Your Jev API key stays in the macOS Keychain.
+- **macOS app.** The app has no title bar (drag the top bar to move the window).
 
 ## Screenshots
 
@@ -101,7 +100,7 @@ Gary and the Professor think with the engine you pick in **Settings** (the gear 
 | --- | --- | --- |
 | **CPU** | A rule-based player built into the game | Nothing. Works offline |
 | **Local model** | An open decision model from Hugging Face, downloaded once and run on your machine | [uv](https://docs.astral.sh/uv/), disk space and RAM for the model. Works offline after the download |
-| **Jev** | TypeSafe's hosted decision model | Internet and a Jev API key. The app stores the key in the macOS Keychain; the web version stores it in `.env` and never sends it back to the browser |
+| **PoryZero** | A search player: it tries moves in a copy of the game, looks a few moves ahead and picks the best one | Nothing. It runs in the browser, needs no model, no key and no internet (code in `public/search-ai.js`; headless test runner `tests/headless.mjs`) |
 
 | Local model | Download | Notes |
 | --- | --- | --- |
@@ -110,14 +109,14 @@ Gary and the Professor think with the engine you pick in **Settings** (the gear 
 | [Kev-9B](https://huggingface.co/jaredpalmer/kev-9b) | 19.5 GB | **Recommended.** The strongest that fits a 32 GB+ Mac |
 | [Laya](https://huggingface.co/convaiinnovations/laya) | ~2.3 GB | Tiny encoder, near-instant, much weaker at game decisions |
 
-[Kev](https://github.com/jaredpalmer/kev) is a family of open (Apache-2.0) decision models built on Qwen3.5. Kev speaks the same System One API as Jev: yes/no, choice and score questions, with calibrated probabilities. On its authors' held-out benchmark, Kev-9B scores 0.82 (dev) and 0.85 (test), against 0.86 for Jev.
+[Kev](https://github.com/jaredpalmer/kev) is a family of open (Apache-2.0) decision models built on Qwen3.5. Kev speaks the System One API: yes/no, choice and score questions, with calibrated probabilities. On its authors' held-out benchmark, Kev-9B scores 0.82 (dev) and 0.85 (test).
 
 The first time you pick a Kev model, the game clones and installs Kev and shows download progress in Settings. The model then runs on port 8009.
 - The web server puts Kev in `../kev` (or `KEV_DIR`). The app keeps it in its Application Support folder.
 - The weights stay in the Hugging Face cache, so the web version and the app share them.
 - Laya runs through `uvx`.
 
-While a model is downloading or loading, Gary plays with the CPU engine. Jev is switched off whenever you're offline.
+While a model is downloading or loading, Gary plays with the CPU engine.
 
 ## Decks and rules
 
@@ -180,10 +179,10 @@ The game is plain JavaScript ES modules with no framework: `public/` is the whol
 - **Rules engine:** `public/engine.js` has no DOM code. The player's UI and the AI connect to it as controllers.
 - **Card rules by era:** a chain of engine files adds them, in this order: `engine-modern.js` → `engine-mega.js` → `engine-swsh.js` → `engine-swsh-v.js` → `engine-sm.js`.
 - **Backend:** `server.js` serves the files and answers the `/api` calls for engines and decisions.
-- **macOS app:** a [Tauri 2](https://tauri.app) shell around the same files. `src-tauri/src/main.rs` answers the same `/api` calls through `invoke`, keeps the Jev key in the Keychain and runs the local model server.
+- **macOS app:** a [Tauri 2](https://tauri.app) shell around the same files. `src-tauri/src/main.rs` answers the same `/api` calls through `invoke`, runs the local model server.
 - **Hosted web version:** `scripts/build-web.mjs` builds the same files into `site/play/` and marks the page with
   `<meta name="tcg-build" content="web">`. With that marker `api.js` answers locally with the CPU engine and never calls a server, and
-  Settings points to the macOS app for Kev and Jev. The build also bundles the modules (esbuild), the classic decks and the icons, so a
+  Settings points to the macOS app for Kev. The build also bundles the modules (esbuild), the classic decks and the icons, so a
   static host gets few requests, and points the card images at the public card image CDN. The landing page is in `web/`.
 
 One codebase, three targets: a change in `public/` reaches the dev server, the app and the hosted version on their next build.
