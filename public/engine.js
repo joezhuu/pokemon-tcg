@@ -129,7 +129,7 @@ export class Game {
   powerOn(m, { always = false } = {}) {
     const k = m?.card.powerKind;
     if (!k || m.effects.noPower) return false;
-    if (this.modern) return !(m.card.ruleBox && this.stadiumIs('pathToThePeak'));
+    if (this.modern) return !(m.card.ruleBox && this.stadiumIs('pathToThePeak')) && !(m.card.stage > 0 && this.stadiumIs('legendaryPyroduct')); // Pyroduct: Evolution PokAcmon
     if (!always && (m.status.asleep || m.status.confused || m.status.paralyzed)) return false;
     if (k !== 'toxicGas' && this.players.some((q) => this.allMons(q).some((x) => x.card.powerKind === 'toxicGas' && this.powerOn(x)))) return false;
     return true;
@@ -241,6 +241,7 @@ export class Game {
     for (const q of this.players) if (!q.active && !q.bench.length && !this.winner) this.setWinner(this.opp(q), 'reason.noPokemon', { P: PL(this.opp(q)), L: PL(q) });
   }
   async heal(m, n) {
+    if (this.modern && this.stadiumIs('legendaryTrench')) n *= 2; // Legendary Trench doubles healing
     const h = Math.min(n, m.damage);
     if (h <= 0) return 0;
     // Life-Locked: the opponent's Active Pokémon can't be healed.

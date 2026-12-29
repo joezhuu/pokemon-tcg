@@ -62,6 +62,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       let n = m.card.prizes || 1;
       const by = this.koBy;
       if (by && isEx(by.card) && m.card.type === 'Darkness' && this.allMons(q).some((x) => x.card.powerKind === 'shadowyConcealment')) n = Math.max(0, n - 1);
+      if (by && m.card.type === 'Colorless' && this.stadiumIs('legendarySummit')) n = Math.max(0, n - 1); // Legendary Summit: KO by an attack
       return n + this.swshPrizeBonus(q, m);
     },
 
@@ -334,6 +335,10 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         case 'dawn': if (once('dawn')) T('dawn', {}, 'take a Basic, a Stage 1 and a Stage 2 Pokémon from your deck.'); break;
         case 'grimsleysMove': if (this.turn > 2 && p.bench.length < MAX_BENCH && p.deck.length && once('grim')) T('grimsleysMove', {}, 'look at the top 7 cards of your deck and put a Basic Darkness Pokémon from them onto your Bench.'); break;
         case 'wondrousPatch': if (p.bench.some((x) => x.card.type === 'Psychic') && p.discard.some(ofType('Psychic')) && once('patch')) T('wondrousPatch', {}, 'attach a basic Psychic Energy from your discard pile to one of your Benched Psychic Pokémon.'); break;
+        case 'emceesHype': if (p.deck.length && once('emcee')) T('emceesHype', {}, `draw ${o.prizes.length <= 3 ? 4 : 2} cards.`); break;
+        case 'grisham': if (this.players.some((q) => this.allMons(q).some((x) => x.damage)) && once('grisham')) T('grisham', {}, "heal 50 damage from each PokAcmon (both yours and your opponent's)."); break;
+        case 'tastyRiceBall': if (p.active?.damage && once('rice')) T('tastyRiceBall', { m: p.active.name }, `heal ${30 * (1 + p.discard.filter((x) => x.name === c.name).length)} damage from your Active ${p.active.name}.`); break;
+        case 'tateLizasTraining': if (p.deck.length && once('tateliza')) T('tateLizasTraining', {}, `draw 2 cards${this.stadium?.card.name.includes('Legendary') ? '; this card goes back to your hand (a Legendary Stadium is in play)' : ''}.`); break;
         case 'aarune': if (once('aarune')) T('aarune', {}, 'take up to 3 Supporter and/or Stadium cards from your deck.'); break;
         case 'adventureLantern': if (deckHas((x) => ofType('Fire')(x) || ofType('Lightning')(x)) && once('lantern')) T('adventureLantern', {}, 'take a basic Fire Energy and a basic Lightning Energy from your deck.'); break;
         case 'pokePad': if (deckHas((x) => x.kind === 'pokemon' && !x.ruleBox) && once('pad')) T('pokePad', {}, 'take a Pokémon without a Rule Box from your deck.'); break;
@@ -430,6 +435,19 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
           break;
         }
         case 'wondrousPatch': await this.attachFromDiscard(p, p.bench.filter((x) => x.card.type === 'Psychic'), 1, ofType('Psychic'), c.name); break;
+        case 'emceesHype': L('drew', { n: this.draw(p, o.prizes.length <= 3 ? 4 : 2) }); break;
+        case 'grisham': for (const q of this.players) for (const x of this.allMons(q)) await this.heal(x, 50); break;
+        case 'tastyRiceBall': {
+          const n = 30 * (1 + p.discard.filter((x) => x !== c && x.name === c.name).length); // the other Tasty Rice Balls in the discard pile
+          L('heal', { m: p.active.name, n: await this.heal(p.active, n) });
+          break;
+        }
+        case 'tateLizasTraining': {
+          const n = this.draw(p, 2);
+          L('drew', { n });
+          if (n && this.stadium?.card.name.includes('Legendary') && p.discard.includes(c)) { p.hand.push(this.pullFromDiscard(p, c)); L('icePop'); }
+          break;
+        }
         case 'aarune': {
           let n = 0;
           for (let k = 0; k < 3; k++) {

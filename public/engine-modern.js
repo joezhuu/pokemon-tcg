@@ -771,6 +771,16 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       }
       if (fx.bonusIfKOLastTurn?.status && this.koLastTurn(p) && d && o.active === d && !this.effectsBlocked(d)) this.applyStatus(d, fx.bonusIfKOLastTurn.status);
       if (fx.noAttackIfBasic && d && this.allMons(o).includes(d) && d.card.stage === 0 && !this.effectsBlocked(d)) { d.effects.noAttackAll = { expires: this.turn + 1 }; this.log('log.noAttackAll', { m: d.name }, 'status'); }
+      if (fx.deltaGift) { // Delta Gift: a basic Energy from the deck for each of your PokAcmon with a Mega Rayquaza Cap
+        for (const m of this.allMons(p).filter((x) => tool(x, fx.deltaGift))) {
+          const en = await this.pickCard(p, 'search', p.deck.filter(basicEnergy), 'prompt.q.searchEnergy', { c: atk.name }, `Choose a basic Energy to attach to ${m.name}.`, { none: true, ai: () => 1 });
+          if (!en) break;
+          await this.hooks.onAttach?.({ p: p.idx, mon: m.id, card: en });
+          m.energy.push(this.searchDeck(p, en));
+          this.plog(p, 'log.energy', { c: C(en), m: m.name });
+        }
+        shuffle(p.deck);
+      }
       if (fx.rewarm) { // Rewarm: the counted Energy go back into the deck
         const back = p.discard.filter((x) => basicEnergy(x) && x.energyType === fx.rewarm.type);
         if (back.length) { for (const x of back) p.discard.splice(p.discard.indexOf(x), 1); p.deck.push(...back); shuffle(p.deck); this.plog(p, 'log.rewarm', { n: back.length }); }
