@@ -188,12 +188,17 @@ export async function updateDeck(key, { name, text }, user) {
 // The card pool the deck editor searches: every card the deck list parser knows, once each.
 export async function poolCards() {
   const p = await loadPool();
+  // Large pictures come from the English card rows in tcg.db (the Limitless image for each print) when a row matches.
+  const limitless = new Map(db.prepare("SELECT set_code, number, img FROM cards WHERE lang = 'EN' AND img IS NOT NULL").all()
+    .map((r) => [`${String(r.set_code).toUpperCase()}-${r.number}`, r.img]));
   const seen = new Map();
   for (const list of p.values()) {
     for (const x of list) {
       const c = x.card;
       if (seen.has(c.id)) continue;
-      seen.set(c.id, { id: c.id, name: c.name, kind: c.kind, set: c.set || String(c.id).slice(0, String(c.id).lastIndexOf('-')), img: c.img || null, stage: c.stage ?? null, type: c.type || null, ttype: c.ttype || null, evolvesFrom: c.evolvesFrom || null });
+      const set = c.set || String(c.id).slice(0, String(c.id).lastIndexOf('-'));
+      const num = String(c.id).slice(String(c.id).lastIndexOf('-') + 1);
+      seen.set(c.id, { id: c.id, name: c.name, kind: c.kind, set, img: c.img || null, imgLarge: limitless.get(`${set.toUpperCase()}-${num}`) || c.imgLarge || c.img || null, stage: c.stage ?? null, type: c.type || null, ttype: c.ttype || null, evolvesFrom: c.evolvesFrom || null });
     }
   }
   return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
