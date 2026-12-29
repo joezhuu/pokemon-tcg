@@ -66,7 +66,19 @@ async function regMark(card) {
 const BASIC_ENERGY = /^(Basic )?(Grass|Fire|Water|Lightning|Psychic|Fighting|Darkness|Metal|Fairy) Energy$/i;
 export async function isStandardCard(card) {
   if (card.kind === 'energy' && BASIC_ENERGY.test(card.name)) return true;
-  return STANDARD_MARKS.has(await regMark(card));
+  if (STANDARD_MARKS.has(await regMark(card))) return true;
+  // Same name, other printing: a reprint in a Standard-legal set makes the card legal (also covers sets not yet marked).
+  return nameLegal(card.name);
+}
+const nameCache = new Map();
+function nameLegal(name) {
+  const k = String(name).toLowerCase();
+  if (!nameCache.has(k)) {
+    const marks = [...STANDARD_MARKS];
+    const row = db.prepare(`SELECT 1 FROM cards WHERE lang = 'EN' AND lower(name) = ? AND reg_mark IN (${marks.map(() => '?').join(',')}) LIMIT 1`).get(k, ...marks);
+    nameCache.set(k, !!row);
+  }
+  return nameCache.get(k);
 }
 // True when every card in the list is Standard-legal.
 export async function standardLegal(found) {
