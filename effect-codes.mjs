@@ -113,3 +113,53 @@ Object.assign(ABILITY_CODED, {
 Object.assign(CODED, {
   [`You may choose any number of Basic Pokémon you find there and put those Pokémon onto their Bench.`]: { op: 'choose_from_revealed', filter: 'basic_pokemon', n: 'any', to: 'their_bench' },
 });
+
+// Effects added by the effect maker (2026-12-29). Numbers are expanded for common values.
+{
+  const add = (k, v) => { if (!(k in CODED)) CODED[k] = v; };
+  const dmg = []; for (let n = 10; n <= 300; n += 10) dmg.push(n);
+  for (const n of dmg) {
+    add(`This attack does ${n} damage for each heads.`, { op: 'damage_per_heads', n });
+    add(`If heads, this attack does ${n} more damage.`, { op: 'if_heads', do: { op: 'bonus_damage', n } });
+    add(`This attack does ${n} more damage for each heads.`, { op: 'bonus_per_heads', n });
+    add(`This attack does ${n} damage to 1 of your opponent's Pokémon.`, { op: 'damage', n, target: 'opp_pokemon_1' });
+    add(`This attack does ${n} damage to 2 of your opponent's Pokémon.`, { op: 'damage', n, target: 'opp_pokemon_2' });
+    add(`This attack also does ${n} damage to each of your Benched Pokémon.`, { op: 'bench_damage_self', n });
+    add(`This attack does ${n} more damage for each Energy attached to your opponent's Active Pokémon.`, { op: 'damage_per_bonus', n, per: 'energy_opp_active' });
+    add(`This attack does ${n} more damage for each damage counter on your opponent's Active Pokémon.`, { op: 'damage_per_bonus', n, per: 'damage_counter_opp_active' });
+    add(`This attack does ${n} damage for each damage counter on this Pokémon.`, { op: 'damage_per', n, per: 'damage_counter_self' });
+    add(`This attack does ${n} more damage for each of your opponent's Benched Pokémon.`, { op: 'damage_per_bonus', n, per: 'opp_benched' });
+    add(`If your opponent's Active Pokémon is a Pokémon ex or Pokémon V, this attack does ${n} more damage.`, { op: 'bonus_if', n, if: 'opp_active_ex_or_v' });
+    add(`During your opponent's next turn, this Pokémon takes ${n} less damage from attacks (after applying Weakness and Resistance) .`, { op: 'next_turn', who: 'self', do: { op: 'reduce_damage', n } });
+    add(`Heal ${n} damage from 1 of your Pokémon.`, { op: 'heal', n, target: 'own_pokemon_1' });
+    add(`Heal ${n} damage from this Pokémon.`, { op: 'heal_self', n });
+  }
+  for (let k = 2; k <= 10; k++) {
+    add(`Flip ${k} coins.`, { op: 'flip', n: k });
+    add(`Discard the top ${k} cards of your opponent's deck.`, { op: 'deck_mill', who: 'opp', n: k });
+    add(`Discard ${k} Energy from this Pokémon.`, { op: 'discard_energy', target: 'self', n: k });
+  }
+  add(`Discard an Energy from this Pokémon.`, { op: 'discard_energy', target: 'self', n: 1 });
+  add(`Discard an Energy from your opponent's Active Pokémon.`, { op: 'discard_energy', target: 'opp_active', n: 1 });
+  add(`During your next turn, this Pokémon can't attack.`, { op: 'next_turn', who: 'self', do: { op: 'cant_attack' } });
+  add(`During your opponent's next turn, the Defending Pokémon can't attack.`, { op: 'next_turn', who: 'opp', do: { op: 'cant_attack' } });
+  add(`During your opponent's next turn, that Pokémon can't retreat.`, { op: 'next_turn', who: 'opp', do: { op: 'cant_retreat' } });
+  add(`During your opponent's next turn, they can't play any Item cards from their hand.`, { op: 'next_turn', who: 'opp', do: { op: 'cant_play_items' } });
+  add(`If heads, during your opponent's next turn, prevent all damage done to this Pokémon by attacks.`, { op: 'if_heads', do: { op: 'next_turn', who: 'self', do: { op: 'prevent_attack_damage' } } });
+  add(`Flip a coin until you get tails.`, { op: 'flip_until_tails' });
+  add(`Draw a card.`, { op: 'draw', n: 1 });
+  add(`Your opponent reveals their hand.`, { op: 'reveal_hand', who: 'opp' });
+  add(`Search your deck for a Basic Pokémon and put it onto your Bench.`, { op: 'search', n: 1, filter: 'basic_pokemon', to: 'bench' });
+  add(`Before doing damage, discard all Pokémon Tools from your opponent's Active Pokémon.`, { op: 'discard_tools', target: 'opp_active', before_damage: true });
+  add(`This attack's damage isn't affected by Weakness or Resistance.`, { op: 'rule', rule: 'ignore_weakness_resistance' });
+  add(`This attack's damage isn't affected by Weakness or Resistance, or by any effects on your opponent's Active Pokémon.`, { op: 'rule', rule: 'ignore_weakness_resistance_and_effects' });
+  add(`You may switch this Pokémon with 1 of your Benched Pokémon.`, { op: 'switch', who: 'self', target: 'self', to: 'bench', optional: true });
+  add(`Move an Energy from this Pokémon to 1 of your Benched Pokémon.`, { op: 'move_energy', from: 'self', to: 'bench_1', n: 1 });
+  add(`You may discard a Stadium in play.`, { op: 'discard_stadium', optional: true });
+  add(`Put an Energy attached to this Pokémon into your hand.`, { op: 'return_energy_to_hand', target: 'self', n: 1 });
+  add(`Heal from this Pokémon the same amount of damage you did to your opponent's Active Pokémon.`, { op: 'heal_self_equal_damage_done' });
+  for (const s of ['Asleep', 'Confused', 'Poisoned', 'Burned', 'Paralyzed']) add(`This Pokémon is now ${s}.`, { op: 'status', status: s, target: 'self' });
+  add(`Your opponent's Active Pokémon is now Confused and Poisoned.`, { op: 'status', status: ['Confused', 'Poisoned'] });
+  // The same sentences with a curly apostrophe.
+  for (const k of Object.keys(CODED)) { const c = k.replace(/'/g, '’'); if (c !== k && !(c in CODED)) CODED[c] = CODED[k]; }
+}
