@@ -12,8 +12,13 @@
     .top-tabs a:hover { color: #fff; background: rgba(255,255,255,.08); }
     .top-tabs a.on { color: #1d2a4d; background: #ffcb05; }
     input, select { font: inherit; padding: 7px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.2); background: #0f1c40; color: #fff; }
-    .std-check { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; padding: 0 8px; }
-    .std-check input { padding: 0; }
+    .std-toggle { position: relative; display: inline-flex; align-items: center; gap: 8px; font-weight: 700; cursor: pointer; user-select: none; }
+    .std-toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .std-toggle i { position: relative; width: 40px; height: 22px; border-radius: 11px; background: #3a4a72; transition: background .15s; }
+    .std-toggle i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+    .std-toggle input:checked + i { background: #ffcb05; }
+    .std-toggle input:checked + i::after { transform: translateX(18px); }
+    .std-toggle input:focus-visible + i { outline: 2px solid #ffcb05; outline-offset: 2px; }
     input { min-width: 240px; }
     #count { color: rgba(255,255,255,.6); font-size: 14px; margin-left: auto; }
     main { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; padding: 20px; }
@@ -55,7 +60,7 @@
       <option value="">All</option>
     </select>
     <select id="set"><option value="">All sets</option></select>
-    <label class="std-check"><input type="checkbox" id="std" checked> Standard</label>
+    <label class="std-toggle" title="Standard cards only"><span>Standard</span><input type="checkbox" id="std" checked><i></i></label>
     <select id="status" class="admin-only">
       <option value="">All cards</option>
       <option value="waiting">Waiting for approval</option>
