@@ -37,6 +37,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
     },
     megaRetreat(p, m, c) {
       if (tool(m, 'airBalloon')) c -= 2;
+      if (m.name === 'Psyduck' && this.stadiumIs('paradiseResort')) c -= 1; // Paradise Resort
       if (tool(m, 'futureBooster') && tagged(m.card, 'Future')) c = 0;
       if (m.card.powerKind === 'voltaicFloat' && m.energyTypes.includes('Lightning')) c = 0;
       return this.swshRetreat(p, m, c);
@@ -241,6 +242,9 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         case 'painfulSpoons': if (usable(mon) && this.allMons(o).some((x) => x.damage && !this.abilityImmune(x)) && this.allMons(o).filter((x) => !this.abilityImmune(x)).length > 1) A("move up to 2 damage counters from one of the opponent's Pokémon to another of theirs. Once per turn."); break;
         case 'cottonLift': if (usable(mon) && deckEnergy()) A('take up to 2 basic Energy from your deck into your hand. Once per turn.'); break;
         case 'flaringMagic': if (usable(mon) && handEnergy('Fire') && p.hand.length - 1 < 7 && p.deck.length) A(`discard a basic Fire Energy from your hand, then draw until you have 7 cards (${p.hand.length - 1} after discarding). Once per turn.`); break;
+        case 'frostyFlapping':
+          if (usable(mon) && handEnergy('Water') && ['Moltres', 'Zapdos'].every((n) => this.allMons(p).some((x) => x.name === n))) A('attach a basic Water Energy from your hand to this PokAcmon (you have Moltres and Zapdos in play). Once per turn.');
+          break;
         case 'fieryFlapping':
           if (usable(mon) && handEnergy('Fire') && ['Articuno', 'Zapdos'].every((n) => this.allMons(p).some((x) => x.name === n))) A('attach a basic Fire Energy from your hand to this Pokémon (you have Articuno and Zapdos in play). Once per turn.');
           break;
@@ -302,6 +306,12 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
           break;
         }
         case 'flaringMagic': await discardFromHand('Fire'); this.plog(p, 'log.t.drewN', { n: this.draw(p, Math.max(0, 7 - p.hand.length)) }); break;
+        case 'frostyFlapping': {
+          const en = await pickHand('prompt.q.energyFromHand', ofType('Water'), () => 1);
+          if (!en) break;
+          await this.attachHandCard(p, en, m);
+          break;
+        }
         case 'fieryFlapping': {
           const en = await pickHand('prompt.q.energyFromHand', ofType('Fire'), () => 1);
           if (!en) break;

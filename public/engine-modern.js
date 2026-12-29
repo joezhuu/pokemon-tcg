@@ -876,6 +876,17 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         if (hits.length) { await this.spread(a, hits.map((m) => [m, fx.flipEachOpp])); this.log('log.benchSnipe', { n: fx.flipEachOpp, list: hits.map((m) => m.name).join(', ') }, 'dmg'); }
       }
       if (fx.koIfDefCondition && d && o.active === d && d.conditions().length && !this.effectsBlocked(d)) { d.damage = Math.max(d.damage, d.maxHp); this.log('log.abyssEye', { m: d.name }, 'dmg'); } // Abyss Eye
+      if (fx.dittoTransform && this.allMons(p).includes(a) && p.deck.some((y) => y.kind === 'pokemon') &&
+        (await this.flip('attack', { atk: atk.name }, [{ key: 'coin.o.transform', params: {} }, { key: 'coin.o.nothing', params: {} }]))) {
+        // Surprisingly Transform: a PokAcmon from the deck takes Ditto's place; everything on Ditto stays; Ditto goes into the deck.
+        const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'pokemon'), 'prompt.q.searchPokemon', { c: atk.name }, 'Choose a PokAcmon from your deck to switch with Ditto.', { ai: (y) => (y.hp || 0) + (y.prizes ? 50 : 0) });
+        if (x) {
+          const old = a.stack.splice(0, a.stack.length, this.searchDeck(p, x));
+          p.deck.push(...old);
+          shuffle(p.deck);
+          this.log('log.transformed', { m: old.at(-1).name, to: a.name }, 'status');
+        }
+      }
       if (fx.flipUntilTailsMillOpp && o.deck.length) { // Wreak Havoc: the top card of the opponent's deck per heads
         let heads = 0;
         while (heads < 20 && (await this.flip('untilTails', { atk: atk.name, so: heads }, [{ key: 'coin.o.millOpp', params: {} }, { key: 'coin.o.stop', params: {} }]))) heads++;
