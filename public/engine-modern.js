@@ -795,6 +795,13 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       }
       if (fx.bonusIfKOLastTurn?.status && this.koLastTurn(p) && d && o.active === d && !this.effectsBlocked(d)) this.applyStatus(d, fx.bonusIfKOLastTurn.status);
       if (fx.noAttackIfBasic && d && this.allMons(o).includes(d) && d.card.stage === 0 && !this.effectsBlocked(d)) { d.effects.noAttackAll = { expires: this.turn + 1 }; this.log('log.noAttackAll', { m: d.name }, 'status'); }
+      if (fx.flipUntilTailsHandShuffle && o.hand.length) { // Horrifying Bite: a random card from the opponent's hand into their deck per heads
+        let heads = 0;
+        while (heads < 20 && (await this.flip('untilTails', { atk: atk.name, so: heads }, [{ key: 'coin.o.handShuffle', params: {} }, { key: 'coin.o.stop', params: {} }]))) heads++;
+        let n = 0;
+        for (let k = 0; k < heads && o.hand.length; k++) { o.deck.push(...o.hand.splice(Math.floor(Math.random() * o.hand.length), 1)); n++; }
+        if (n) { shuffle(o.deck); this.plog(o, 'log.handShuffled', { n }); }
+      }
       if (fx.incisors && d && this.allMons(o).includes(d) && !this.effectsBlocked(d)) d.effects.incisors = { expires: this.turn + 1 }; // Electrified Incisors
       if (fx.countersPerHand && o.active && !this.effectsBlocked(o.active)) { // Powerful Hand: damage counters, not damage
         const n = fx.countersPerHand * p.hand.length;

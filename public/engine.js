@@ -1492,6 +1492,11 @@ export class Game {
     this.koBy = a;
     await this.handleKOs(p);
     this.koBy = null;
+    // Shadowy Side Kick: if the Defending PokAcmon was Knocked Out, no damage or effects of attacks on this one next turn.
+    if (this.modern && atk.fx.shieldIfKO && d && !this.allMons(this.opp(p)).includes(d) && this.allMons(p).includes(a)) {
+      a.effects.shield = { kind: 'all', expires: this.turn + 1 };
+      this.log('log.shield.all', { m: a.name }, 'status');
+    }
     await this.refillActive();
   }
 
