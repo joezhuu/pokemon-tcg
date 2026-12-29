@@ -82,6 +82,7 @@ export class Mon {
     if (this.card.stage === 2 && liveGame?.stadiumIs('gravityMountain')) hp -= 30;
     if (this.tools.some((t) => t.card.tool === 'bigCharm')) hp += 30;
     if (this.card.type === 'Grass') hp += 20 * this.energy.filter((en) => en.special === 'growingGrass').length; // Growing Grass Energy
+    if (this.card.powerKind === 'craftsmanship' && liveGame?.powerOn(this)) hp += 40 * this.energyTypes.filter((t) => isType(t, 'Fighting')).length; // Craftsmanship
     if (this.card.powerKind === 'tyranicallyGutsy' && this.energy.some((en) => en.special) && liveGame?.powerOn(this)) hp += 150; // Tyrannically Gutsy
     return hp;
   }
@@ -506,10 +507,11 @@ export class Game {
     const modernBlock = a && (a.effects.cooldownAll || a.effects.noAttackAll ||
       (a.card.powerKind === 'powerSaver' && this.allMons(p).filter((x) => x.name.startsWith("Team Rocket's")).length < 4) ||
       (a.card.powerKind === 'restrictedActivation' && this.powerOn(a) && p.hand.length < 10)); // Restricted Activation: 10+ cards in hand
-    if (a && (this.turn !== 1 || this.attacksOf(a).some((x) => x.fx.firstTurnOk)) && !a.status.asleep && !a.status.paralyzed && !(blockedBy && blockedBy.target === d?.id) && !modernBlock)
+    const debut = this.modern && a?.card.powerKind === 'debutPerformance' && this.powerOn(a); // Debut Performance: may attack on the first turn
+    if (a && (this.turn !== 1 || debut || this.attacksOf(a).some((x) => x.fx.firstTurnOk)) && !a.status.asleep && !a.status.paralyzed && !(blockedBy && blockedBy.target === d?.id) && !modernBlock)
       this.attacksOf(a).forEach((atk, i) => {
         const fx = atk.fx;
-        if (this.turn === 1 && !fx.firstTurnOk) return; // Thunder-Clad: the only attack allowed on the first turn
+        if (this.turn === 1 && !fx.firstTurnOk && !debut) return; // Thunder-Clad: the only attack allowed on the first turn
         if (fx.notIfUsedLastTurn && p.until.lastAtk?.name === atk.name && p.until.lastAtk.turn === this.turn - 2) return; // Chaos Crawler: any of your PokAcmon
         if (!canPay(a.payTypes, atk.cost)) return;
         if (fx.needsDefAsleep && !d.status.asleep) return;
@@ -798,6 +800,7 @@ export class Game {
       if (fx.timesTypesEnergyAll && me) base = fx.timesTypesEnergyAll.n * this.allMons(me).reduce((t, x) => t + x.energyTypes.filter((y) => fx.timesTypesEnergyAll.types.some((ty) => isType(y, ty))).length, 0); // Storm Emerald
       if (fx.timesOppBench) base = fx.timesOppBench * (foe ? foe.bench.length : 0); // Psychic Marionette
       if (fx.timesHandTypes) base = fx.timesHandTypes * (me ? new Set(me.hand.filter((x) => x.kind === 'pokemon').map((x) => x.type)).size : 0); // Colorful Whip: reveal them all
+      if (fx.minusDefRetreat && foe && foe.active === d) base = Math.max(0, base - fx.minusDefRetreat * this.retreatCost(foe, d)); // Shoulder Throw
       if (fx.plusOwnEvolved && me) base += fx.plusOwnEvolved * this.allMons(me).filter((x) => x.card.stage > 0).length; // Evo-Lariat
       if (fx.timesOwnPrizeTaken) base = fx.timesOwnPrizeTaken * (me ? this.prizesTaken(me) : 0); // Gobble Down: Prize cards YOU have taken
       if (fx.timesAttackInPlay && me) base = fx.timesAttackInPlay.n * this.allMons(me).filter((x) => x.card.attacks?.some((y) => y.name === fx.timesAttackInPlay.atk)).length; // Round
