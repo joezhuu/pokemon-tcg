@@ -806,6 +806,8 @@ export class Game {
       if (fx.plusOwnEvolved && me) base += fx.plusOwnEvolved * this.allMons(me).filter((x) => x.card.stage > 0).length; // Evo-Lariat
       if (fx.bonusIfDiscardEnergyCount && me && me.discard.filter((x) => x.kind === 'energy' && !x.special && x.energyType === fx.bonusIfDiscardEnergyCount.type).length >= fx.bonusIfDiscardEnergyCount.min) base += fx.bonusIfDiscardEnergyCount.n; // Incendiary Pillar
       if (fx.failIfDefUndamaged && !d.damage) base = 0; // Bared Fangs: nothing against an undamaged Active
+      if (fx.bonusIfExtraEnergyN && a.energyTypes.length >= atk.cost.length + fx.bonusIfExtraEnergyN.extra) base += fx.bonusIfExtraEnergyN.n; // Power Press
+      if (fx.timesBenchTypeCounters && me) base = fx.timesBenchTypeCounters.n * me.bench.filter((x) => x.card.type === fx.timesBenchTypeCounters.type).reduce((t, x) => t + x.counters, 0); // Vengeful Cannon
       if (fx.timesOppHandTrainers) base = fx.timesOppHandTrainers * (foe ? foe.hand.filter((x) => x.kind === 'trainer').length : 0); // Wondrous Cotton
       if (fx.timesOwnPrizeTaken) base = fx.timesOwnPrizeTaken * (me ? this.prizesTaken(me) : 0); // Gobble Down: Prize cards YOU have taken
       if (fx.timesAttackInPlay && me) base = fx.timesAttackInPlay.n * this.allMons(me).filter((x) => x.card.attacks?.some((y) => y.name === fx.timesAttackInPlay.atk)).length; // Round
