@@ -139,7 +139,12 @@ export async function parseList(text) {
     const list = p.get(nameKey(name));
     if (!list?.length) { missing.push({ count, name, set: m[3] || '', number }); continue; }
     // Same name in several sets: prefer the printing with the same number, then a Standard one.
-    const pick = list.find((x) => number && x.card.id.split('-').pop() === number)
+    // The same name can exist in several sets: take the print in the set the line names, then the same number.
+    const setOf = (c) => String(c.set || String(c.id).slice(0, String(c.id).lastIndexOf('-'))).toLowerCase();
+    const wantSet = (m[3] || '').toLowerCase();
+    const numOf = (c) => String(c.id).split('-').pop();
+    const pick = list.find((x) => wantSet && setOf(x.card) === wantSet && number && numOf(x.card) === number)
+      || list.find((x) => number && numOf(x.card) === number)
       || list.find((x) => x.standard) || list[0];
     const prev = found.find((f) => f.card.id === pick.card.id);
     if (prev) prev.count += count; else found.push({ count, card: pick.card, standard: pick.standard, modern: pick.modern });
