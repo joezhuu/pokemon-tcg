@@ -14,7 +14,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
   Object.assign(Game.prototype, {
     prizesTaken(p) { return 6 - p.prizes.length; },
     // Leafy Camo Poncho: a Pokémon VSTAR or VMAX wearing it ignores the effects of the opponent's Supporters.
-    poncho(m) { return !!m && tool(m, 'leafyCamoPoncho') && (m.card.tags?.includes('VMAX') || m.card.tags?.includes('VSTAR')); },
+    // Safe from the opponent's Trainer effects that pull a Benched PokAcmon up: Leafy Camo Poncho, Snow Camouflage (Cetitan ex: Items and Supporters).
+    poncho(m) { return !!m && ((tool(m, 'leafyCamoPoncho') && (m.card.tags?.includes('VMAX') || m.card.tags?.includes('VSTAR'))) || (m.card.powerKind === 'snowCamouflage' && this.powerOn(m))); },
     koLastTurn(p) { return p.koTurn === this.turn - 1; },
     hasTool(m, k) { return tool(m, k); },
 
@@ -104,8 +105,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'electricGenerator': if (p.bench.some((m) => m.card.type === 'Lightning') && p.deck.length && once('gen')) T('electricGenerator', {}, 'look at the top 5 cards of your deck and attach up to 2 basic Lightning Energy from them to your Benched Lightning Pokémon.'); break;
         case 'switch': if (p.bench.length) for (const b of p.bench) if (once('sw' + b.id)) T('switch', { m: b.name }, `switch your Active ${p.active.name} with ${monEn(b)}.`, { target: b }); break;
         case 'scrambleSwitch': if (p.bench.length) for (const b of p.bench) if (once('scr' + b.id)) T('scrambleSwitch', { m: b.name }, `switch your Active ${p.active.name} with ${monEn(b)} and move its Energy onto the new Active Pokémon.`, { target: b }); break;
-        case 'counterCatcher': if (p.prizes.length > o.prizes.length) for (const b of o.bench) if (once('cc' + b.id)) T('counterCatcher', { m: b.name }, `pull the opponent's Benched ${monEn(b)} into the Active Spot.`, { target: b }); break;
-        case 'primeCatcher': for (const b of o.bench) if (once('pc' + b.id)) T('primeCatcher', { m: b.name }, `pull the opponent's Benched ${monEn(b)} into the Active Spot, then switch your own Active Pokémon.`, { target: b }); break;
+        case 'counterCatcher': if (p.prizes.length > o.prizes.length) for (const b of o.bench) if (!this.poncho(b) && once('cc' + b.id)) T('counterCatcher', { m: b.name }, `pull the opponent's Benched ${monEn(b)} into the Active Spot.`, { target: b }); break;
+        case 'primeCatcher': for (const b of o.bench) if (!this.poncho(b) && once('pc' + b.id)) T('primeCatcher', { m: b.name }, `pull the opponent's Benched ${monEn(b)} into the Active Spot, then switch your own Active Pokémon.`, { target: b }); break;
         case 'bossOrders': for (const b of o.bench) if (!this.poncho(b) && once('boss' + b.id)) T('bossOrders', { m: b.name }, `pull the opponent's Benched ${monEn(b)} into the Active Spot.`, { target: b }); break;
         case 'rareCandy':
           if (this.turn > 2)
@@ -851,6 +852,19 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         (await this.yesNo(p, 'prompt.q.discardAllForBonus', { c: atk.name, b: fx.optionalDiscardAllBonus }, `Discard all Energy from this PokAcmon for +${fx.optionalDiscardAllBonus} damage?`, 1))) {
         p.discard.push(...a.energy.splice(0)); // Riotous Blasting
         bonus += fx.optionalDiscardAllBonus;
+      }
+      if (fx.crescendo) { // Crescendo Wave: first attach any number of basic Water Energy from the hand, then count
+        for (let k = 0; k < 20; k++) {
+          const en = await this.pickCard(p, 'discard', p.hand.filter((y) => basicEnergy(y) && y.energyType === fx.crescendo.type), 'prompt.q.energyFromHand', { c: atk.name }, `You may attach a basic ${fx.crescendo.type} Energy from your hand to ${a.name}.`, { none: true, unique: false, ai: () => 1 });
+          if (!en) break;
+          await this.attachHandCard(p, en, a);
+        }
+        bonus += fx.crescendo.n * a.energyTypes.filter((t) => t === fx.crescendo.type || t.split('|').includes(fx.crescendo.type)).length;
+      }
+      if (fx.optionalDiscardStadiumBonus && this.stadium &&
+        (await this.yesNo(p, 'prompt.q.discardStadiumBonus', { c: atk.name, b: fx.optionalDiscardStadiumBonus }, `Discard the Stadium in play for +${fx.optionalDiscardStadiumBonus} damage?`, 1))) {
+        this.players[this.stadium.owner].discard.push(this.stadium.card); this.log('log.stadiumOff', { c: C(this.stadium.card) }); this.stadium = null; // Crushing Press
+        bonus += fx.optionalDiscardStadiumBonus;
       }
       if (fx.discardHandEnergyBonus) { // Shooting Moons: up to N Energy cards from the hand, more damage each
         const have = p.hand.filter((y) => y.kind === 'energy');

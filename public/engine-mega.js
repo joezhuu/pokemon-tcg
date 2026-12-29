@@ -852,6 +852,11 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       for (const x of o.deck.splice(-Math.min(2, o.deck.length))) { o.discard.push(x); this.plog(o, 'log.milledCard', { c: C(x) }); }
     },
     megaOnKO(q, m) {
+      // Diver's Catch (Huntail): a Water PokAcmon Knocked Out by the opponent's attack sends its basic Water Energy to the hand.
+      if (this.koBy && this.ownerOf(this.koBy) !== q && m.card.type === 'Water' && this.allMons(q).some((x) => x.card.powerKind === 'diversCatch' && this.powerOn(x))) {
+        const w = m.energy.filter(ofType('Water'));
+        if (w.length) { m.energy = m.energy.filter((x) => !w.includes(x)); q.hand.push(...w); this.plog(q, 'log.energyToHand', { m: m.name, n: w.length }); }
+      }
       if (q.active !== m || !this.koBy) return;
       if (m.card.powerKind === 'sandyFlapping' && this.powerOn(m) && this.ownerOf(this.koBy) !== q) this.sandyFlapping(q, m); // KO'd in the Active Spot by an attack
       const holder = q.bench.find((x) => tool(x, 'expShare'));
