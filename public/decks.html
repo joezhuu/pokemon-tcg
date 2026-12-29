@@ -17,6 +17,7 @@
     .deck small { color: rgba(255,255,255,.6); }
     .deck a { color: #ffcb05; font-weight: 700; text-decoration: none; }
     .empty { color: rgba(255,255,255,.6); }
+    .del { background: none; border: 1px solid #ff6b6b; color: #ff6b6b; border-radius: 8px; padding: 4px 10px; cursor: pointer; font-weight: 700; }
   </style>
 </head>
 <body>
@@ -41,8 +42,13 @@
         if (!res.ok) { list.innerHTML = '<p class="empty">Log in to see your decks.</p>'; return; }
         const decks = await res.json();
         list.innerHTML = decks.length
-          ? decks.map((d) => '<div class="deck"><div><b>' + esc(d.name) + '</b><br><small>' + esc(d.format || '') + '</small></div><a href="/#deck-choices">Use on Play</a></div>').join('')
+          ? decks.map((d) => '<div class="deck"><div><b>' + esc(d.name) + '</b><br><small>' + esc(d.format || '') + '</small></div><span><a href="/#deck-choices">Use on Play</a> <button class="del" data-key="' + esc(d.key) + '">Delete</button></span></div>').join('')
           : '<p class="empty">No decks yet. Import one on the Play page.</p>';
+        list.querySelectorAll('.del').forEach((b) => (b.onclick = async () => {
+          if (!confirm('Delete this deck? It cannot be undone.')) return;
+          const r = await fetch('/api/decks/' + b.dataset.key, { method: 'DELETE' });
+          if (r.ok) b.closest('.deck').remove(); else alert('Could not delete the deck.');
+        }));
       } catch {
         list.innerHTML = '<p class="empty">Could not load decks.</p>';
       }
