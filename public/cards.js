@@ -83,7 +83,7 @@ export function addUserDeck(s) {
   if (DECKS[s.key]) return; // already known (and maybe loaded): keep it
   DECKS[s.key] = { name: s.name, group: 'mine', format: s.format, standard: !!s.standard, types: s.types.length ? s.types : ['Colorless'],
     featured: s.featured.map((f) => f.id), featuredImgs: s.featured.map((f) => f.img), counts: s.counts, lazy: true,
-    src: '/api/decks/' + s.key, author: s.author, user: true };
+    src: '/api/decks/' + s.key, author: s.author, updated: s.updated, user: true };
 }
 export function removeUserDeck(key) { if (DECKS[key]?.user) delete DECKS[key]; }
 

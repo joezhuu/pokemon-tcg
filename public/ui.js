@@ -3611,7 +3611,7 @@ function deckTile(k, d) {
     <div class="deck-art"><div class="fan">${d.featured.map((n, i) => `<img src="${d.featuredImgs?.[i] || CARDS[n].img}" alt="" loading="lazy">`).join('')}</div></div>
     <div class="deck-body">
       <div class="d-name">${esc(d.name)}</div>
-      <div class="d-sub">${esc(d.user ? (d.author ? 'Imported by ' + d.author : 'Imported deck') : t('deck.' + k))}</div>
+      <div class="d-sub">${esc(d.user ? (d.updated ? 'Last modified ' + new Date(d.updated).toLocaleString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Your deck') : t('deck.' + k))}</div>
       <div class="d-types">${chips}</div>
       <div class="d-stats"><span><b>${s.pokemon}</b> Pokémon</span><span><b>${s.trainer}</b> ${esc(t('ui.trainers'))}</span><span><b>${s.energy}</b> ${esc(t('ui.energies'))}</span></div>
     </div>
