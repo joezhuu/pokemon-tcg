@@ -57,7 +57,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
       return taker && taker !== q && taker.until.alteredPrize && q.active === m ? 1 : 0;
     },
     // Fusion Strike Energy: the opponent's Abilities have no effect on this Pokémon.
-    abilityImmune(m) { return m.energy.some((en) => en.special === 'fusionStrike'); },
+    abilityImmune(m) { return m.energy.some((en) => en.special === 'fusionStrike') || (m.card.powerKind === 'luminousWing' && this.powerOn(m)); }, // Luminous Wing (Mega Clefable ex)
 
     // ---------------- Energy ----------------
     // Attaching an Energy card from the hand: Old Cemetery puts 2 damage counters on a non-Psychic Pokémon.

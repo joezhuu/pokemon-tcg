@@ -54,6 +54,9 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (d.card.powerKind === 'bouffer' && this.powerOn(d)) { dmg -= 20; notes.push('reduce'); }
       if (d.card.powerKind === 'thicketBody' && this.powerOn(d)) { dmg -= 30; notes.push('reduce'); }
       if (d.effects.shield?.kind === 'basic' && a.card.stage === 0) { dmg = 0; notes.push('shield'); }
+      // Ancient Bulwark (Bastiodon on the Bench): no damage from attackers with 2 or fewer Energy attached.
+      const dq = this.ownerOf(d);
+      if (dq && a && a.energy.length <= 2 && dq.bench.some((x) => x.card.powerKind === 'ancientBulwark' && this.powerOn(x))) { dmg = 0; notes.push('shield'); }
       return this.megaDefense(a, d, Math.max(0, dmg), notes);
     },
 
@@ -568,6 +571,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'quickSearch': if (usable(mon) && !p.flags.quickSearch && p.deck.length) A('search your deck for any card and put it into your hand. Once per turn.'); break;
             case 'restart': if (usable(mon) && p.hand.length < 3 && p.deck.length) A('draw until you have 3 cards in your hand. Once per turn.'); break;
             case 'solarTransfer': if ((p.flags.solar?.[mon.id] || 0) < 10 && this.allMons(p).length > 1 && this.allMons(p).some((x) => x.energy.some((en) => basicEnergy(en) && en.energyType === 'Grass'))) A('move a basic Grass Energy from one of your PokAcmon to another. As often as you like.'); break;
+            case 'skyTransport': if (usable(mon) && p.bench.length) A('switch your Active PokAcmon with one of your Benched PokAcmon. Once per turn.'); break;
             case 'stoneArms': if (usable(mon) && handEnergy('Fighting') && this.allMons(p).some((x) => x.card.type === 'Fighting')) A('attach a basic Fighting Energy from your hand to one of your Fighting PokAcmon. Once per turn.'); break;
             case 'excitedTurbo':
               if (handEnergy('Fire') && p.bench.some((x) => x.card.type === 'Fire') && this.allMons(p).some((x) => x.card.tags?.includes('Mega') && x.card.type === 'Fire'))
@@ -669,6 +673,13 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           if (!from || !to) break;
           to.energy.push(...from.energy.splice(from.energy.findIndex(g), 1));
           this.log('log.energyMoved', { a: from.name, b: to.name, t: { $type: 'Grass' } });
+          break;
+        }
+        case 'skyTransport': {
+          const t = await this.pickMon(p, 'promote', p.bench, 'prompt.q.switchSelf', { c: power.name }, 'Choose which Benched PokAcmon becomes Active.', (x) => x.hpLeft / 10 + x.energy.length * 5);
+          this.swapActive(p, t);
+          this.plog(p, 'log.t.switched', { m: p.active.name });
+          await this.becameActive(p);
           break;
         }
         case 'stoneArms': await attachFromHand('Fighting', this.allMons(p).filter((x) => x.card.type === 'Fighting')); break;
@@ -777,6 +788,25 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         p.discard.push(...a.energy.splice(0)); // Riotous Blasting
         bonus += fx.optionalDiscardAllBonus;
       }
+      if (fx.discardHandEnergyBonus) { // Shooting Moons: up to N Energy cards from the hand, more damage each
+        const have = p.hand.filter((y) => y.kind === 'energy');
+        const n = await this.pickNumber(p, 'drawN', Math.min(fx.discardHandEnergyBonus.max, have.length), 'prompt.q.discardHandEnergyHowMany', { c: atk.name, n: fx.discardHandEnergyBonus.n }, `How many Energy cards do you discard from your hand (+${fx.discardHandEnergyBonus.n} each)?`, (k) => k);
+        for (let k = 0; k < n; k++) {
+          const y = await this.pickCard(p, 'discard', p.hand.filter((z) => z.kind === 'energy'), 'prompt.q.discard1', { c: atk.name }, 'Choose an Energy card to discard.', { unique: false, ai: () => 1 });
+          if (!y) break;
+          p.discard.push(this.takeFromHand(p, y));
+          bonus += fx.discardHandEnergyBonus.n;
+        }
+      }
+      if (fx.flipEachOpp) { // Nullifying Zero: a coin for each of the opponent's PokAcmon (the Active's damage goes through W/R here)
+        const o = this.opp(p);
+        this.flipEachHits = [];
+        for (const m of this.allMons(o)) {
+          const h = await this.flip('flipEach', { atk: atk.name, m: m.name }, [{ key: 'coin.o.hit150', params: {} }, { key: 'coin.o.nothing', params: {} }]);
+          if (!h) continue;
+          if (m === o.active) bonus += fx.flipEachOpp; else this.flipEachHits.push(m);
+        }
+      }
       if (fx.discardHandEnergyOrFail) { // Infernal Slash: discard N basic Energy of the type from the hand, or the attack does nothing
         const { type, n } = fx.discardHandEnergyOrFail;
         const have = p.hand.filter((y) => basicEnergy(y) && y.energyType === type);
@@ -840,6 +870,12 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const x = await this.pickCard(p, 'search', o.hand, 'prompt.q.oppHandDiscard', { c: atk.name }, "Choose a card from the opponent's hand to discard.", { look: o.hand, unique: false, ai: (y) => (y.ttype === 'supporter' ? 3 : y.kind === 'pokemon' && y.stage > 0 ? 2 : 1) });
         if (x) { o.discard.push(...o.hand.splice(o.hand.indexOf(x), 1)); this.plog(o, 'log.randomDiscard', { c: C(x) }); }
       }
+      if (fx.flipEachOpp && this.flipEachHits?.length) { // Nullifying Zero: the Benched PokAcmon that got heads (no W/R)
+        const hits = this.flipEachHits.filter((m) => o.bench.includes(m));
+        this.flipEachHits = null;
+        if (hits.length) { await this.spread(a, hits.map((m) => [m, fx.flipEachOpp])); this.log('log.benchSnipe', { n: fx.flipEachOpp, list: hits.map((m) => m.name).join(', ') }, 'dmg'); }
+      }
+      if (fx.koIfDefCondition && d && o.active === d && d.conditions().length && !this.effectsBlocked(d)) { d.damage = Math.max(d.damage, d.maxHp); this.log('log.abyssEye', { m: d.name }, 'dmg'); } // Abyss Eye
       if (fx.flipUntilTailsMillOpp && o.deck.length) { // Wreak Havoc: the top card of the opponent's deck per heads
         let heads = 0;
         while (heads < 20 && (await this.flip('untilTails', { atk: atk.name, so: heads }, [{ key: 'coin.o.millOpp', params: {} }, { key: 'coin.o.stop', params: {} }]))) heads++;

@@ -854,6 +854,8 @@ export class Game {
       if (fx.hailBlade) return [0, fx.hailBlade.n * (me ? this.allMons(me).reduce((s, m) => s + m.energyTypes.filter((t) => t === fx.hailBlade.type).length, 0) : 0)];
       if (fx.discardBenchEnergyBonus) return [base, base + fx.discardBenchEnergyBonus.n * fx.discardBenchEnergyBonus.max];
       if (fx.discardBenchNamedTimes) return [0, fx.discardBenchNamedTimes.n * (me ? me.bench.filter((x) => x.name === fx.discardBenchNamedTimes.name).length : 0)];
+      if (fx.flipEachOpp) return [0, fx.flipEachOpp];
+      if (fx.discardHandEnergyBonus) return [base, base + fx.discardHandEnergyBonus.n * Math.min(fx.discardHandEnergyBonus.max, me ? me.hand.filter((x) => x.kind === 'energy').length : 0)];
       if (fx.optionalDiscardAllBonus) return [base, base + (a.energy.length ? fx.optionalDiscardAllBonus : 0)];
     if (fx.optionalDiscardTypeAll) return [base, base + (a.energyTypes.includes(fx.optionalDiscardTypeAll.type) ? fx.optionalDiscardTypeAll.bonus : 0)];
       if (fx.flipMultiBonus) return [base, base + fx.flipMultiBonus.bonus * fx.flipMultiBonus.n];
@@ -987,6 +989,14 @@ export class Game {
           const en = a.energy.pop();
           paid.push(en);
           units += en.provides || 1;
+        }
+        // Slimy Sliding (the opponent's Goodra): tails, the Energy stays and the retreat doesn't happen (doesn't stack).
+        if (this.modern && this.allMons(this.opp(p)).some((x) => x.card.powerKind === 'slimySliding' && this.powerOn(x)) &&
+          !(await this.flip('slimySliding', {}, [{ key: 'coin.o.retreatGoes', params: {} }, { key: 'coin.o.retreatFails', params: {} }]))) {
+          a.energy.push(...paid.reverse());
+          p.flags.retreat = true;
+          this.plog(p, 'log.slimySliding', { m: a.name });
+          break;
         }
         p.discard.push(...paid);
         this.swapActive(p, act.target);
