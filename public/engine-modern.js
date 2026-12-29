@@ -42,9 +42,10 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
     },
 
     // Damage bonuses of the attacker (before Weakness and Resistance), only against the Defending Pokémon.
-    modernAttackBonus(a) {
+    modernAttackBonus(a, d) {
       const q = this.ownerOf(a), o = q && this.opp(q);
       let n = 0;
+      if (tool(a, 'braveBangle') && !a.card.ruleBox && d?.card.tags?.includes('ex') && o?.active === d) n += 30; // Brave Bangle
       if (tool(a, 'vitalityBand')) n += 10;
       if (tool(a, 'defianceBand') && o && q.prizes.length > o.prizes.length) n += 30;
       if (q && a.card.stage === 0 && a.card.type === 'Lightning' && this.allMons(q).some((x) => x.card.powerKind === 'transistor' && this.powerOn(x))) n += 30;
@@ -53,8 +54,10 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
     // Damage reductions of the Defending Pokémon (after Weakness and Resistance).
     modernDefense(a, d, dmg, notes) {
       if (d.card.powerKind === 'bouffer' && this.powerOn(d)) { dmg -= 20; notes.push('reduce'); }
+      if (d.card.powerKind === 'bouffer30' && this.powerOn(d)) { dmg -= 30; notes.push('reduce'); } // Bouffalant ex (WHT)
       if (d.card.powerKind === 'thicketBody' && this.powerOn(d)) { dmg -= 30; notes.push('reduce'); }
       if (d.effects.shield?.kind === 'basic' && a.card.stage === 0) { dmg = 0; notes.push('shield'); }
+      if (d.card.powerKind === 'plumeProtection' && this.powerOn(d) && this.ownerOf(d)?.bench.includes(d)) { dmg = 0; notes.push('shield'); } // Plume Protection (on the Bench)
       // Ancient Bulwark (Bastiodon on the Bench): no damage from attackers with 2 or fewer Energy attached.
       const dq = this.ownerOf(d);
       if (dq && a && a.energy.length <= 2 && dq.bench.some((x) => x.card.powerKind === 'ancientBulwark' && this.powerOn(x))) { dmg = 0; notes.push('shield'); }
@@ -933,6 +936,12 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           await this.spread(a, [[to, n]], { counters: true });
           this.log('log.counters', { n: n / 10, list: to.name }, 'dmg');
         }
+      }
+      if (fx.nextBaseFor) { a.effects.nextBase = { ...fx.nextBaseFor, from: this.turn, expires: this.turn + 2 }; this.log('log.focusBase', { m: a.name, atk: fx.nextBaseFor.atk, n: fx.nextBaseFor.n }, 'status'); } // Focus Energy
+      if (fx.searchTType && p.deck.some((y) => y.ttype === fx.searchTType)) { // Procurement: an Item card from the deck
+        const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.ttype === fx.searchTType), 'prompt.q.searchAny', { c: atk.name }, 'Choose a card from your deck.', { ai: () => 1 });
+        if (x) { p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.t.got', { c: atk.name, got: C(x) }); }
+        shuffle(p.deck);
       }
       if (fx.statusIfAnyHeads && this.multiHeads > 0 && d && o.active === d && !this.effectsBlocked(d)) this.applyStatus(d, fx.statusIfAnyHeads); // Double Freeze
       if (fx.scoopBench && p.bench.length) { // Happy Return: a Benched PokAcmon and its cards back to the hand

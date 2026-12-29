@@ -810,6 +810,8 @@ export class Game {
       if (fx.failIfDefUndamaged && !d.damage) base = 0; // Bared Fangs: nothing against an undamaged Active
       if (fx.bonusIfExtraEnergyN && a.energyTypes.length >= atk.cost.length + fx.bonusIfExtraEnergyN.extra) base += fx.bonusIfExtraEnergyN.n; // Power Press
       if (fx.timesBenchTypeCounters && me) base = fx.timesBenchTypeCounters.n * me.bench.filter((x) => x.card.type === fx.timesBenchTypeCounters.type).reduce((t, x) => t + x.counters, 0); // Vengeful Cannon
+      if (a.effects.nextBase?.atk === atk.name && a.effects.nextBase.expires >= this.turn && a.effects.nextBase.from < this.turn) base = a.effects.nextBase.n; // Focus Energy
+      if (fx.bonusIfSpecialEnergy && a.energy.some((en) => en.special)) base += fx.bonusIfSpecialEnergy; // Special Fang
       if (fx.timesOppHandTrainers) base = fx.timesOppHandTrainers * (foe ? foe.hand.filter((x) => x.kind === 'trainer').length : 0); // Wondrous Cotton
       if (fx.timesOwnPrizeTaken) base = fx.timesOwnPrizeTaken * (me ? this.prizesTaken(me) : 0); // Gobble Down: Prize cards YOU have taken
       if (fx.timesAttackInPlay && me) base = fx.timesAttackInPlay.n * this.allMons(me).filter((x) => x.card.attacks?.some((y) => y.name === fx.timesAttackInPlay.atk)).length; // Round
@@ -906,7 +908,7 @@ export class Game {
   finalDamage(a, d, base, { noWR = false, noWROnly = false, noRes = false, ignoreDef = false, noWeakness = false } = {}) {
     const owner = this.ownerOf(a);
     const misty = (x) => (x > 0 && owner?.flags.misty && a.name.includes('Misty') ? x + 20 : x);
-    if (this.modern && base > 0) base = Math.max(0, base + this.modernAttackBonus(a)); // Double Turbo Energy can take some off
+    if (this.modern && base > 0) base = Math.max(0, base + this.modernAttackBonus(a, d)); // Double Turbo Energy can take some off
     // Daunt: the Defending Pokémon's attacks do less damage (before Weakness and Resistance).
     if (this.modern && base > 0 && a.effects.weaken) base = Math.max(0, base - a.effects.weaken.n);
     // Intimidating Fang: while that PokAcmon is the opponent's Active, attacks by this player's Active do 30 less.
