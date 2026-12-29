@@ -54,11 +54,13 @@
     .builder { display: grid; grid-template-columns: 1fr 1fr; width: 100%; background: #fff; color: #1d2a4d; }
     .big-preview { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 40; }
     .big-preview img { height: 90vh; max-width: 92vw; object-fit: contain; border-radius: 14px; }
-    .deck-imgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; overflow: auto; min-height: 0; flex: 1; align-content: start; }
-    .deck-imgs .pc { cursor: pointer; }
+    .deck-imgs { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; overflow: hidden; min-height: 0; flex: 1; align-content: start; }
+    .deck-imgs .pc img { border-radius: 3px; }
+    .deck-imgs .pc { cursor: pointer; padding: 1px; border-radius: 4px; }
+    .deck-imgs .pc .cnt { font-size: 9px; padding: 0 4px; top: 2px; right: 2px; }
     .builder .lib { padding: 12px; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #d5dbe8; }
     .builder .lib input { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid #b8c0d4; border-radius: 8px; }
-    .lib-grid { margin-top: 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)); gap: 8px; overflow: auto; }
+    .lib-grid { margin-top: 10px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; overflow: auto; }
     .pc { position: relative; background: #eef1f7; border: 1px solid #d5dbe8; border-radius: 8px; padding: 4px; cursor: pointer; }
     .pc img { width: 100%; display: block; border-radius: 4px; }
     .pc .nimg { display: block; font-size: 12px; padding: 40px 4px; text-align: center; }
@@ -272,9 +274,9 @@
             + `<div class="sum-cell total"><small>Total</small><b>${total()}/60</b></div>`;
           const rows = [...state.entries()].filter(([, n]) => n > 0).map(([id, n]) => [byId.get(id), n]).filter(([c]) => c)
             .sort((a, b) => a[0].kind.localeCompare(b[0].kind) || a[0].name.localeCompare(b[0].name));
-          document.getElementById('b-list').innerHTML = rows.map(([c, n]) => `<div class="pc" data-remove="${esc(c.id)}" title="Click to remove one">
-              ${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : `<span class="nimg">${esc(c.name)}</span>`}
-              <span class="cnt">${n}</span></div>`).join('')
+          // One picture per copy, so 60 copies show as 60 pictures. Click one to remove a copy.
+          document.getElementById('b-list').innerHTML = rows.flatMap(([c, n]) => Array.from({ length: n }, () => `<div class="pc" data-remove="${esc(c.id)}" title="${esc(c.name)} - click to remove one">
+              ${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : `<span class="nimg">${esc(c.name)}</span>`}</div>`)).join('')
             || '<p class="empty-s">Click cards on the left to add them.</p>';
           document.querySelectorAll('[data-remove]').forEach((b) => (b.onclick = () => change(b.dataset.remove, -1)));
         }
