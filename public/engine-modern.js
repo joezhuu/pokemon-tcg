@@ -568,6 +568,10 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'quickSearch': if (usable(mon) && !p.flags.quickSearch && p.deck.length) A('search your deck for any card and put it into your hand. Once per turn.'); break;
             case 'restart': if (usable(mon) && p.hand.length < 3 && p.deck.length) A('draw until you have 3 cards in your hand. Once per turn.'); break;
             case 'solarTransfer': if ((p.flags.solar?.[mon.id] || 0) < 10 && this.allMons(p).length > 1 && this.allMons(p).some((x) => x.energy.some((en) => basicEnergy(en) && en.energyType === 'Grass'))) A('move a basic Grass Energy from one of your PokAcmon to another. As often as you like.'); break;
+            case 'excitedTurbo':
+              if (handEnergy('Fire') && p.bench.some((x) => x.card.type === 'Fire') && this.allMons(p).some((x) => x.card.tags?.includes('Mega') && x.card.type === 'Fire'))
+                A('attach a basic Fire Energy from your hand to one of your Benched Fire PokAcmon (you have a Fire Mega ex in play). As often as you like.');
+              break;
             case 'runErrand': if (usable(mon) && !p.flags.runErrand && p.active === mon && p.deck.length) A('draw 2 cards. Once per turn, only while Active (only 1 Run Errand each turn).'); break;
             case 'deepSeaDraw': if (usable(mon) && p.deck.length) A('draw a card, then you may put a card from your hand on the bottom of your deck. Once per turn.'); break;
             case 'oceanicGain': if (usable(mon) && p.active === mon && mon.damage) A('heal 50 damage from this PokAcmon. Once per turn, only while Active.'); break;
@@ -664,6 +668,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           if (!from || !to) break;
           to.energy.push(...from.energy.splice(from.energy.findIndex(g), 1));
           this.log('log.energyMoved', { a: from.name, b: to.name, t: { $type: 'Grass' } });
+          break;
+        }
+        case 'excitedTurbo': {
+          p.flags.powers[m.id] = false; // as often as you like
+          await attachFromHand('Fire', p.bench.filter((x) => x.card.type === 'Fire'));
           break;
         }
         case 'runErrand': p.flags.runErrand = true; this.plog(p, 'log.t.drewN', { n: this.draw(p, 2) }); break;

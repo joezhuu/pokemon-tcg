@@ -146,6 +146,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
     async megaOnEvolve(p, m) {
       const k = m.card.powerKind, o = this.opp(p);
       const say = () => this.plog(p, 'log.ability', { m: m.name, pw: m.card.power.name });
+      if (k === 'sandyFlapping') { this.sandyFlapping(p, m); return true; }
       if (k === 'castOffShell') { // Ninjask: a Shedinja from the deck onto the Bench
         const pool = p.deck.filter((y) => y.kind === 'pokemon' && y.name === 'Shedinja');
         if (!pool.length || p.bench.length >= MAX_BENCH) return true;
@@ -331,6 +332,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       if (s === 'surfingBeach' && p.active?.card.type === 'Water' && p.bench.some((x) => x.card.type === 'Water'))
         S('surfingBeach', 'switch your Active Water Pokémon with one of your Benched Water Pokémon. Once per turn.');
       if (s === 'spikemuthGym' && p.deck.some((x) => x.kind === 'pokemon' && x.name.startsWith("Marnie's"))) S('spikemuthGym', "take a Marnie's Pokémon from your deck into your hand. Once per turn.");
+      if (s === 'celebratoryFanfare' && this.allMons(p).some((x) => x.damage)) S('celebratoryFanfare', 'heal 10 damage from each of your PokAcmon. Using this ENDS YOUR TURN. Once per turn.');
       if (s === 'jubilifeVillage') S('jubilifeVillage', 'shuffle your hand into your deck and draw 5 cards. Using this ENDS YOUR TURN.');
       this.swshStadiumActions(p, S);
     },
@@ -355,6 +357,11 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
           const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'pokemon' && y.name.startsWith("Marnie's")), 'prompt.q.searchPokemon', { c: C(s) }, "Choose a Marnie's Pokémon from your deck.", { ai: (y) => (y.prizes ? 5 : 0) + y.stage });
           if (x) { p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.t.got', { c: C(s), got: this.secret(p, C(x)) }); }
           break;
+        }
+        case 'celebratoryFanfare': {
+          let n = 0;
+          for (const x of this.allMons(p)) n += await this.heal(x, 10);
+          return n > 0; // healing any damage ends the turn
         }
         case 'jubilifeVillage':
           this.shuffleHandIn(p);
@@ -759,8 +766,16 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
     },
 
     // When a Pokémon is Knocked Out by an attack: Exp. Share.
+    // Sandy Flapping (Flygon): discard the top 2 cards of the opponent's deck.
+    sandyFlapping(q, m) {
+      const o = this.opp(q);
+      if (!o.deck.length) return;
+      this.plog(q, 'log.ability', { m: m.name, pw: m.card.power.name });
+      for (const x of o.deck.splice(-Math.min(2, o.deck.length))) { o.discard.push(x); this.plog(o, 'log.milledCard', { c: C(x) }); }
+    },
     megaOnKO(q, m) {
       if (q.active !== m || !this.koBy) return;
+      if (m.card.powerKind === 'sandyFlapping' && this.powerOn(m) && this.ownerOf(this.koBy) !== q) this.sandyFlapping(q, m); // KO'd in the Active Spot by an attack
       const holder = q.bench.find((x) => tool(x, 'expShare'));
       const en = m.energy.find(basicEnergy);
       if (!holder || !en) return;

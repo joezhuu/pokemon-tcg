@@ -794,6 +794,7 @@ export class Game {
       if (fx.timesTypesEnergyAll && me) base = fx.timesTypesEnergyAll.n * this.allMons(me).reduce((t, x) => t + x.energyTypes.filter((y) => fx.timesTypesEnergyAll.types.some((ty) => isType(y, ty))).length, 0); // Storm Emerald
       if (fx.timesOppBench) base = fx.timesOppBench * (foe ? foe.bench.length : 0); // Psychic Marionette
       if (fx.timesHandTypes) base = fx.timesHandTypes * (me ? new Set(me.hand.filter((x) => x.kind === 'pokemon').map((x) => x.type)).size : 0); // Colorful Whip: reveal them all
+      if (fx.bonusIfSelfHpLE && a.hpLeft <= fx.bonusIfSelfHpLE.max) base += fx.bonusIfSelfHpLE.n; // Retaliatory Claw
       if (fx.baseIfDamaged && d.damage > 0) base = fx.baseIfDamaged; // Huge Bite
       if (fx.minusDefEnergy) base = Math.max(0, base - fx.minusDefEnergy * d.energyTypes.length); // Windup Swing
       if (fx.timesDefCounters) base = fx.timesDefCounters * d.counters; // Follow-Up Claw
