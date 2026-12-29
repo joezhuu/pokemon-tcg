@@ -568,6 +568,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'tandemUnit': if (usable(mon) && p.bench.length < MAX_BENCH && p.deck.some((x) => isBasic(x) && x.type === 'Lightning')) A('put up to 2 Basic Lightning Pokémon from your deck onto your Bench. Once per turn.'); break;
             case 'psychicEmbrace': if (p.discard.some((x) => basicEnergy(x) && x.energyType === 'Psychic') && this.allMons(p).some((x) => x.card.type === 'Psychic' && x.hpLeft > 20)) A('attach a basic Psychic Energy from your discard pile to one of your Psychic Pokémon and put 2 damage counters on it. As often as you like.'); break;
             case 'chargingUp': if (usable(mon) && p.discard.some(basicEnergy)) A('attach a basic Energy from your discard pile to this Pokémon. Once per turn.'); break;
+            case 'infernoFandango': if (handEnergy('Fire')) A('attach a basic Fire Energy from your hand to one of your PokAcmon. As often as you like.'); break; // Emboar
             case 'superCold': if (handEnergy('Water')) A('attach a basic Water Energy from your hand to one of your Pokémon. As often as you like.'); break;
             case 'quickSearch': if (usable(mon) && !p.flags.quickSearch && p.deck.length) A('search your deck for any card and put it into your hand. Once per turn.'); break;
             case 'restart': if (usable(mon) && p.hand.length < 3 && p.deck.length) A('draw until you have 3 cards in your hand. Once per turn.'); break;
@@ -654,6 +655,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         }
         case 'energyCarnival': await attachFromHand(null, this.allMons(p)); break;
         case 'superCold': await attachFromHand('Water', this.allMons(p)); p.flags.powers[m.id] = false; break;
+        case 'infernoFandango': await attachFromHand('Fire', this.allMons(p)); p.flags.powers[m.id] = false; break;
         case 'clairvoyantSense': await attachFromHand('Psychic', p.bench); this.plog(p, 'log.t.drewN', { n: this.draw(p, 2) }); break;
         case 'tandemUnit':
           for (let k = 0; k < 2 && p.bench.length < MAX_BENCH; k++) {
