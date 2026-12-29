@@ -62,7 +62,7 @@
     .builder .lib input { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid #b8c0d4; border-radius: 8px; }
     .lib-grid { margin-top: 10px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; overflow: auto; }
     .pc { position: relative; background: #eef1f7; border: 1px solid #d5dbe8; border-radius: 8px; padding: 4px; cursor: pointer; }
-    .pc img { width: 100%; display: block; border-radius: 4px; }
+    .pc img { width: 100%; display: block; border-radius: 4px; aspect-ratio: 240 / 330; object-fit: cover; background: #dfe4ef; }
     .pc .nimg { display: block; font-size: 12px; padding: 40px 4px; text-align: center; }
     .pc .cnt { position: absolute; top: 4px; right: 4px; background: #1d2a4d; color: #fff; border-radius: 10px; padding: 0 7px; font-weight: 700; font-size: 12px; }
     .builder .side { display: flex; flex-direction: column; padding: 12px; min-height: 0; }
@@ -266,11 +266,15 @@
         function renderLib() {
           const term = q.trim().toLowerCase();
           const hits = pool.filter((c) => c.kind === kindFilter && (!term || c.name.toLowerCase().includes(term))).slice(0, 300);
-          document.getElementById('b-lib').innerHTML = hits.map((c) => `<button class="pc" data-id="${esc(c.id)}" title="${esc(c.name)}">
+          // Keep the scroll position: rebuilding the grid must not jump the list.
+          const libEl = document.getElementById('b-lib');
+          const keepTop = libEl.scrollTop;
+          libEl.innerHTML = hits.map((c) => `<button class="pc" data-id="${esc(c.id)}" title="${esc(c.name)}">
               ${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : `<span class="nimg">${esc(c.name)}</span>`}
               ${state.get(c.id) ? `<span class="cnt">${state.get(c.id)}</span>` : ''}</button>`).join('')
             + (pool.length && !hits.length ? '<p class="empty-s">No card has that name.</p>' : '');
           document.querySelectorAll('#b-lib .pc').forEach((b) => (b.onclick = () => add(byId.get(b.dataset.id))));
+          libEl.scrollTop = keepTop;
         }
 
         function renderSide() {
