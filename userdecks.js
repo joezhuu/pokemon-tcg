@@ -2,7 +2,7 @@
 // A deck list is pasted in PTCG Live form ("4 Dragapult ex TWM 130"); each line is matched to a card the game
 // already knows (a card in one of the built-in decks), because only those cards have their rules written.
 import { readFile, readdir } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { approvedCards } from './cardreview.js';
@@ -11,6 +11,56 @@ import { db, now } from './db.js';
 const ROOT = import.meta.dirname;
 const DECK_DIR = join(ROOT, 'public', 'data', 'decks');
 const MAX_DECKS = 500;
+
+// Standard: the regulation marks in standard-sets.json. A card is Standard-legal when its mark is listed.
+const STANDARD_MARKS = new Set(JSON.parse(readFileSync(join(ROOT, 'standard-sets.json'), 'utf8')).marks);
+// The built-in deck files use their own set codes (sv6 is tcg.db's TWM). Each built-in set is matched to the
+// tcg.db set that shares the most card names and numbers with it.
+let setMap = null;
+async function builtinToDbSet() {
+  if (setMap) return setMap;
+  const p = await loadPool();
+  const dbIdx = new Map(db.prepare("SELECT set_code, number, name FROM cards WHERE lang = 'EN'").all().map((r) => [`${r.name}|${r.number}`, r.set_code]));
+  const votes = new Map();
+  for (const list of p.values()) {
+    for (const x of list) {
+      const c = x.card;
+      const i = String(c.id).lastIndexOf('-');
+      const set = c.set || String(c.id).slice(0, i);
+      const hit = dbIdx.get(`${c.name}|${String(c.id).slice(i + 1)}`);
+      if (!hit) continue;
+      const m = votes.get(set) || new Map();
+      m.set(hit, (m.get(hit) || 0) + 1);
+      votes.set(set, m);
+    }
+  }
+  setMap = new Map([...votes].map(([set, m]) => [set, [...m.entries()].sort((a, b) => b[1] - a[1])[0][0]]));
+  return setMap;
+}
+const markCache = new Map();
+async function regMark(card) {
+  const i = String(card.id).lastIndexOf('-');
+  const builtin = card.set || String(card.id).slice(0, i);
+  const number = String(card.id).slice(i + 1);
+  const key = `${builtin}-${number}`;
+  if (!markCache.has(key)) {
+    const dbSet = (await builtinToDbSet()).get(builtin) || builtin.toUpperCase();
+    const row = db.prepare("SELECT reg_mark FROM cards WHERE lang = 'EN' AND set_code = ? AND number = ? AND reg_mark IS NOT NULL LIMIT 1").get(dbSet, number);
+    markCache.set(key, row?.reg_mark || null);
+  }
+  return markCache.get(key);
+}
+// A card is Standard-legal when its regulation mark is listed in standard-sets.json. Basic Energy always is.
+const BASIC_ENERGY = /^(Basic )?(Grass|Fire|Water|Lightning|Psychic|Fighting|Darkness|Metal|Fairy) Energy$/i;
+export async function isStandardCard(card) {
+  if (card.kind === 'energy' && BASIC_ENERGY.test(card.name)) return true;
+  return STANDARD_MARKS.has(await regMark(card));
+}
+// True when every card in the list is Standard-legal.
+export async function standardLegal(found) {
+  for (const f of found) if (!(await isStandardCard(f.card))) return false;
+  return true;
+}
 
 // ---------------------------------------------------------------- the card pool
 // name key -> [{ card, standard, modern }], built once from every built-in deck file.
@@ -82,12 +132,15 @@ export async function parseList(text) {
     const prev = found.find((f) => f.card.id === pick.card.id);
     if (prev) prev.count += count; else found.push({ count, card: pick.card, standard: pick.standard, modern: pick.modern });
   }
+  for (const f of found) f.standard = await isStandardCard(f.card);
   return { found, missing, notes };
 }
 
 // The deck rules: 60 cards, at most 4 with the same name (Basic Energy excepted), at least one Basic Pokémon.
 export function checkDeck(found) {
   const problems = [];
+  const notStandard = [...new Set(found.filter((f) => f.standard === false).map((f) => f.card.name))];
+  for (const n of notStandard) problems.push(`${n} is not Standard-legal.`);
   const total = found.reduce((a, f) => a + f.count, 0);
   if (total !== 60) problems.push(`The deck has ${total} cards; it needs exactly 60.`);
   const byName = {};
@@ -144,7 +197,7 @@ export async function saveDeck({ name, text }, user) {
   const modern = found.some((f) => f.modern);
   const deck = {
     key: 'u-' + randomBytes(5).toString('hex'), name, author: user.name, created: now(),
-    format: modern ? 'modern' : 'classic', standard: modern && found.every((f) => f.standard || f.card.kind === 'energy'),
+    format: modern ? 'modern' : 'classic', standard: await standardLegal(found),
     cards: found.map((f) => ({ ...f.card, count: f.count })), list: text.trim(),
   };
   db.prepare('INSERT INTO decks (key, user_id, name, format, standard, cards, list, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
@@ -180,7 +233,7 @@ export async function updateDeck(key, { name, text }, user) {
   const modern = found.some((f) => f.modern);
   const cards = found.map((f) => ({ ...f.card, count: f.count }));
   const format = modern ? 'modern' : 'classic';
-  const standard = modern && found.every((f) => f.standard || f.card.kind === 'energy') ? 1 : 0;
+  const standard = (await standardLegal(found)) ? 1 : 0;
   db.prepare('UPDATE decks SET name = ?, format = ?, standard = ?, cards = ?, list = ? WHERE key = ? AND user_id = ?')
     .run(name, format, standard, JSON.stringify(cards), text.trim(), key, user.id);
   return { deck: summary({ key, name, author: user.name, created: old.created, format, standard: !!standard, cards, list: text.trim() }), notes };
@@ -201,5 +254,8 @@ export async function poolCards() {
       seen.set(c.id, { id: c.id, name: c.name, kind: c.kind, set, img: c.img || null, imgLarge: limitless.get(`${set.toUpperCase()}-${num}`) || c.imgLarge || c.img || null, stage: c.stage ?? null, type: c.type || null, ttype: c.ttype || null, evolvesFrom: c.evolvesFrom || null });
     }
   }
-  return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  // Decks are Standard only: old-set cards are not offered.
+  const standard = [];
+  for (const c of seen.values()) if (await isStandardCard(c)) standard.push(c);
+  return standard.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
