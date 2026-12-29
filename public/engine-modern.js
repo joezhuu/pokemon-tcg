@@ -462,6 +462,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       this.plog(p, candy ? 'log.candy' : 'log.evolve', { from, to: m.name });
       this.learn(candy ? 'rareCandy' : 'evolve');
       if (!fromDeck) await this.onEvolveAbility(p, m);
+      // Darkest Impulse (the opponent's Team Rocket's Ampharos): 4 damage counters when evolving from the hand (doesn't stack).
+      if (!fromDeck && this.allMons(this.opp(p)).some((x) => x.card.powerKind === 'darkestImpulse' && this.powerOn(x)) && this.allMons(p).includes(m)) {
+        await this.spread(null, [[m, 40]], { counters: true });
+        this.log('log.counters', { n: 4, list: m.name }, 'dmg');
+      }
     },
 
     async onEvolveAbility(p, m) {
@@ -964,6 +969,13 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           await this.spread(a, [[to, n]], { counters: true });
           this.log('log.counters', { n: n / 10, list: to.name }, 'dmg');
         }
+      }
+      if (fx.moveOppActiveEnergyToBench && o.active?.energy.length && o.bench.length && !this.effectsBlocked(o.active) &&
+        (await this.yesNo(p, 'prompt.q.jammingWing', { c: atk.name }, "Move an Energy from the opponent's Active PokAcmon to one of their Benched PokAcmon?", 1))) { // Jamming Wing
+        const from = o.active;
+        const en = await this.chooseEnergy(p, from, from.energy, 'prompt.q.moveFrom', `Move which Energy from ${from.name}?`);
+        const to = await this.pickMon(p, 'sabrinaTo', o.bench, 'prompt.q.moveTo', { c: atk.name }, 'Move it onto which of their Benched PokAcmon?', (x) => -x.card.attacks.length);
+        if (en && to) { to.energy.push(...from.energy.splice(from.energy.indexOf(en), 1)); this.log('log.energyMoved', { a: from.name, b: to.name, t: { $type: en.energyType } }); }
       }
       if (fx.evilIncineration && this.allMons(p).includes(a)) { // discard a Team Rocket's Energy; if you do, the opponent's Active and its cards go to the discard pile
         const tr = a.energy.find((en) => en.special === 'teamRocket');
