@@ -292,9 +292,10 @@
               || a.name.localeCompare(b.name);
           };
           const ordered = rows.map(([c, n]) => [c, n]).sort((x, y) => cmpCard(x[0], y[0]));
-          // One picture per copy, so 60 copies show as 60 pictures. Click one to remove a copy.
-          document.getElementById('b-list').innerHTML = ordered.flatMap(([c, n]) => Array.from({ length: n }, () => `<div class="pc" data-remove="${esc(c.id)}" title="${esc(c.name)} - click to remove one">
-              ${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : `<span class="nimg">${esc(c.name)}</span>`}</div>`)).join('')
+          // One picture per card, with its copy count. Click one to remove a copy.
+          document.getElementById('b-list').innerHTML = ordered.map(([c, n]) => `<div class="pc" data-remove="${esc(c.id)}" data-id="${esc(c.id)}" title="${esc(c.name)} x${n} - click to remove one">
+              ${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : `<span class="nimg">${esc(c.name)}</span>`}
+              <span class="cnt">${n}</span></div>`).join('')
             || '<p class="empty-s">Click cards on the left to add them.</p>';
           document.querySelectorAll('[data-remove]').forEach((b) => (b.onclick = () => change(b.dataset.remove, -1)));
         }
@@ -330,10 +331,12 @@
         };
         // Right-click a card for a large picture.
         document.querySelector('.builder').addEventListener('contextmenu', (e) => {
-          const img = e.target.closest('.pc')?.querySelector('img');
+          const tile = e.target.closest('.pc');
+          const img = tile?.querySelector('img');
           if (!img) return;
           e.preventDefault();
-          showBig(img.src);
+          const id = tile.dataset.id || tile.dataset.remove;
+          showBig(byId.get(id)?.imgLarge || img.src);
         });
         renderLib(); renderSide();
       });
