@@ -192,6 +192,8 @@ export class Game {
     // Several picks in a row list every copy, so 2 of the same card can be taken.
     const list = unique && of <= 1 ? uniqueByName(cards) : cards;
     if (!list.length) return null;
+    // Discarding Energy from your hand: when every Energy you could discard is the same type, there is no choice to make.
+    if (kind === 'discard' && of <= 1 && !none && cards.every((c) => c.kind === 'energy') && new Set(cards.map((c) => c.energyType)).size === 1) return cards[0];
     // A deck search shows the player the whole deck while choosing.
     const fromDeck = kind === 'search' && cards.every((c) => p.deck.includes(c));
     const opts = list.map((c) => ({ id: String(c.uid), card: c, ai: ai(c) }));
@@ -248,6 +250,8 @@ export class Game {
   slot(p, m) { return { $slot: p.active === m ? ['active'] : ['bench', p.bench.indexOf(m) + 1] }; }
   slotEn(p, m) { return p.active === m ? 'Active' : `Bench ${p.bench.indexOf(m) + 1}`; }
   log(key, params = {}, kind = 'sys', pl = null) { this.hooks.onLog?.({ key, params, kind, pl }); }
+  // Something only p may see (a drawn card, a searched card): the log shows it on p's screen and "a card" elsewhere.
+  secret(p, v) { return { $secret: p.idx, v }; }
   plog(p, key, params = {}) { this.log(key, { P: PL(p), ...params }, p.idx === 0 ? 'you' : 'opp', p.idx); }
   learn(key, params = {}) {
     if (this.learned.has(key)) return;
@@ -317,6 +321,9 @@ export class Game {
         if (p.hand.some(isBasic)) break;
         mulligans[p.idx]++;
         this.plog(p, 'log.mulligan');
+        // The player sees the hand with no Basic Pokémon (and confirms) before it goes back into the deck.
+        this.update();
+        await this.hooks.onMulligan?.(p, mulligans[p.idx]);
         p.deck.push(...p.hand);
         p.hand = [];
         shuffle(p.deck);
@@ -324,7 +331,8 @@ export class Game {
     }
     if (mulligans[0] || mulligans[1]) this.learn('mulligan');
     for (const p of this.players) {
-      const extra = mulligans[1 - p.idx];
+      // Both took mulligans: only the ones past your own count (2 against 1 draws 1; equal draws none).
+      const extra = Math.max(0, mulligans[1 - p.idx] - mulligans[p.idx]);
       if (extra) this.plog(p, 'log.mulliganDraw', { n: this.draw(p, extra) });
     }
     this.update();
@@ -369,8 +377,7 @@ export class Game {
     }
     const c = p.deck.pop();
     p.hand.push(c);
-    if (p.idx === 0) this.plog(p, 'log.drewCard', { c: C(c) });
-    else this.plog(p, 'log.drew');
+    this.plog(p, 'log.drewCard', { c: this.secret(p, C(c)) });
     this.learn('draw');
     if (this.turn === 1) this.learn('firstTurn');
     this.update();
@@ -1069,7 +1076,7 @@ export class Game {
         p.deck.splice(p.deck.indexOf(got), 1);
         p.hand.push(got);
         shuffle(p.deck);
-        L('search', { a: dropped[0], b: dropped[1], got: p.idx === 0 ? C(got) : { $hidden: true } });
+        L('search', { a: dropped[0], b: dropped[1], got: this.secret(p, C(got)) });
         break;
       }
       default:
@@ -1078,7 +1085,7 @@ export class Game {
   }
 
   async playTrainer2(p, o, c, m, act, L) {
-    const hide = (x) => (p.idx === 0 ? C(x) : { $hidden: true }); // what the opponent searched stays hidden from you
+    const hide = (x) => (this.secret(p, C(x))); // what the opponent searched stays hidden from you
     const isPoke = (x) => x.kind === 'pokemon';
     const pokeAi = (x) => (x.stage > 0 && this.allMons(p).some((y) => y.name === x.evolvesFrom) ? 10 : 0) + (x.stage === 0 && p.bench.length < MAX_BENCH ? 4 : 0);
     const discardLoop = async (kind, text) => {
@@ -1944,7 +1951,7 @@ export class Game {
     const i = Math.min(Number(id) || 0, p.prizes.length - 1);
     const [card] = p.prizes.splice(i, 1);
     p.hand.push(card);
-    this.plog(p, p.idx === 0 ? 'log.prizeCard' : 'log.prize', { c: C(card), n: p.prizes.length });
+    this.plog(p, 'log.prizeCard', { c: this.secret(p, C(card)), n: p.prizes.length });
     await this.hooks.onPrize?.(p, card);
     this.update();
   }

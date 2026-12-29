@@ -129,7 +129,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
 
     async playModernTrainer(p, o, c, act, L) {
       const m = act.target;
-      const hide = (x) => (p.idx === 0 ? C(x) : { $hidden: true });
+      const hide = (x) => (this.secret(p, C(x)));
       const pokeAi = (x) => (x.stage > 0 && this.allMons(p).some((y) => y.name === x.evolvesFrom) ? 10 : 0) + (x.prizes ? 6 : 0) + (x.stage === 0 && p.bench.length < MAX_BENCH ? 3 : 0);
       const toHand = (x) => { p.hand.push(this.searchDeck(p, x)); };
       const benchFromDeck = (x) => this.benchFromDeck(p, x);
@@ -204,10 +204,10 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           break;
         case 'ultraBall': {
           for (let k = 0; k < 2; k++) {
-            const d = await this.pickCard(p, 'discard', p.hand, 'prompt.q.discardK', { c: C(c), k: k + 1, n: 2 }, 'Choose a card from your hand to discard.', { of: 2, unique: false, ai: (x) => (x.kind === 'energy' ? 1 : x.ttype === 'stadium' ? 2 : 0) });
+            const d = await this.pickCard(p, 'discard', p.hand, 'prompt.q.discardK', { c: C(c), k: k + 1, n: 2, instant: true }, 'Choose a card from your hand to discard.', { unique: false, ai: (x) => (x.kind === 'energy' ? 1 : x.ttype === 'stadium' ? 2 : 0) });
             if (d) p.discard.push(this.takeFromHand(p, d));
           }
-          const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'pokemon'), 'prompt.q.searchPokemon', { c: C(c) }, 'Choose a Pokémon from your deck to put into your hand.', { ai: pokeAi });
+          const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'pokemon'), 'prompt.q.searchPokemon', { c: C(c), instant: true }, 'Choose a Pokémon from your deck to put into your hand.', { ai: pokeAi });
           if (x) { toHand(x); L('got', { got: hide(x) }); }
           break;
         }
@@ -396,8 +396,31 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
     energyGap(m) { return Math.max(0, ...m.card.attacks.map((a) => a.cost.length)) - m.energyTypes.length; },
 
     // Attach N (or "up to N": the player may stop) Energy from the discard pile; the player picks which when they differ.
-    async attachFromDiscard(p, targets, n, ok, source, { upTo = false } = {}) {
+    async attachFromDiscard(p, targets, n, ok, source, { upTo = false, instant = false } = {}) {
       let done = 0;
+      if (instant && upTo) {
+        // Pick the Energy cards first (up to n), then click a PokAcmon once per card: each click attaches one.
+        const pool0 = p.discard.filter(ok);
+        const k0 = Math.min(n, pool0.length);
+        const chosen = [];
+        if (targets.length) {
+          for (let k = 0; k < k0; k++) {
+            const pool = pool0.filter((x) => !chosen.includes(x));
+            if (!pool.length) break;
+            const en = await this.pickCard(p, 'search', pool, 'prompt.q.attachWhichEnergy', { c: source }, 'Which Energy from your discard pile do you attach?', { of: k0, none: true, ai: () => 1 });
+            if (!en) break;
+            chosen.push(en);
+          }
+        }
+        for (const en of chosen) {
+          const t = await this.pickMon(p, 'attachTo', targets, 'prompt.q.attachTo', { c: source, instant: true }, `Attach ${en.name} from your discard pile to which PokAcmon?`, (x) => (x === p.active ? 2 : 0) - this.energyGap(x) * -1);
+          await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: en });
+          t.energy.push(this.pullFromDiscard(p, en));
+          this.plog(p, 'log.energy', { c: C(en), m: t.name });
+          done++;
+        }
+        return done;
+      }
       for (let k = 0; k < n; k++) {
         const pool = p.discard.filter(ok);
         if (!pool.length || !targets.length) break;
@@ -566,7 +589,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       const pickHand = (text, ok, ai) => this.pickCard(p, 'discard', p.hand.filter(ok), text, { c: power.name }, 'Choose a card from your hand.', { unique: false, ai });
       const attachFromHand = async (type, targets) => {
         const en = await pickHand('prompt.q.energyFromHand', (x) => basicEnergy(x) && (!type || x.energyType === type), () => 1);
-        const t = await this.pickMon(p, 'attachTo', targets, 'prompt.q.attachTo', { c: power.name }, `Attach ${en.name} to which Pokémon?`, (x) => (x === p.active ? 2 : 0) + (x.card.attacks.some((a) => a.cost.includes(en.energyType)) ? 2 : 0) - (x.energyTypes.length > 4 ? 3 : 0));
+        const t = await this.pickMon(p, 'attachTo', targets, 'prompt.q.attachTo', { c: power.name, instant: true }, `Attach ${en.name} to which Pokémon?`, (x) => (x === p.active ? 2 : 0) + (x.card.attacks.some((a) => a.cost.includes(en.energyType)) ? 2 : 0) - (x.energyTypes.length > 4 ? 3 : 0));
         await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: en });
         t.energy.push(this.takeFromHand(p, en));
         this.plog(p, 'log.energy', { c: C(en), m: t.name });
@@ -574,7 +597,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       };
       const anyCard = async (kind) => {
         const x = await this.pickCard(p, 'search', p.deck, 'prompt.q.searchAny', { c: power.name }, 'Choose any card from your deck to put into your hand.', { ai: (y) => (y.tkind === 'rareCandy' ? 5 : y.ttype === 'supporter' ? 4 : y.kind === 'pokemon' && y.stage > 0 ? 3 : 1) });
-        if (x) { p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.t.got', { c: power.name, got: p.idx === 0 ? C(x) : { $hidden: true } }); }
+        if (x) { p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.t.got', { c: power.name, got: this.secret(p, C(x)) }); }
       };
       switch (act.pkind) {
         case 'rumblingEngine': case 'concealedCards': case 'refinement': {
@@ -599,7 +622,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           break;
         case 'psychicEmbrace': {
           const en = p.discard.findLast((x) => basicEnergy(x) && x.energyType === 'Psychic');
-          const t = await this.pickMon(p, 'attachTo', this.allMons(p).filter((x) => x.card.type === 'Psychic' && x.hpLeft > 20), 'prompt.q.attachTo', { c: power.name }, 'Attach a Psychic Energy from your discard pile to which Psychic Pokémon (it takes 2 damage counters)?', (x) => (x.card.name.includes('Gardevoir') ? 3 : 0) + (x === p.active ? 2 : 0) + x.hpLeft / 100);
+          const t = await this.pickMon(p, 'attachTo', this.allMons(p).filter((x) => x.card.type === 'Psychic' && x.hpLeft > 20), 'prompt.q.attachTo', { c: power.name, instant: true }, 'Attach a Psychic Energy from your discard pile to which Psychic Pokémon (it takes 2 damage counters)?', (x) => (x.card.name.includes('Gardevoir') ? 3 : 0) + (x === p.active ? 2 : 0) + x.hpLeft / 100);
           await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: en });
           t.energy.push(this.pullFromDiscard(p, en));
           await this.spread(m, [[t, 20]], { counters: true });
@@ -729,7 +752,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         if (t) await this.heal(t, fx.healAny);
       }
       if (fx.attachDiscardAny) await this.attachFromDiscard(p, this.allMons(p), fx.attachDiscardAny.n, (x) => basicEnergy(x) && (!fx.attachDiscardAny.type || x.energyType === fx.attachDiscardAny.type), atk.name, { upTo: /up to/i.test(atk.text || '') });
-      if (fx.attachDiscardBench && p.bench.length) await this.attachFromDiscard(p, p.bench, 1, (x) => basicEnergy(x) && (!fx.attachDiscardBench.type || x.energyType === fx.attachDiscardBench.type), atk.name);
+      if (fx.attachDiscardBench && p.bench.length) await this.attachFromDiscard(p, p.bench, fx.attachDiscardBench.n || 1, (x) => basicEnergy(x) && (!fx.attachDiscardBench.type || x.energyType === fx.attachDiscardBench.type), atk.name, { upTo: !!fx.attachDiscardBench.n, instant: true });
       if (fx.searchBasicEnergy) {
         let n = 0;
         for (let k = 0; k < fx.searchBasicEnergy.n; k++) {

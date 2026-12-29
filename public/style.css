@@ -328,6 +328,7 @@ aside { min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 /* Unplayable hand cards and the "end your turn" nudge */
 #hand .hcard.unplayable img { filter: grayscale(.65) brightness(.72); }
 #hand .hcard.unplayable:hover img { filter: grayscale(.3) brightness(.9); }
+#hand .hcard.tp-target img, #hand .hcard.tp-on img { filter: none; }
 #inspector .why { width: 100%; font-size: 12.5px; line-height: 1.35; background: #fdecec; color: #8a2020; border-radius: 8px; padding: 6px 8px; font-weight: 700; }
 .act.k-end.go { color: #1d2a5a; background: var(--yellow); border-color: var(--yellow-dark); font-weight: 800; animation: nudge 1.6s ease-in-out infinite; }
 .act.k-end.go .pct { color: #1d2a5a; }
@@ -500,7 +501,7 @@ aside { display: grid; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 8
 
 /* ---------- Decision engine settings ---------- */
 .ic-cpu { --i: url(vendor/lucide/cpu.svg); }
-#engine-badge { border: none; cursor: pointer; font: inherit; font-size: 11px; font-weight: 800; padding: 1px 8px; }
+#engine-badge { border: none; cursor: default; pointer-events: none; font: inherit; font-size: 11px; font-weight: 800; padding: 1px 8px; }
 #engine-badge.busy { background: #ffe7a3; animation: nudge 1.6s ease-in-out infinite; }
 button.linkish { border: none; background: none; color: var(--blue); text-decoration: underline; padding: 0 4px; font-weight: 700; }
 #start-engine { font-size: 13.5px; }
@@ -1710,6 +1711,12 @@ body.log-open #board > #log-panel { display: flex; }
 .dialog.settings [data-pane] { border-top: 0 !important; }
 .dialog.settings [data-pane] + [data-pane] { border-top: 1px solid rgba(255,255,255,.08) !important; }
 .dialog.settings[data-mtab="engine"] #eng-title { display: none; }
+.dialog.settings:not([data-mtab="admin"]) [data-pane="admin"], .dialog.settings:not([data-mtab="admin"]) [data-pane="engine"] { display: none; }
+.dialog.settings[data-mtab="admin"] [data-pane="settings"] { display: none; }
+/* The decision engine is an admin setting: players do not see it. */
+body:not(.is-admin) #engine-badge, body:not(.is-admin) #start-engine { display: none !important; }
+/* Card review is for admins only. */
+#nav-review { display: none !important; }
 /* Turn indicators (Energy / Support): green = still free this turn, grey = used. Not clickable. */
 #turn-pills { display: flex; justify-content: center; gap: 8px; pointer-events: none; }
 #turn-pills[hidden] { display: none; }
@@ -1731,3 +1738,188 @@ body.log-open #board > #log-panel { display: flex; }
 .ctr-bar button:hover:not(:disabled) { filter: brightness(1.1); }
 .ctr-bar button:disabled { opacity: .35; cursor: default; }
 .ctr-bar b { flex: 1; text-align: center; color: #fff; font: 800 16px/1 "Baloo 2", sans-serif; }
+
+/* Settings opens above the start screen (both are overlays; the start screen comes later in the page). */
+#settings { z-index: 30; }
+
+/* ---------- Home page: top nav and play panel ---------- */
+.home-nav { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 10px 16px; margin-bottom: 18px; border-radius: 14px;
+  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); color: #fff; }
+.home-brand { font-family: "Baloo 2", sans-serif; font-size: 20px; color: var(--yellow); }
+.home-tabs { display: flex; gap: 16px; font-weight: 700; font-size: 14px; }
+.home-tabs a { color: rgba(255,255,255,.8); text-decoration: none; padding-bottom: 2px; border-bottom: 2px solid transparent; }
+.home-tabs a:hover, .home-tabs a.on { color: var(--yellow); border-bottom-color: var(--yellow); }
+.home-tabs .soon { color: rgba(255,255,255,.4); cursor: default; }
+.home-name { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13px; color: rgba(255,255,255,.75); }
+.home-name input { width: 150px; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.25); background: rgba(0,0,0,.25); color: #fff; font: inherit; }
+.play-panel { display: grid; grid-template-columns: minmax(220px, 1fr) 2fr; gap: 14px; margin-bottom: 24px; }
+.pp-deck, .pp-modes { border-radius: 16px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); color: #fff; padding: 16px; }
+.pp-deck small { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: rgba(255,255,255,.6); font-weight: 800; }
+.pp-name { font-family: "Baloo 2", sans-serif; font-size: 26px; color: var(--yellow); line-height: 1.2; margin: 4px 0 6px; }
+.pp-name.empty { color: rgba(255,255,255,.6); font-size: 20px; }
+.pp-stats { display: flex; gap: 12px; font-size: 13px; color: rgba(255,255,255,.85); margin-bottom: 10px; }
+.pp-stats b { color: #fff; }
+.pp-link { color: var(--yellow); font-weight: 700; font-size: 13px; }
+.pp-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pp-mode { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 74px; border-radius: 12px; cursor: pointer;
+  border: 1px solid rgba(255,255,255,.25); background: rgba(0,0,0,.2); color: #fff; font: inherit; }
+.pp-mode b { font-family: "Baloo 2", sans-serif; font-size: 19px; }
+.pp-mode small { font-size: 12px; color: rgba(255,255,255,.7); }
+.pp-mode.main { background: var(--yellow); color: var(--navy, #1d2a5a); border-color: var(--yellow); }
+.pp-mode.main small { color: rgba(29,42,90,.75); }
+.pp-mode:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(0,0,0,.35); }
+.pp-mode:disabled { opacity: .45; cursor: default; }
+#btn-start { display: none; } /* the play panel's buttons start the game now */
+@media (max-width: 760px) { .play-panel { grid-template-columns: 1fr; } .home-name { margin-left: 0; } }
+
+/* ---------- Imported decks ---------- */
+#modal { z-index: 30; } /* above the start screen */
+.pp-links { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+button.pp-link { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; font-weight: 700; font-size: 13px; color: var(--yellow); text-decoration: underline; }
+button.pp-link.danger { color: #ff8d8d; }
+.imp-help { font-size: 14px; }
+.imp-help code { background: rgba(0,0,0,.08); padding: 1px 5px; border-radius: 4px; }
+.imp-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+.imp-row input { flex: 1; padding: 8px 10px; border-radius: 8px; border: 1px solid #c9cfdc; font: inherit; }
+#imp-text { width: 100%; box-sizing: border-box; font: 13px/1.4 ui-monospace, Consolas, monospace; padding: 10px; border-radius: 8px; border: 1px solid #c9cfdc; resize: vertical; }
+#imp-result p { margin: 6px 0; font-size: 14px; }
+.imp-sum.good { color: #1f7a3a; font-weight: 700; }
+.imp-sum.bad, .imp-bad { color: #b42323; }
+.imp-note { color: #6b7280; font-size: 13px; }
+
+/* ---------- Rooms ---------- */
+.pp-room { grid-column: 1 / -1; margin: 2px 0 0; font-size: 14px; color: rgba(255,255,255,.9); text-align: center; }
+.room-code { font-family: ui-monospace, Consolas, monospace; font-size: 20px; letter-spacing: 3px; color: var(--yellow); }
+.join-code { width: 100%; box-sizing: border-box; font: 700 26px ui-monospace, Consolas, monospace; letter-spacing: 6px; text-transform: uppercase; text-align: center; padding: 10px; border-radius: 10px; border: 1px solid #c9cfdc; }
+
+/* New cards (AI-made, owner-checked) */
+.imp-ask { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+.imp-ask button { white-space: nowrap; }
+.rv-list { display: flex; flex-direction: column; gap: 12px; max-height: 62vh; overflow: auto; margin: 8px 0; }
+.rv-card { display: flex; gap: 14px; padding: 10px; border-radius: 12px; background: rgba(0,0,0,.04); }
+.rv-card img, .rv-noimg { width: 150px; flex: none; border-radius: 8px; align-self: flex-start; }
+.rv-noimg { height: 210px; display: grid; place-items: center; background: rgba(0,0,0,.06); }
+.rv-body { flex: 1; min-width: 0; font-size: 13px; }
+.rv-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; font-size: 15px; }
+.rv-set { opacity: .6; font-size: 12px; }
+.rv-st { margin-left: auto; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #ddd; color: #333; }
+.rv-st.st-review { background: #ffcb05; color: #2a2a2a; }
+.rv-st.st-approved { background: #3f9b4a; color: #fff; }
+.rv-st.st-rejected, .rv-st.st-failed { background: #c0392b; color: #fff; }
+.rv-st.st-working { background: #3a8ee0; color: #fff; }
+.rv-meta { opacity: .7; margin-bottom: 4px; }
+.rv-line { margin: 3px 0; }
+.rv-notes { margin: 6px 0; padding-left: 18px; color: #6a4c00; }
+@media (max-width: 600px) { .rv-card { flex-direction: column; } .rv-card img, .rv-noimg { width: 120px; } }
+
+/* Account (log in / sign up) */
+.home-account { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+/* Admin page: Chrome-style tabs for General / Users, indented under the Admin page tab. */
+.adm-box { border: 1px solid rgba(255,255,255,.16); border-radius: 12px; padding: 12px 16px 14px; margin: 0 14px 16px; background: rgba(255,255,255,.04); color: #fff; }
+.adm-box h3, .adm-box h4 { margin-top: 4px; color: #fff; }
+.adm-box .set-row { color: #fff; }
+.adm-subtabs { display: flex; align-items: flex-end; gap: 4px; margin: 14px 0 16px 14px; border-bottom: 1px solid rgba(255,255,255,.2); }
+.adm-subtabs button { margin-bottom: -1px; border: 1px solid rgba(255,255,255,.2); border-bottom: 0; border-radius: 10px 10px 0 0; padding: 8px 18px; font: inherit; font-size: 14px; color: rgba(255,255,255,.6); background: rgba(255,255,255,.07); cursor: pointer; }
+.adm-subtabs button:hover { color: #fff; }
+.adm-subtabs button[aria-selected="true"] { color: #fff; font-weight: 700; background: rgb(9, 18, 44); border-color: rgba(255,255,255,.2); }
+.home-tools { position: fixed; top: 14px; right: 16px; z-index: 30; display: flex; align-items: center; gap: 6px; }
+.acc-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.acc-admin { font-size: 10px; text-transform: uppercase; padding: 1px 6px; border-radius: 999px; background: #ffcb05; color: #2a2a2a; }
+.auth-form .imp-row input { flex: 1; }
+.adm-new { justify-content: flex-start; gap: 8px; }
+.adm-new input { flex: 1; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(0,0,0,.2); }
+.adm-table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0 14px; }
+.adm-table th, .adm-table td { text-align: left; padding: 5px 8px; border-bottom: 1px solid rgba(0,0,0,.08); }
+.adm-table code { font-size: 14px; letter-spacing: 1px; }
+
+/* Picking on the table (a Pokémon on the board, cards in the hand) */
+.tp-panel { display: flex; flex-direction: column; gap: 6px; }
+.tp-title { font-weight: 800; font-size: 15px; }
+.tp-text { margin: 0; font-size: 13px; }
+.tp-help, .tp-count { margin: 0; font-size: 12px; opacity: .7; }
+.tp-count:empty { display: none; }
+.tp-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+.mon.tp-target .top-card, #hand .hcard.tp-target { cursor: pointer; outline: 3px solid rgba(255, 203, 5, .55); outline-offset: 2px; border-radius: 8px; animation: tp-glow 1.4s ease-in-out infinite; }
+.mon.tp-on .top-card, #hand .hcard.tp-on { outline: 4px solid #ffcb05; animation: none; box-shadow: 0 0 18px rgba(255, 203, 5, .8); }
+#hand .hcard.tp-on { transform: translateY(calc(var(--lift, 0px) - 16px)) rotate(var(--rot, 0deg)); }
+.tp-badge { position: absolute; top: -8px; right: -8px; z-index: 5; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; background: #ffcb05; color: #2a2a2a; font-weight: 800; font-size: 13px; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+@keyframes tp-glow { 50% { outline-color: rgba(255, 203, 5, .15); } }
+@media (prefers-reduced-motion: reduce) { .mon.tp-target .top-card, #hand .hcard.tp-target { animation: none; } }
+
+/* Coin tally (several coins), and the damage summary when animations are off */
+.coin-tally .tl-h { color: #ffcb05; }
+.coin-tally .tl-t { color: #9fc4ff; }
+.hit-summary { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 60; padding: 16px 24px; border-radius: 14px;
+  background: rgba(16, 20, 32, .92); color: #fff; font-size: 18px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.5); display: flex; flex-direction: column; gap: 6px; }
+.hit-summary .hs-n { color: #ff6b5a; font-size: 22px; }
+.hit-summary .hs-ko { color: #ffcb05; font-weight: 800; font-size: 22px; letter-spacing: .5px; }
+
+#tp-float { position: fixed; z-index: 70; width: 240px; display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 12px;
+  background: rgba(8, 14, 34, .94); color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.5), 0 0 0 2px rgba(255, 203, 5, .5); }
+#tp-float .tp-title { font-weight: 800; font-size: 15px; color: #ffcb05; }
+#tp-float .tp-text { margin: 0; font-size: 13px; line-height: 1.35; }
+#tp-float .tp-help, #tp-float .tp-count { margin: 0; font-size: 12px; opacity: .75; }
+#tp-float .tp-count:empty { display: none; }
+#tp-float .tp-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+#tp-float [data-tp-ok] { flex: 1; padding: 8px 12px; font-weight: 800; border-radius: 10px; }
+#tp-float [data-tp-ok]:disabled { opacity: .45; cursor: default; }
+
+/* Small action box beside a Pokémon in play (left click). */
+.mon-menu { position: fixed; z-index: 40; display: flex; flex-direction: column; gap: 4px; padding: 6px; min-width: 160px; background: rgb(9, 18, 44); border: 1px solid rgba(255,255,255,.2); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+.mon-menu button { font: inherit; font-size: 14px; font-weight: 700; text-align: left; padding: 7px 10px; border: 0; border-radius: 7px; background: #ffcb05; color: #1d2a4d; cursor: pointer; }
+.mon-menu button:hover { filter: brightness(1.06); }
+.mon-menu { min-width: 260px; max-width: 320px; }
+.mon-menu button { display: flex; flex-direction: column; gap: 3px; }
+.mon-menu button b { font-size: 15px; }
+.mon-menu button small { font-size: 12px; font-weight: 500; line-height: 1.35; white-space: normal; opacity: .92; }
+.mon-menu button.mm-attack { background: #f4f1ea; color: #1d2a4d; }
+.mon-menu button.mm-ability { background: #c62828; color: #fff; }
+.mon-menu button.mm-retreat { background: #3d4f74; color: #fff; }
+/* Clean action panel beside a Pokémon in play. */
+.mon-menu { background: #f6f4fb; color: #1d2a4d; padding: 4px 0; border-radius: 12px; min-width: 260px; max-width: 320px; gap: 0; }
+.mon-menu .mm-row { display: block; width: 100%; text-align: left; padding: 10px 14px; border: 0; border-bottom: 1px solid #e2def0; border-radius: 0; background: transparent; color: #1d2a4d; font: inherit; cursor: pointer; }
+.mon-menu .mm-row:last-child { border-bottom: 0; }
+.mon-menu .mm-row:hover { background: #ebe8f5; }
+.mon-menu .mm-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mon-menu .mm-head b { font-size: 15px; }
+.mon-menu .mm-dmg { font-size: 16px; font-weight: 800; }
+.mon-menu .mm-pill { background: #c62828; color: #fff; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; text-transform: uppercase; }
+.mon-menu .mm-row small { display: block; margin-top: 4px; font-size: 12px; line-height: 1.4; color: #4a4f66; white-space: normal; }
+/* Each action is its own box in the left-click panel. */
+.mon-menu { background: transparent; box-shadow: none; padding: 0; gap: 8px; }
+.mon-menu .mm-row { background: #ffffff; border: 1px solid #d9d6e6; border-radius: 12px; border-bottom: 1px solid #d9d6e6; padding: 10px 14px; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+.mon-menu .mm-row:last-child { border-bottom: 1px solid #d9d6e6; }
+.mon-menu .mm-row:hover { background: #f3f1fa; }
+.mon-menu .mm-row:hover { border-color: #ffcb05; box-shadow: 0 0 0 2px #ffcb05, 0 4px 14px rgba(0,0,0,.25); background: #fffbe6; }
+.mon-menu .mm-row:hover { outline: 3px solid #1d2a4d; outline-offset: -3px; border-color: #1d2a4d; background: #ffffff; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+.mon-menu .mm-row:hover { background: #fff3b0; border-color: #e6b800; outline: none; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+
+/* Table layout: cards 10% bigger; prize and deck/discard piles pushed outward; room for 8 Bench Pokémon. */
+:root { --card-h: calc(var(--active-h) * .814); }
+.mat > .bench { min-width: calc(var(--card-w) * 8 + 70px); }
+.mat > .prizes { translate: -16px 0; }
+.mat > .piles { translate: 16px 0; }
+.mat.opp > .prizes { translate: 16px 0; }
+.mat.opp > .piles { translate: -16px 0; }
+/* Retreat: a smaller, different box under the attacks and ability. */
+.mon-menu .mm-row.mm-retreat { padding: 6px 12px; background: #eef2f7; border-color: #c5ccd8; border-radius: 8px; box-shadow: none; }
+.mon-menu .mm-row.mm-retreat b { font-size: 13px; color: #4a5676; }
+
+/* Undo controls above the Game log button. */
+/* Undo button above the Game log button. Same width and text size as the Game log button. */
+.undo-split { position: absolute; right: 12px; bottom: 58px; z-index: 8; }
+.undo-split #undo-one { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 10px; padding: 8px 14px; font: inherit; font-size: 14px; font-weight: 800; color: #fff; background: rgba(8, 14, 34, .88); white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,.45); cursor: pointer; }
+.undo-split #undo-one:hover { background: rgba(20, 32, 70, .95); }
+.undo-split #undo-one:disabled { cursor: default; color: #fff; }
+.undo-split .undo-menu { position: absolute; right: 0; bottom: 46px; display: flex; flex-direction: column; gap: 6px; width: 260px; padding: 8px; background: #f6f4fb; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.undo-split .undo-menu[hidden] { display: none; }
+.undo-split .undo-menu button { border: 0; border-radius: 8px; padding: 10px 12px; text-align: left; background: #e3e0ee; color: #1d2a4d; font: inherit; font-weight: 600; cursor: pointer; }
+.undo-split .undo-menu button:hover { background: #d8d3ea; }
+.undo-split .undo-menu button:disabled { opacity: .45; cursor: default; }
+.undo-split[hidden] { display: none; }
+/* While the Game log is open, the log covers the Undo button. */
+body.log-open .undo-split { visibility: hidden; }
+/* "Your turn" banner in the middle of the screen, shown as your turn starts. */
+.your-turn-banner { position: fixed; left: 50%; top: 50%; z-index: 60; transform: translate(-50%, -50%); padding: 18px 40px; border-radius: 16px; background: rgba(8, 14, 34, .92); color: #ffd84d; font-size: 48px; font-weight: 900; box-shadow: 0 10px 30px rgba(0,0,0,.6); pointer-events: none; animation: your-turn-pop 1.4s ease-out forwards; }
+@keyframes your-turn-pop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.7); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); } 25% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .your-turn-banner { animation: none; } }

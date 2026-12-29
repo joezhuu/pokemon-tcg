@@ -13,6 +13,7 @@ src-tauri/gen/
 # Card images and Pokémon brand images are © Nintendo / Creatures / GAME FREAK / The Pokémon Company: they are not
 # part of this repository. `npm run images` downloads them (and makes the WebP copies the game uses).
 public/img/cards/
+public/img/tcg/
 public/img/card-back.jpg
 public/img/pokemon-logo.svg
 public/img/pokemon-logo-white.svg
@@ -20,3 +21,10 @@ public/img/set-logo.png
 public/img/set-symbol.png
 
 .DS_Store
+
+# site database (accounts, decks, cards) and its WAL files
+tcg.db
+tcg.db-*
+user-decks.json
+card-requests.json
+user-cards.json

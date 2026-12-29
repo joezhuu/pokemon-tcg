@@ -78,12 +78,21 @@ deckKeys.forEach((key, i) => {
 for (const s of index.modern || [])
   DECKS[s.key] = { name: s.name, group: s.group, format: 'modern', standard: !!s.standard, types: s.types, featured: s.featured.map((f) => f.id), featuredImgs: s.featured.map((f) => f.img), counts: s.counts, lazy: true };
 
+// An imported deck (kept on the server): its summary now, its cards when it is picked (like a modern deck).
+export function addUserDeck(s) {
+  if (DECKS[s.key]) return; // already known (and maybe loaded): keep it
+  DECKS[s.key] = { name: s.name, group: 'mine', format: s.format, standard: !!s.standard, types: s.types.length ? s.types : ['Colorless'],
+    featured: s.featured.map((f) => f.id), featuredImgs: s.featured.map((f) => f.img), counts: s.counts, lazy: true,
+    src: '/api/decks/' + s.key, author: s.author, user: true };
+}
+export function removeUserDeck(key) { if (DECKS[key]?.user) delete DECKS[key]; }
+
 // Load a deck's cards if they aren't loaded yet (modern decks). Safe to call for any deck.
 const loading = {};
 export function loadDeck(key) {
   const d = DECKS[key];
   if (!d?.lazy) return Promise.resolve(d);
-  loading[key] ??= loadJSON(`./data/decks/${key}/cards.json`).then((file) => {
+  loading[key] ??= loadJSON(d.src || `./data/decks/${key}/cards.json`).then((file) => {
     for (const c of file.cards) CARDS[c.id] ??= prepare(c);
     d.list = Object.fromEntries(file.cards.map((c) => [c.id, c.count]));
     d.lazy = false;

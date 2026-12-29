@@ -1,11 +1,11 @@
-import { DECKS, CARDS, CARD_BACK, PRIZES, DECK_GROUPS, MODERN_GROUPS, loadDeck } from './cards.js';
-import { Game, isType } from './engine.js';
+import { DECKS, CARDS, CARD_BACK, PRIZES, DECK_GROUPS, MODERN_GROUPS, loadDeck, addUserDeck, removeUserDeck } from './cards.js';
+import { Game, Mon, isType } from './engine.js';
 import { AIController, rankActions, aiConfig } from './ai.js';
 import { RPS_CANCEL, chooseThrow, showdown, rpsReset, rpsClose } from './rps.js';
 import { api, inApp, online, webOnly, MAC_DOWNLOAD } from './api.js';
 
 if (inApp) document.documentElement.classList.add('in-app'); // the macOS app (see the in-app rules in style.css)
-import { t, setLang, getLang, cardName, CARD_TEXT_TR, RULES_HTML } from './i18n.js';
+import { t, setLang, getLang, cardName, CARD_TEXT_TR, RULES_HTML, setPlayerNames } from './i18n.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -14,9 +14,25 @@ const pct = (x) => (getLang() === 'tr' ? `%${Math.round(x * 100)}` : `${Math.rou
 const stale = () => new Promise(() => {}); // an abandoned game just stops here
 
 let game = null;
+// Hotseat: one person plays both sides. `view` is the side shown at the bottom; it flips with each handoff.
+let hotseat = new URLSearchParams(location.search).has('hotseat'); // set per game by startGame / a saved game
+let view = 0;
+async function handoff(p) {
+  if (!hotseat || p.idx === view) return;
+  const ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#10131c;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;font:600 28px system-ui';
+  ov.innerHTML = '<div>Pass to Player ' + (p.idx + 1) + '</div><button style="font:600 20px system-ui;padding:12px 28px;border-radius:10px;border:0;background:#ffcb05;color:#222;cursor:pointer">Ready</button>';
+  document.body.appendChild(ov);
+  view = p.idx;
+  render();
+  await new Promise((r) => { ov.querySelector('button').onclick = r; });
+  ov.remove();
+}
+const makeControllers = (g) => [new HumanController(g), room?.role === 'host' ? new RemoteController(g) : hotseat ? new HumanController(g) : makeAIController(g)];
 let gameId = 0;
 let inspectables = new Map(); // element key → card, for the inspector panel
 let logEntries = [];
+let pickCards = null; // while a pick is on the table: the cards you may choose (the rest of the hand is greyed)
 let decision = null;          // current human decision: {actions, ranking, p, pick}
 let coachState = { key: 'ui.coachIdle', params: {}, cls: '' };
 let oppState = { key: '', params: {}, thinking: false };
@@ -52,7 +68,7 @@ function applyStaticText() {
 
 // ---------------- Board rendering ----------------
 function monTile(m, { active = false, owner }) {
-  if (game.phase === 'setup' && owner.idx === 1) return `<div class="mon facedown ${active ? 'active' : ''}">${backImg()}</div>`;
+  if (game.phase === 'setup' && owner.idx !== view) return `<div class="mon facedown ${active ? 'active' : ''}">${backImg()}</div>`;
   inspectables.set('m' + m.id, m.card);
   const ratio = m.hpLeft / m.maxHp;
   const tags = [
@@ -68,7 +84,7 @@ function monTile(m, { active = false, owner }) {
     const mark = c.kind === 'energy' ? energyIcon(c.energyType) : `<span class="tool-mark">${esc(c.name)}</span>`;
     return `<div class="tucked ${arrivingCards.has(c.uid) ? 'arriving' : ''}" data-cuid="${c.uid}" data-inspect="u${c.uid}" style="--i:${i};z-index:${under.length - i};background-image:url('${c.img}')">${mark}</div>`;
   }).join('');
-  return `<div class="mon ${active ? 'active' : ''} ${owner.idx === 1 ? 'up' : ''} ${arena?.ids.has(m.id) ? 'in-arena' : ''}" data-inspect="m${m.id}" data-mon="${m.id}">
+  return `<div class="mon ${active ? 'active' : ''} ${owner.idx !== view ? 'up' : ''} ${arena?.ids.has(m.id) ? 'in-arena' : ''}" data-inspect="m${m.id}" data-mon="${m.id}">
     <div class="pile-under" style="--n:${under.length};--pkf:${Math.min(1, 3 / Math.max(1, under.length)).toFixed(3)}">
       ${tucked}
       <div class="top-card ${arrivingCards.has(m.card.uid) ? 'arriving' : ''}" data-cuid="${m.card.uid}">
@@ -422,7 +438,11 @@ function stamp(rect, html, cls, { dy = 0, dur = 1300 } = {}) {
   gone(s, dur + 20);
 }
 
+// What the last attack did, for the summary shown before a Prize card when animations are off.
+let recentHits = [], recentKOs = [];
 async function onHit({ from, to, n, notes }) {
+  const hitMon = monById(to);
+  if (hitMon && n > 0 && !notes.includes('miss')) recentHits.push({ name: hitMon.name, n });
   if (!animOn()) return;
   const target = monById(to), source = from != null ? monById(from) : null;
   const inArena = arena?.cards.get(to);
@@ -519,7 +539,6 @@ const TOUR = [
   { id: 'piles', sel: '#you-piles' },
   { id: 'opp', sel: '.mat.opp' },
   { id: 'midbar', sel: '#turn-card' },
-  { id: 'moves', sel: '#actions-panel' },
   { id: 'viewer' },
   { id: 'coach', sel: '#btn-settings' },
   { id: 'log', sel: '#log-panel' },
@@ -548,7 +567,6 @@ function runTour() {
     function show() {
       const step = TOUR[i], last = i === TOUR.length - 1;
       if (step.sel === '#log-panel') setLog(true); // the log is a floating card on the board
-      if (step.sel === '#actions-panel') { document.body.classList.remove('no-side'); syncAnalysisBtn(); }
       const target = step.sel && document.querySelector(step.sel);
       el.classList.toggle('no-target', !target);
       tip.innerHTML = `<div class="tour-step">${i + 1} / ${TOUR.length}</div>
@@ -713,7 +731,7 @@ async function onTrainerDone({ p, card }) {
   tableCard = null;
   inPlay.delete(card.uid);
   // Where the card ends up: the discard pile (Items, Supporters), the Stadium spot, or the Pokémon holding the Tool.
-  const me = game?.players[0];
+  const me = game?.players[view];
   const holder = me && [me.active, ...me.bench].find((m) => m?.tools?.some((x) => x.card.uid === card.uid));
   const pile = me?.discard.includes(card) ? document.querySelector('#you-piles [data-pile="discard"]')
     : game?.stadium?.card === card ? document.querySelector('#stadium')
@@ -836,7 +854,8 @@ function applyEngine(e) {
   engine = e;
   // Gary uses the model only once it is ready; until then the CPU engine plays.
   // Jev is hosted: offline, the CPU engine plays until the connection is back (local models work offline).
-  const usable = e.engine === 'jev' ? e.jevKeySet && online() : e.engine === 'local' ? e.local.status === 'ready' : false;
+  // Jev and the local models are off for now: Gary always uses the CPU engine.
+  const usable = false;
   aiConfig.engine = usable ? 'model' : 'cpu';
   $('#engine-badge').textContent = engineLabel(e);
   $('#engine-badge').classList.toggle('busy', e.engine === 'local' && e.local.status !== 'ready');
@@ -860,7 +879,11 @@ async function refreshEngine() {
   catch { clearTimeout(enginePoll); enginePoll = setTimeout(refreshEngine, 5000); }
 }
 
+// A game is in play: the decision engine is locked until it ends.
+const gameInPlay = () => !!game && !game.winner && $('#start').hidden;
+
 async function setEngine(body) {
+  if (gameInPlay()) return;
   const r = await api('/api/engine', { method: 'POST', body });
   applyEngine(await r.json());
 }
@@ -873,7 +896,8 @@ function renderEngineBox() {
   if (!engine) return;
   const e = engine;
   // No internet: Jev can't be chosen. The web version has only the CPU engine; the others come with the macOS app.
-  const off = (id) => (webOnly && id !== 'cpu') || (id === 'jev' && !online());
+  const locked = gameInPlay();
+  const off = (id) => id !== 'cpu' || (locked && id !== e.engine) || (webOnly && id !== 'cpu') || (id === 'jev' && !online());
   const split = (s) => { const m = s.match(/^(.*?)\s*[（(](.*)[)）]\s*$/); return m ? [m[1], m[2]] : [s, '']; }; // "CPU (built in)" → name, note
   const tabs = ['cpu', 'jev', 'local'].map((id) => {
     const [name, printed] = split(t(`eng.${id}.t`));
@@ -928,7 +952,7 @@ function renderEngineBox() {
       <a class="eng-mac-link" href="${MAC_DOWNLOAD}" target="_top">${esc(t('eng.web.download'))}</a>`;
   }
   const html = `<div class="eng-tabs" role="radiogroup" aria-labelledby="eng-title">${tabs}</div>
-    <p class="eng-desc">${esc(desc)}</p>${notes}${body}`;
+    <p class="eng-desc">${esc(desc)}</p>${locked ? '<p class="eng-warn">The engine cannot be changed during a game. Finish or leave the game first.</p>' : ''}${notes}${body}`;
   if (html === engineBoxHtml) return;
   engineBoxHtml = html;
   const box = $('#engine-box');
@@ -938,6 +962,7 @@ function renderEngineBox() {
   box.innerHTML = html;
   if (keep && $('#jev-key')) { $('#jev-key').value = keep.value; if (keep.focused) $('#jev-key').focus(); }
   if (focusedEngine) box.querySelector(`input[name="engine"][value="${focusedEngine}"]`)?.focus();
+  if (locked) box.querySelectorAll('input, button, select').forEach((x) => { x.disabled = true; });
 
   box.querySelectorAll('input[name="engine"]').forEach((r) => (r.onchange = () => setEngine({ engine: r.value })));
   box.querySelectorAll('[data-model]').forEach((b) => (b.onclick = () => setEngine({ engine: 'local', model: b.dataset.model })));
@@ -960,10 +985,47 @@ for (const ev of ['online', 'offline']) window.addEventListener(ev, () => { if (
 function setMenuTab(tab) {
   $('#settings .dialog').dataset.mtab = tab;
   document.querySelectorAll('.menu-tabs [data-mtab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mtab === tab)));
+  if (tab === 'admin') renderAdminBox();
+}
+// The Admin tab shows only for an admin account. The server also refuses the admin routes for anyone else.
+function showAdminTab() {
+  $('#mtab-admin').hidden = me?.role !== 'admin';
+  document.body.classList.toggle('is-admin', me?.role === 'admin');
+}
+// The Admin tab: invite codes, players, and the picture download.
+// Admin tab: "General" (decision engine, pictures) and "Users" (invite codes, players).
+let adminSub = 'general';
+function setAdminSub(sub) {
+  adminSub = sub;
+  $('#admin-general').hidden = sub !== 'general';
+  $('#admin-users').hidden = sub !== 'users';
+  document.querySelectorAll('[data-asub]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.asub === sub)));
+}
+document.querySelectorAll('[data-asub]').forEach((b) => (b.onclick = () => setAdminSub(b.dataset.asub)));
+async function renderAdminBox() {
+  if (me?.role !== 'admin') { $('#admin-users-box').innerHTML = ''; return; }
+  setAdminSub(adminSub);
+  const [invites, users] = await Promise.all([
+    fetch('/api/admin/invites').then((r) => r.json()),
+    fetch('/api/admin/users').then((r) => r.json()),
+  ]);
+  const day = (x) => (x ? new Date(x).toLocaleDateString() : '');
+  $('#admin-users-box').innerHTML = '<div class="adm-box"><h4>Invite codes</h4><p class="imp-help">Send a code to a friend. Each code works once.</p>'
+    + '<div class="row adm-new"><input id="adm-note" maxlength="20" placeholder="Who is it for? (optional)"><button class="primary" id="adm-make">Make a code</button></div>'
+    + '<table class="adm-table"><tr><th>Code</th><th>For</th><th>Made</th><th>Used by</th></tr>'
+    + invites.map((i) => '<tr><td><code>' + esc(i.code) + '</code></td><td>' + esc(i.note || '') + '</td><td>' + day(i.created) + '</td><td>' + (i.used_by ? esc(i.used_by) : '<i>not yet</i>') + '</td></tr>').join('')
+    + '</table></div><div class="adm-box"><h4>Players</h4><table class="adm-table"><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th></tr>'
+    + users.map((u) => '<tr><td>' + esc(u.name) + '</td><td>' + esc(u.email) + '</td><td>' + esc(u.role) + '</td><td>' + day(u.created) + '</td></tr>').join('')
+    + '</table></div>';
+  $('#adm-make').onclick = async () => {
+    await fetch('/api/admin/invites', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note: $('#adm-note').value }) });
+    renderAdminBox();
+  };
 }
 document.querySelectorAll('.menu-tabs [data-mtab]').forEach((b) => (b.onclick = () => setMenuTab(b.dataset.mtab)));
 function openSettings(tab) {
-  setMenuTab(tab === 'engine' ? 'engine' : 'settings');
+  showAdminTab();
+  setMenuTab(tab === 'engine' ? 'admin' : 'settings');
   if ($('#settings').hidden) settingsFrom = document.activeElement;
   $('#settings').hidden = false;
   $('#settings .dialog').focus();
@@ -1016,7 +1078,7 @@ function startDrag(e) {
   drag.zones.forEach((z) => z.el.classList.add('drop-ok'));
   const g = document.createElement('div');
   g.className = 'drag-ghost' + (drag.zones.length ? '' : ' no');
-  const why = drag.zones.length ? '' : `<div class="why">${icon('lightbulb')} ${esc(t(...whyNot(card, game.players[0])))}</div>`;
+  const why = drag.zones.length ? '' : `<div class="why">${icon('lightbulb')} ${esc(t(...whyNot(card, game.players[view])))}</div>`;
   g.innerHTML = `<img src="${card.img}" alt="">${why}`;
   document.body.append(g);
   drag.ghost = g;
@@ -1029,8 +1091,8 @@ function startDrag(e) {
   // The ghost's resting transform is translate(-50%, -60%): convert the card centre into that frame.
   const ox = dx, oy = dy + gh * 0.1;
   g.animate([
-    { transform: `translate(calc(-50% + ${ox}px), calc(-60% + ${oy}px)) rotate(${rot0}deg) scale(${src.width / gw})` },
-    { transform: 'translate(-50%, -60%) rotate(-5deg) scale(1.08)' },
+    { transform: `translate3d(${e.clientX}px, ${e.clientY}px, 0) translate(calc(-50% + ${ox}px), calc(-60% + ${oy}px)) rotate(${rot0}deg) scale(${src.width / gw})` },
+    { transform: `translate3d(${e.clientX}px, ${e.clientY}px, 0) translate(-50%, -60%) rotate(-5deg) scale(1.08)` },
   ], { duration: 180, easing: 'cubic-bezier(.2,.7,.3,1)' });
 }
 
@@ -1045,6 +1107,9 @@ function moveDrag(e) {
 
 // Where the last dropped card was released, so an attach flight can start from there instead of the hand.
 let lastDrop = null;
+
+// The pointer position the ghost was last moved to (set inline by moveDrag).
+function ghostXY(g) { const m = /translate3d\((-?[\d.]+)px, (-?[\d.]+)px/.exec(g.style.transform || ''); return m ? [+m[1], +m[2]] : [0, 0]; }
 
 function endDrag(cancel = false) {
   const d = drag;
@@ -1062,9 +1127,10 @@ function endDrag(cancel = false) {
     const r = g.getBoundingClientRect();
     const rot = parseFloat(d.el.style.getPropertyValue('--rot')) || 0;
     const tx = home.left + home.width / 2 - (r.left + r.width / 2), ty = home.top + home.height / 2 - (r.top + r.height / 2);
+    const [X, Y] = ghostXY(g);
     g.animate([
-      { transform: 'translate(-50%, -60%) rotate(-5deg) scale(1.08)' },
-      { transform: `translate(calc(-50% + ${tx}px), calc(-60% + ${ty}px)) rotate(${rot}deg) scale(${home.width / g.offsetWidth})` },
+      { transform: `translate3d(${X}px, ${Y}px, 0) translate(-50%, -60%) rotate(-5deg) scale(1.08)` },
+      { transform: `translate3d(${X + tx}px, ${Y + ty}px, 0) translate(-50%, -60%) rotate(${rot}deg) scale(${home.width / g.offsetWidth})` },
     ], { duration: 220, easing: 'cubic-bezier(.3,.6,.3,1)', fill: 'forwards' });
     setTimeout(() => { g.remove(); d.el.classList.remove('drag-src'); if (pz) pz.hidden = true; }, 220);
     return;
@@ -1078,9 +1144,10 @@ function endDrag(cancel = false) {
     // Settle into the drop zone and fade.
     const z = d.over.el.getBoundingClientRect(), r = g.getBoundingClientRect();
     const tx = z.left + z.width / 2 - (r.left + r.width / 2), ty = z.top + z.height / 2 - (r.top + r.height / 2);
+    const [X, Y] = ghostXY(g);
     g.animate([
-      { transform: 'translate(-50%, -60%) rotate(-5deg) scale(1.08)', opacity: 1 },
-      { transform: `translate(calc(-50% + ${tx}px), calc(-60% + ${ty}px)) rotate(0deg) scale(.85)`, opacity: 0 },
+      { transform: `translate3d(${X}px, ${Y}px, 0) translate(-50%, -60%) rotate(-5deg) scale(1.08)`, opacity: 1 },
+      { transform: `translate3d(${X + tx}px, ${Y + ty}px, 0) translate(-50%, -60%) rotate(0deg) scale(.85)`, opacity: 0 },
     ], { duration: 200, easing: 'ease-in', fill: 'forwards' });
     setTimeout(() => g.remove(), 200);
   }
@@ -1158,18 +1225,32 @@ function stageShell(title, sub) {
   return el;
 }
 
+// Several coins for one attack (why 'multi', params i of n): one stage for all of them. Each toss is quicker than
+// the one before (x0.7), the tally counts Heads and Tails, and only the last coin waits (or a click) before closing.
+let coinRun = null; // { el, heads, tails, closer }
 function showCoin(ctx) {
   if (!$('#opt-anim').checked) { callStage?.remove(); callStage = null; return Promise.resolve(); }
+  const multi = ctx.why === 'multi' && (ctx.params?.n || 1) > 1;
+  const i = ctx.params?.i || 1, n = ctx.params?.n || 1;
+  if (coinRun) clearTimeout(coinRun.closer);
+  if (!multi || i === 1) { if (coinRun?.el?.isConnected && coinRun.el !== callStage) coinRun.el.remove(); coinRun = multi ? { heads: 0, tails: 0 } : null; }
   return new Promise((resolve) => {
     const title = t('coin.why.' + ctx.why, ctx.params);
     const sub = ctx.why === 'first' ? t('ui.youCalled', { c: ctx.params.call }) : t('ui.coinSub');
-    let el = callStage;
+    let el = callStage || (multi && i > 1 && coinRun?.el?.isConnected ? coinRun.el : null);
     callStage = null;
+    if (multi) coinRun.el = el || null;
     if (el) {
+      el.classList.remove('landed', 'is-h', 'is-t', 'closing');
+      const r0 = el.querySelector('.coin-result');
+      r0.classList.remove('h', 't');
+      r0.innerHTML = '&nbsp;';
+      el.querySelector('.cs-continue').hidden = true;
       el.querySelector('.cs-title span').textContent = title;
       el.querySelector('.cs-sub').textContent = sub;
       el.classList.remove('calling');
     } else el = stageShell(title, sub);
+    if (multi) coinRun.el = el;
     const side = (o, cls, label) => (o
       ? `${miniFace(cls)}<div class="cs-label">${esc(label)}</div><div class="cs-out">${esc(t(o.key, o.params))}</div>`
       : `${miniFace(cls)}<div class="cs-label">${esc(label)}</div>`);
@@ -1183,7 +1264,7 @@ function showCoin(ctx) {
     // Toss: up and down under gravity, tumbling end over end, then a small bounce and wobble on landing.
     const end = 360 * 6 + (ctx.h ? 0 : 180);
     const height = el.querySelector('.coin-scene').offsetHeight * 0.9;
-    const T = 1500;
+    const T = multi ? Math.max(160, Math.round(1500 * 0.7 ** (i - 1))) : 1500;
     const coinEl = el.querySelector('.coin3d');
     coinEl.getAnimations().forEach((a) => a.cancel());
     coinEl.classList.add('spinning');
@@ -1215,12 +1296,23 @@ function showCoin(ctx) {
       res.classList.add(ctx.h ? 'h' : 't');
       el.querySelector(`.cs-side.${ctx.h ? 'h' : 't'}`).classList.add('win');
       el.querySelector(`.cs-side.${ctx.h ? 't' : 'h'}`).classList.add('lose');
-      if (ctx.why === 'multi') el.querySelector('.coin-tally').textContent = t('ui.headsSoFar', { n: ctx.params.so + (ctx.h ? 1 : 0) });
+      if (multi) {
+        if (ctx.h) coinRun.heads++; else coinRun.tails++;
+        el.querySelector('.coin-tally').innerHTML = `<b class="tl-h">Heads ${coinRun.heads}</b> · <b class="tl-t">Tails ${coinRun.tails}</b>`;
+        if (i < n) {
+          // Next coin right away. If the attack stops early (a Tails ends it), the stage closes by itself.
+          const run = coinRun;
+          run.closer = setTimeout(() => { if (coinRun === run) { coinRun = null; el.classList.add('closing'); setTimeout(() => el.remove(), 220); } }, 1500);
+          setTimeout(() => { done = true; resolve(); }, Math.max(90, Math.round(T * 0.25)));
+          return;
+        }
+        coinRun = null;
+      } else if (ctx.why === 'multi') el.querySelector('.coin-tally').textContent = t('ui.headsSoFar', { n: ctx.params.so + (ctx.h ? 1 : 0) });
       btn.hidden = false;
       btn.onclick = finish;
       el.onclick = (e) => { if (e.target === el) finish(); };
-      setTimeout(finish, 2400);
-    }, 1550);
+      setTimeout(finish, multi ? 1800 : 2400);
+    }, Math.round(T * 1.03));
   });
 }
 
@@ -1248,7 +1340,7 @@ function callCoinStage() {
 }
 
 function prizesHtml(p) {
-  const slots = Array.from({ length: PRIZES }, (_, i) => (i < p.prizes.length ? backImg() : '<div class="slot"></div>')).join('');
+  const slots = Array.from({ length: PRIZES }, (_, i) => (i < p.prizes.length ? ($(p === game?.players[view] ? '#opt-showmyprizes' : '#opt-showoppprizes')?.checked && p.prizes[i]?.img ? `<img src="${p.prizes[i].img}" alt="" draggable="false">` : backImg()) : '<div class="slot"></div>')).join('');
   // One column of overlapping cards; the count badge and the name sit outside, like Deck and Discard.
   return `<div class="pz-box">${slots}</div><span class="count">${p.prizes.length}</span><div class="cap">${esc(t('ui.prizes'))}</div>`;
 }
@@ -1393,7 +1485,7 @@ function flyNewCards(you, opp, newCards) {
     newCards.forEach((c, i) => {
       arrivingCards.add(c.uid);
       const staged = prizeFrom?.uid === c.uid && prizeFrom.el.isConnected ? prizeFrom.el : null;
-      const from = staged || (seenPrizes[0].has(c.uid) ? $('#you-prizes img') || $('#you-prizes') : $('#you-piles .deck img.top') || $('#you-piles [data-pile="deck"]'));
+      const from = staged || (seenPrizes[view].has(c.uid) ? $('#you-prizes img') || $('#you-prizes') : $('#you-piles .deck img.top') || $('#you-piles [data-pile="deck"]'));
       const target = () => cardEl(c.uid);
       if (!from || !target()) { arrivingCards.delete(c.uid); return; }
       const stage = staged && prizeFrom.stage;
@@ -1441,7 +1533,7 @@ function put(el, html) {
 function render() {
   if (!game) return;
   inspectables = new Map();
-  const [you, opp] = game.players;
+  const you = game.players[view], opp = game.players[1 - view];
   for (const [p, key] of [[you, 'you'], [opp, 'opp']]) {
     put($(`#${key}-prizes`), prizesHtml(p));
     put($(`#${key}-piles`), pilesHtml(p));
@@ -1451,15 +1543,16 @@ function render() {
   }
   // the opponent's hand: card backs held upside down along the top edge, fanned like a real hand seen from across the table.
   const n = opp.hand.length, mid = (n - 1) / 2;
-  $('#opp-hand').innerHTML = `<div class="ofan">${opp.hand.map((_, i) =>
-    `<div class="ocard ${oppArriving.has(i + 1) ? 'arriving' : ''}" style=""--r:${((i - mid) * Math.min(4, 24 / Math.max(n, 1))).toFixed(2)}deg;--y:${(Math.abs(i - mid) * 1.5).toFixed(1)}px">${backImg()}</div>`).join('')}</div>
+  $('#opp-hand').innerHTML = `<div class="ofan">${opp.hand.map((hc, i) =>
+    `<div class="ocard ${oppArriving.has(i + 1) ? 'arriving' : ''}" style=""--r:${((i - mid) * Math.min(4, 24 / Math.max(n, 1))).toFixed(2)}deg;--y:${(Math.abs(i - mid) * 1.5).toFixed(1)}px">${$('#opt-showopphand')?.checked && hc.img ? `<img src="${hc.img}" alt="" draggable="false">` : backImg()}</div>`).join('')}</div>
     <span class="ocount" title="${esc(t('ui.handCount'))}">${n}</span>`;
 
   const newCards = you.hand.filter((c) => !seenHand.has(c.uid));
   // Shown in the same order as a deck search: Pokémon, Supporter, Item, Tool, Stadium, other Trainers, Energy; A-Z inside.
   // A card you just played sits on the table, so it is not in your hand any more (the engine may not have moved it yet).
   const handNow = you.hand.filter((c) => !inPlay.has(c.uid));
-  const handSorted = [...handNow].sort((a, b) => cardOrder(a) - cardOrder(b) || cardName(a).localeCompare(cardName(b)));
+  // Pokémon: Basic first, then Stage 1, then Stage 2; then A-Z.
+  const handSorted = [...handNow].sort((a, b) => cardOrder(a) - cardOrder(b) || (a.stage || 0) - (b.stage || 0) || cardName(a).localeCompare(cardName(b)));
   // Copies of the same card share one picture with a count badge; data-uids lists every copy it stands for.
   const handGroups = [];
   for (const c of handSorted) {
@@ -1478,6 +1571,7 @@ function render() {
     layoutHand();
     markPlayable();
     ctrDraw?.();
+    pickDraw?.();
     dropStalePreview();
   } catch (err) { console.error('render: hand step failed', err); }
   flyNewCards(you, opp, newCards);
@@ -1485,7 +1579,7 @@ function render() {
   const cur = game.current;
   $('#turn-info').innerHTML = game.phase === 'setup' ? esc(t('ui.setup'))
     : game.winner ? esc(t('ui.gameOver'))
-    : `${esc(t('ui.turn', { n: game.turn }))} · <span class="${cur.idx ? 'opp' : 'you'}">${esc(t(cur.idx ? 'ui.oppTurn' : 'ui.yourTurn'))}</span>`;
+    : `${esc(t('ui.turn', { n: game.turn }))} · <span class="${cur.idx !== view ? 'opp' : 'you'}">${esc(t(cur.idx !== view ? 'ui.oppTurn' : 'ui.yourTurn'))}</span>`;
   // Turn indicators: green while the Energy attach / Supporter is still free this turn, grey once used.
   const pillsOn = game.phase === 'main' && !game.winner;
   $('#turn-pills').hidden = !pillsOn;
@@ -1849,8 +1943,9 @@ function actsFor(kind, mon, idx) {
     : kind === 'power' ? a.target === mon
     : mon === decision.p.active));
 }
+// The right-click info panel only shows information. Moves are chosen from the left-click box.
 function actAttr(kind, mon, idx = 0) {
-  return actsFor(kind, mon, idx).length ? `data-act="${kind}:${idx}" data-act-mon="${mon.id}"` : '';
+  return '';
 }
 
 function explainCard(card, mon = null) {
@@ -1880,13 +1975,8 @@ function explainCard(card, mon = null) {
   const attacks = card.attacks.map((a, ai) => {
     const dmg = a.fx.timesSelfCounters || a.fx.flipMulti ? '' : a.base ? L('ex.dmg', { n: a.base }) : L('ex.noDmg');
     const fx = attackEffects(a);
-    let ready = '';
-    if (mon) {
-      const miss = missingEnergy(mon.payTypes, a.cost);
-      ready = miss.length
-        ? `<div class="ready no">${icon('x')} ${L('now.missing')} ${costText(miss)}</div>`
-        : `<div class="ready yes">${icon('circle-check')} ${L('now.ready')}</div>`;
-    }
+    // The info panel shows no "ready / still needs" line: moves are chosen from the left-click box.
+    const ready = '';
     return `<div class="atk-ex ${actAttr('attack', mon, ai) ? 'act-click' : ''}" ${actAttr('attack', mon, ai)}><div class="atk-name"><b>${esc(a.name)}</b>${a.damage ? `<span class="atk-dmg">${esc(a.damage)}</span>` : ''}</div>
       <div class="atk-cost">${costText(a.cost)}</div>
       ${a.text ? `<div class="card-text">${esc(a.text)}</div>` : ''}${ready}</div>`;
@@ -1909,7 +1999,7 @@ function explainCard(card, mon = null) {
       return `<div class="now-tool">${icon('wrench')} <b>${esc(cardName(x.card))}</b> attached: ${esc(what && what !== `tr.${k}.what` ? what : x.card.text || '')}</div>`;
     }).join('');
     const rcLine = tools && rc != null && rc !== card.retreat ? `<div class="now-tool">Retreat Cost now: <b>${rc}</b></div>` : '';
-    now = `<div class="now"><h4>${icon('info')} ${L(owner?.idx === 1 ? 'now.titleOpp' : 'now.title')}</h4>
+    now = `<div class="now"><h4>${icon('info')} ${L(owner?.idx !== view ? 'now.titleOpp' : 'now.title')}</h4>
       <div>${L('now.hp', { a: mon.hpLeft, b: mon.maxHp })}</div><div>${energy}</div>${conds ? `<div>${L('now.status')} ${conds}</div>` : ''}${tools}${rcLine}</div>`;
   }
   const power = card.power
@@ -1939,7 +2029,7 @@ function placePreview(anchor) {
 document.addEventListener('click', (e) => {
   const pile = e.target.closest('.pile[data-pile="discard"]');
   if (!pile || !game || !$('#modal').hidden) return;
-  const owner = game.players[pile.closest('#opp-piles') ? 1 : 0];
+  const owner = game.players[pile.closest('#opp-piles') ? 1 - view : view];
   if (!owner?.discard.length) return;
   const cards = owner.discard.filter((c) => !inPlay.has(c.uid));
   if (!cards.length) return;
@@ -1962,7 +2052,7 @@ document.addEventListener('mouseover', (e) => {
   inspectMute = null;
   if (!el || !inspectables.has(el.dataset.inspect)) return;
   const card = inspectables.get(el.dataset.inspect);
-  const reason = el.classList.contains('unplayable') && game ? whyNot(card, game.players[0]) : null;
+  const reason = el.classList.contains('unplayable') && game ? whyNot(card, game.players[view]) : null;
   inspect(card, reason, el);
   // The image loads asynchronously; re-place once its size is known.
   $('#preview img')?.addEventListener('load', () => !$('#preview').hidden && placePreview(el), { once: true });
@@ -1983,16 +2073,87 @@ document.addEventListener('pointerdown', (e) => {
 }, true);
 // Right-click pins the panel (left-click only plays or picks); it works in search windows too.
 document.addEventListener('contextmenu', (e) => {
+  document.getElementById('mon-menu')?.remove(); // right click closes the left-click box
   const el = e.target.closest('[data-inspect]');
   if (!el || el.closest('#preview') || !inspectables.has(el.dataset.inspect)) return;
   e.preventDefault();
   inspectMute = null;
   const card = inspectables.get(el.dataset.inspect);
-  const reason = el.classList.contains('unplayable') && game ? whyNot(card, game.players[0]) : null;
+  const reason = el.classList.contains('unplayable') && game ? whyNot(card, game.players[view]) : null;
   inspect(card, reason, el);
   previewPinned = true;
   $('#preview').classList.add('live');
   $('#preview img')?.addEventListener('load', () => !$('#preview').hidden && placePreview(el), { once: true });
+});
+// Left click on your own Pokémon during play: a small menu of what it can do now (attacks, ability, retreat).
+// Right click still opens the info panel.
+function monMoves(mon) {
+  if (!decision || !mon) return [];
+  const isActive = mon === decision.p.active;
+  // One Retreat entry, whatever the number of Benched Pokémon; the bench pick comes after it.
+  return decision.actions.filter((a, i, all) => (a.kind === 'attack' && isActive)
+    || (a.kind === 'power' && a.target === mon)
+    || (a.kind === 'retreat' && isActive && i === all.findIndex((x) => x.kind === 'retreat')));
+}
+// Retreat: the Benched Pokémon you pick (click on the table), then Confirm.
+function pickRetreat() {
+  if (!decision) return;
+  const retreats = decision.actions.filter((x) => x.kind === 'retreat');
+  const targets = retreats.map((x) => ({ id: String(x.target.id), mon: x.target }));
+  chooseOnTable({ title: 'ui.retreatTitle', text: 'ui.retreatText', params: {} }, { targets, max: 1, instant: true }).then((a) => {
+    const id = Array.isArray(a) ? a[0] : a;
+    const act = retreats.find((x) => String(x.target.id) === String(id));
+    if (act) decision?.pick(act);
+  });
+}
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('#you-active .mon[data-mon], #you-bench .mon[data-mon]');
+  if (!el || !decision || e.target.closest('#preview') || document.getElementById('tp-float') || !$('#modal').hidden) return;
+  const mon = monById(Number(el.dataset.mon));
+  const moves = monMoves(mon).sort((x, y) => ({ power: 0, attack: 1, retreat: 2 }[x.kind] ?? 3) - ({ power: 0, attack: 1, retreat: 2 }[y.kind] ?? 3));
+  if (!moves.length) return;
+  e.preventDefault();
+  // A small box beside the Pokémon, to its right. A click anywhere else closes it.
+  document.getElementById('mon-menu')?.remove();
+  const box = document.createElement('div');
+  box.id = 'mon-menu';
+  box.className = 'mon-menu';
+  // Attack: light row. Ability: red row. Retreat: blue-grey row. Each row shows what it does underneath.
+  // Clean rows: an Ability row has a red Ability tag; an attack row has its name and damage; each row has the card's own text under it.
+  box.innerHTML = moves.map((a, i) => {
+    if (a.kind === 'retreat') {
+      let rc = null;
+      try { rc = game.retreatCost(decision.p, decision.p.active); } catch { rc = null; }
+      const cost = rc ? costText(Array(rc).fill('Colorless')) : '';
+      return `<button class="mm-row mm-retreat" data-i="${i}"><span class="mm-head"><b>Retreat</b><span class="mm-cost">${cost}</span></span></button>`;
+    }
+    if (a.kind === 'attack') {
+      // Attacks from an attached Tool come after the card's own: attacksOf lists both, in the same order as the action index.
+      const atk = (game.attacksOf?.(decision.p.active) || [])[a.index] || decision.p.active?.card?.attacks?.[a.index] || {};
+      return `<button class="mm-row" data-i="${i}"><span class="mm-head"><span><b>${esc(atk.name || '')}</b> <span class="mm-cost">${costText(atk.cost || [])}</span></span><span class="mm-dmg">${esc(atk.damage || '')}</span></span>${atk.text ? `<small>${esc(atk.text)}</small>` : ''}</button>`;
+    }
+    if (a.kind === 'power') {
+      const pw = a.target?.card?.power || {};
+      return `<button class="mm-row" data-i="${i}"><span class="mm-head"><span class="mm-pill">Ability</span><b>${esc(pw.name || '')}</b></span>${pw.text ? `<small>${esc(pw.text)}</small>` : ''}</button>`;
+    }
+    return `<button class="mm-row" data-i="${i}"><span class="mm-head"><b>${esc(t(a.label.key, a.label.params))}</b></span></button>`;
+  }).join('');
+  document.body.append(box);
+  const r = el.getBoundingClientRect();
+  box.style.left = `${Math.min(r.right + 8, innerWidth - box.offsetWidth - 8)}px`;
+  box.style.top = `${Math.max(8, r.top)}px`;
+  box.querySelectorAll('[data-i]').forEach((b) => (b.onclick = (ev) => {
+    ev.stopPropagation();
+    const a = moves[Number(b.dataset.i)];
+    box.remove();
+    if (a.kind === 'retreat') return pickRetreat();
+    decision?.pick(a);
+  }));
+  setTimeout(() => document.addEventListener('click', function close(ev) {
+    if (ev.target.closest('#mon-menu')) return;
+    box.remove();
+    document.removeEventListener('click', close);
+  }), 0);
 });
 document.addEventListener('mouseleave', () => { if (!previewPinned) inspect(null); });
 window.addEventListener('blur', () => { if (!previewPinned) inspect(null); });
@@ -2011,7 +2172,7 @@ function logLine(e) {
   return el;
 }
 function log(e) {
-  if (e.kind === 'ko' && e.key === 'log.ko') koStamp();
+  if (e.kind === 'ko' && e.key === 'log.ko') { koStamp(); recentKOs.push(t(e.key, e.params)); }
   logEntries.push(e);
   $('#log').append(logLine(e));
   $('#log').scrollTop = $('#log').scrollHeight;
@@ -2119,9 +2280,13 @@ function actCardFor(card) {
 }
 function markPlayable() {
   const cards = decision ? decision.actions.filter((a) => a.card).map((a) => a.card) : [];
+  // Not your turn: the whole hand is dimmed; it lights up again when your turn starts.
+  // A pick on the table (setup, or a choice from your hand): only the cards you may choose stay lit.
+  const myTurn = !!game && (game.phase === 'setup' || game.current?.idx === view);
   document.querySelectorAll('#hand .hcard').forEach((el) => {
     const c = inspectables.get('c' + el.dataset.card);
-    el.classList.toggle('unplayable', !!decision && !(c && cards.some((x) => sameCard(x, c))));
+    const ok = pickCards ? !!c && pickCards.some((x) => sameCard(x, c)) : (!decision || !!(c && cards.some((x) => sameCard(x, c))));
+    el.classList.toggle('unplayable', !myTurn || !ok);
   });
   document.querySelector('#end-slot .k-end')?.classList.toggle('go', !!decision && onlyEndLeft(decision.actions));
   markAbilities();
@@ -2134,7 +2299,7 @@ function markAbilities() {
     const id = Number(el.dataset.mon);
     const ready = !!decision && decision.actions.some((a) => a.kind === 'power' && a.target?.id === id);
     // Used this turn: the rules engine's own record (kept across a page refresh), or the move you just made.
-    const me = game?.players[0];
+    const me = game?.players[view];
     // Only a Pokémon whose current card has an Ability (an evolved one may have none) shows the used mark.
     const hasPower = !!game?.allMons?.(me)?.find((m) => m.id === id)?.card?.power;
     const used = !ready && !!game && hasPower && (!!me?.flags?.powers?.[id] || abilityUsed.get(id) === game.turn) && game.current === me;
@@ -2202,7 +2367,7 @@ function renderDecision() {
     box.append(g);
   }
   const end = actions.find((a) => a.kind === 'end');
-  $('#end-slot').insertAdjacentHTML('beforeend', undoButton());
+  updateUndoUI();
   $('#undo-btn')?.addEventListener('click', undoLast);
   if (end) $('#end-slot').append(button(end));
   markPlayable();
@@ -2226,6 +2391,165 @@ const KIND_ICON = { attack: 'swords', energy: 'zap', evolve: 'chevrons-up', benc
 function clearActions(html = '') {
   $('#actions').innerHTML = html;
   $('#end-slot').innerHTML = '';
+}
+
+// Choosing on the table instead of in a window: a Pokémon on the board (the new Active, where an Energy goes,
+// which one to discard) or cards in your hand (what Ultra Ball discards). Click to select, click again to
+// unselect; Confirm (in the side bar) answers. Only the cards you may pick light up; the rest work as usual
+// (click to look at them).
+//   targets: [{ id, mon? , card? }]  max: how many may be picked  noneOk: Confirm with nothing picked is allowed
+//   words: other answers shown as buttons (a number, "Yes")
+let pickDraw = null; // draws the marks again after the board is redrawn
+function chooseOnTable(prompt, { targets, max = 1, noneOk = false, words = [], instant = false }) {
+  return new Promise((resolve) => {
+    inspect(null);
+    const chosen = []; // option ids, in the order picked
+    const handIds = (el) => (el.dataset.uids || el.dataset.card || '').split(' ').filter(Boolean);
+    // Each option is one copy: a card in your hand stands for every copy with the same picture (data-uids).
+    const optFor = (uid) => targets.find((o) => o.card && String(o.card.uid) === String(uid));
+    const optsOfHandCard = (el) => {
+      const uids = handIds(el);
+      const direct = targets.filter((o) => o.card && uids.includes(String(o.card.uid)));
+      if (direct.length) return direct;
+      // One option per name (a pick of one card): it stands for the whole stack.
+      const c = inspectables.get('c' + el.dataset.card);
+      return c ? targets.filter((o) => o.card && sameCard(o.card, c)).slice(0, 1) : [];
+    };
+    const elsFor = () => {
+      const out = [];
+      document.querySelectorAll('.mon[data-mon]').forEach((el) => {
+        const o = targets.find((x) => x.mon && String(x.mon.id) === el.dataset.mon);
+        if (o) out.push({ el, opts: [o] });
+      });
+      document.querySelectorAll('#hand .hcard').forEach((el) => {
+        const opts = optsOfHandCard(el);
+        if (opts.length) out.push({ el, opts });
+      });
+      return out;
+    };
+    const title = esc(t(prompt.title, prompt.params));
+    const text = esc(t(prompt.text, prompt.params));
+    // Only the cards you may pick stay lit in your hand; the rest are greyed out until the pick ends.
+    pickCards = targets.filter((o) => o.card).map((o) => o.card);
+    markPlayable();
+    const help = instant ? (prompt.title === 'ui.retreatTitle' || prompt.kind === 'promote' ? 'Click a Benched PokAcmon to make it Active.' : 'Click a PokAcmon to attach the next Energy.') : max > 1 ? `Click up to ${max}. Click again to unselect.` : 'Click one. Click again to unselect.';
+    clearActions('<div class="waiting">…</div>');
+    document.getElementById('tp-float')?.remove();
+    const panel = document.createElement('div');
+    panel.id = 'tp-float';
+    panel.innerHTML = `<div class="tp-title">${title}</div><p class="tp-text">${text}</p>
+      <p class="tp-help">${esc(help)}</p><p class="tp-count"></p>
+      <div class="tp-btns">${words.map((o) => `<button class="opt-word" data-word="${esc(o.id)}">${esc(t(o.label.key, o.label.params))}</button>`).join('')}
+      <button class="primary" data-tp-ok disabled ${instant ? 'style="display:none"' : ''}>${esc(t('ui.confirm'))}</button></div>`;
+    document.body.append(panel);
+    // Right of your Active Pokémon, in the middle of the board; the middle of the screen if there is no room.
+    const place = () => {
+      const a = document.querySelector('#you-active .top-card') || document.querySelector('#you-active');
+      const r = a?.getBoundingClientRect();
+      const w = panel.offsetWidth, h = panel.offsetHeight;
+      let x = r ? r.right + 24 : (innerWidth - w) / 2, y = r ? r.top + r.height / 2 - h / 2 : (innerHeight - h) / 2;
+      if (x + w > innerWidth - 8) x = (innerWidth - w) / 2;
+      panel.style.left = `${Math.round(Math.max(8, x))}px`;
+      panel.style.top = `${Math.round(Math.min(Math.max(8, y), innerHeight - h - 8))}px`;
+    };
+    window.addEventListener('resize', place);
+    const ok = panel.querySelector('[data-tp-ok]');
+    const draw = () => {
+      for (const { el, opts } of elsFor()) {
+        el.classList.add('tp-target');
+        const n = opts.filter((o) => chosen.includes(o.id)).length;
+        el.classList.toggle('tp-on', n > 0);
+        let badge = el.querySelector(':scope > .tp-badge, .top-card > .tp-badge');
+        const host = el.querySelector('.top-card') || el;
+        if (n > 0) {
+          if (!badge) { badge = document.createElement('span'); badge.className = 'tp-badge'; host.append(badge); }
+          badge.textContent = max > 1 && opts.length > 1 ? `✓${n}` : '✓';
+        } else badge?.remove();
+      }
+      const okNow = chosen.length > 0 ? chosen.length <= max : noneOk;
+      if (ok) ok.disabled = !okNow;
+      const cnt = panel.querySelector('.tp-count');
+      if (cnt) cnt.textContent = max > 1 ? `${chosen.length} of ${max} picked` : '';
+      place();
+    };
+    const finish = (answer) => {
+      pickDraw = null;
+      panel.remove();
+      pickCards = null;
+      markPlayable();
+      window.removeEventListener('resize', place);
+      document.removeEventListener('click', onClick, true);
+      document.querySelectorAll('.tp-target').forEach((el) => { el.classList.remove('tp-target', 'tp-on'); el.querySelectorAll('.tp-badge').forEach((b) => b.remove()); });
+      clearActions('<div class="waiting">…</div>');
+      resolve(answer);
+    };
+    // Clicks on a pickable card are handled here first, so they never open the card or start a drag.
+    const onClick = (e) => {
+      const el = e.target.closest?.('.tp-target');
+      if (!el) return;
+      e.preventDefault(); e.stopPropagation();
+      const hit = elsFor().find((x) => x.el === el);
+      if (!hit) return;
+      const mine = hit.opts.map((o) => o.id);
+      // Instant mode (attach from the discard pile): one click on a PokAcmon answers the pick at once.
+      if (instant) { finish([mine[0]]); return; }
+      const have = mine.filter((id) => chosen.includes(id));
+      const free = mine.filter((id) => !chosen.includes(id));
+      if (max === 1) {
+        const was = chosen[0];
+        chosen.length = 0;
+        if (!mine.includes(was)) chosen.push(mine[0]);
+      } else if (free.length && chosen.length < max) chosen.push(free[0]); // one more copy of this card
+      else for (const id of have) chosen.splice(chosen.indexOf(id), 1); // all copies picked (or no room): unselect
+      draw();
+    };
+    document.addEventListener('click', onClick, true);
+    pickDraw = draw;
+    draw();
+    ok.onclick = () => { if (!ok.disabled) finish(chosen.length ? [...chosen] : []); };
+    panel.querySelectorAll('[data-word]').forEach((b) => (b.onclick = () => finish({ word: b.dataset.word })));
+  });
+}
+// A short box in the middle of the board: a title, a line of text, and Confirm (or it closes by itself).
+function floatBox({ title, text, confirm = true, ms = 1800 }) {
+  return new Promise((resolve) => {
+    document.getElementById('tp-float')?.remove();
+    const box = document.createElement('div');
+    box.id = 'tp-float';
+    box.innerHTML = `<div class="tp-title">${esc(title)}</div><p class="tp-text">${esc(text)}</p>`
+      + (confirm ? `<div class="tp-btns"><button class="primary" data-tp-ok>${esc(t('ui.confirm'))}</button></div>` : '');
+    document.body.append(box);
+    const a = document.querySelector('#you-active') || document.querySelector('#board');
+    const r = a?.getBoundingClientRect();
+    const x = r ? r.left + r.width / 2 - box.offsetWidth / 2 : (innerWidth - box.offsetWidth) / 2;
+    const y = r ? r.top + r.height / 2 - box.offsetHeight / 2 : (innerHeight - box.offsetHeight) / 2;
+    box.style.left = `${Math.round(Math.max(8, Math.min(x, innerWidth - box.offsetWidth - 8)))}px`;
+    box.style.top = `${Math.round(Math.max(8, y))}px`;
+    const done = () => { box.remove(); resolve(); };
+    if (confirm) box.querySelector('[data-tp-ok]').onclick = done;
+    else setTimeout(done, ms);
+  });
+}
+// No Basic Pokémon in the opening hand: your hand stays on show until you confirm; then it is shuffled back
+// and 7 new cards come. The other player's mulligan is only announced.
+async function showMulligan(p, n) {
+  try { render(); } catch { /* drawn again later */ }
+  const name = t('pl.' + p.idx) === 'You' ? null : t(`pl.${p.idx}`);
+  if (p.idx === view && !(room && p.idx !== (room.role === 'guest' ? 1 : 0))) {
+    await floatBox({ title: `Mulligan${n > 1 ? ' ' + n : ''}`, text: 'No Basic Pokémon in your hand. Your hand goes back into your deck, the deck is shuffled, and you draw 7 new cards. Your opponent may draw 1 extra card.' });
+  } else {
+    await floatBox({ title: 'Mulligan', text: `${name || 'Your opponent'} has no Basic Pokémon and draws a new hand.`, confirm: false, ms: 1600 });
+  }
+}
+
+// Can this question be answered on the table? Pokémon on the board, or cards that are all in your hand.
+function tableTargets(prompt, p) {
+  const pictured = prompt.options.filter((o) => !o.label);
+  if (!pictured.length || pictured.some((o) => o.back)) return null;
+  if (pictured.every((o) => o.mon)) return pictured;
+  const hand = game?.players[view]?.hand || [];
+  if (p === game?.players[view] && !prompt.show && pictured.every((o) => o.card && hand.includes(o.card))) return pictured;
+  return null;
 }
 
 // Picks left from a series filled in one window: { key, queue: [ids] }. Only card picks from your deck, hand or
@@ -2333,6 +2657,9 @@ class HumanController {
 
   async chooseAction(g, p, actions) {
     if (this.myGame !== gameId) return stale();
+    await handoff(p);
+    if (this.myGame !== gameId) return stale();
+    showYourTurn();
     series = null;
     const id = ++this.n;
     return new Promise((resolve) => {
@@ -2349,13 +2676,14 @@ class HumanController {
           this.n++;
           clearActions('<div class="waiting">…</div>');
           $('#tips').innerHTML = '';
-          if ($('#opt-coach').checked) this.feedback(a, actions, ranking);
+          if ($('#opt-coach').checked && !room && !hotseat) this.feedback(a, actions, ranking);
           resolve(a);
         },
+        cancel: () => { guestCut++; decision = null; clearActions(''); resolve(null); },
       };
       renderDecision();
 
-      if (!$('#opt-coach').checked && !$('#opt-hints').checked) return;
+      if (hotseat || room || (!$('#opt-coach').checked && !$('#opt-hints').checked)) return;
       const withWin = this.lastWinTurn !== g.turn;
       coachMsg('coach.thinking');
       rankActions(g, p, actions, { withWinChance: withWin }).then((r) => {
@@ -2384,8 +2712,14 @@ class HumanController {
     log({ key: 'coach.prefix', params: { m: { $t: { key, params } } }, kind: 'coach' });
   }
 
-  choose(g, p, prompt) {
+  async choose(g, p, prompt) {
     if (this.myGame !== gameId) return stale();
+    await handoff(p);
+    if (this.myGame !== gameId) return stale();
+    return this.choose2(g, p, prompt);
+  }
+
+  choose2(g, p, prompt) {
     // The next pick of a series you already filled in one window (a card that takes 2): answered for you.
     const sKey = seriesKey(prompt);
     if (series && sKey) {
@@ -2405,7 +2739,21 @@ class HumanController {
     } else counterPlan = null;
     if (prompt.kind === 'prize') return choosePrize(prompt);
     if (prompt.kind === 'rps') return chooseRps(prompt);
-    if (prompt.kind === 'setup-active' && prompt.options.every((o) => o.card)) return chooseActiveStage(prompt);
+    if (prompt.kind === 'setup-active' && prompt.options.every((o) => o.card) && !tableTargets(prompt, p)) return chooseActiveStage(prompt);
+    // A Pokémon on the board, or cards from your hand: pick them where they are, then Confirm.
+    const onTable = tableTargets(prompt, p);
+    if (onTable) {
+      const noneOk = prompt.options.some((o) => o.id === 'none');
+      const words = prompt.options.filter((o) => o.label && o.id !== 'none');
+      const of = onTable[0].card ? Math.max(1, Math.min(prompt.of || 1, onTable.length)) : 1;
+      return chooseOnTable(prompt, { targets: onTable, max: of, noneOk, words, instant: !!prompt.params?.instant || prompt.kind === 'promote' }).then((a) => {
+        if (a.word) return a.word;
+        const queue = a.slice(1);
+        if (noneOk) while (queue.length < of - 1) queue.push('none'); // took fewer: the rest are "nothing"
+        series = of > 1 && queue.length ? { key: sKey, queue } : null;
+        return a[0] || 'none';
+      });
+    }
     // A search of cards, or a card to pick from your hand (to discard it): the big picker window with one empty box,
     // a Confirm button, and Show hand to look at the board and your discard pile first.
     const cardOpts = prompt.options.filter((o) => !o.label);
@@ -2509,6 +2857,11 @@ class HumanController {
   // Pick up to prompt.max cards in one window (Buddy-Buddy Poffin: up to 2). Every copy can be picked.
   chooseMany(g, p, prompt) {
     if (this.myGame !== gameId) return stale();
+    const hand = game?.players[view]?.hand || [];
+    if (p === game?.players[view] && !prompt.show && prompt.cards.length && prompt.cards.every((c) => hand.includes(c))) {
+      return chooseOnTable(prompt, { targets: prompt.cards.map((c) => ({ id: String(c.uid), card: c })), max: prompt.max, noneOk: true })
+        .then((a) => (Array.isArray(a) ? a : []));
+    }
     return openPicker({ prompt, slots: Array.from({ length: prompt.max }, () => ({})), noneOk: true,
       picks: prompt.cards.map((c) => ({ id: String(c.uid), card: c })),
       pool: prompt.show || prompt.cards, done: (ids) => ids.filter(Boolean) });
@@ -2521,7 +2874,11 @@ class HumanController {
 
   setupBench(g, p, basics) {
     if (this.myGame !== gameId) return stale();
-    return chooseBenchStage(basics);
+    const hand = game?.players[view]?.hand || [];
+    if (p !== game?.players[view] || !basics.every((c) => hand.includes(c))) return chooseBenchStage(basics);
+    return chooseOnTable({ title: 'ui.benchTitle', text: 'ui.benchText', params: {} },
+      { targets: basics.map((c) => ({ id: String(c.uid), card: c })), max: Math.min(5, basics.length), noneOk: true })
+      .then((a) => (Array.isArray(a) ? a.map(Number) : []));
   }
 }
 
@@ -2593,7 +2950,7 @@ function openPicker({ prompt, slots, picks, pool, noneOk, words = [], done }) {
     };
     const finish = (v) => { inspect(null); closeModal(); resolve(v); };
     openModal(() => `<div class="pk-root">${searchBar(title, `<span class="many-count pk-count"></span>${words.map(wordBtn).join('')}`,
-        `<button class="primary" data-confirm>${esc(t('ui.confirm'))}</button>`)}
+        `<button class="primary" data-confirm ${prompt.params?.instant ? 'style="display:none"' : ''}>${esc(t('ui.confirm'))}</button>`)}
       <p class="pk-text">${esc(text)}</p>
       <div class="pk-slots"></div>
       <div class="pk-grid"></div></div>`,
@@ -2618,6 +2975,7 @@ function openPicker({ prompt, slots, picks, pool, noneOk, words = [], done }) {
         if (i < 0 && slots.length === 1) i = 0;
         if (i < 0) return;
         filled[i] = pk;
+        if (prompt.params?.instant && slots.length === 1) return finish(done([pk.id])); // one click is the answer
         // No info panel for the clicked card; hovering another card shows it again.
         inspectMute = st.dataset.inspect;
         inspect(null);
@@ -2631,7 +2989,7 @@ function openPicker({ prompt, slots, picks, pool, noneOk, words = [], done }) {
 // The top bar of a search window: the card's name on the left; Show hand and Confirm on the right.
 function searchBar(title, extra, confirm) {
   return `<div class="search-actions"><h2 class="sa-title">${esc(title)}</h2>
-    <div class="sa-right">${extra}<button class="sa-peek" data-park title="Shrink this window onto your deck to look at your hand, discard pile and board">${icon('minimize')} Show hand</button>${confirm}</div></div>`;
+    <div class="sa-right">${extra}<button class="sa-peek" data-park title="Shrink this window onto your deck to look at your hand, discard pile and board">${icon('minimize')} Show board</button>${confirm}</div></div>`;
 }
 
 // Show hand: the search window shrinks onto the played Trainer card (or your deck). Its cards (and what you selected) are kept as they are.
@@ -2686,7 +3044,23 @@ document.addEventListener('click', (e) => { if (e.target.closest('[data-park]'))
 // to reveal itself, then glides into your hand (flyNewCards picks it up from here).
 let prizeStage = null, prizeFrom = null;
 
-function choosePrize(prompt) {
+// Animations off: the board with the damage, and what happened, for a moment before the Prize cards.
+async function showHitSummary() {
+  if (animOn() || (!recentHits.length && !recentKOs.length)) return;
+  try { render(); } catch { /* the board is drawn again after */ }
+  const total = new Map();
+  for (const h of recentHits) total.set(h.name, (total.get(h.name) || 0) + h.n);
+  const el = document.createElement('div');
+  el.className = 'hit-summary';
+  el.innerHTML = [...total].map(([name, n]) => `<div><b>${esc(name)}</b> took <b class="hs-n">${n}</b> damage</div>`).join('')
+    + recentKOs.map((k) => `<div class="hs-ko">${esc(k)}</div>`).join('');
+  document.body.append(el);
+  recentHits = []; recentKOs = [];
+  await sleep(1800);
+  el.remove();
+}
+async function choosePrize(prompt) {
+  await showHitSummary();
   inspect(null);
   prizeStage?.remove();
   const el = prizeStage = document.createElement('div');
@@ -2712,7 +3086,7 @@ function choosePrize(prompt) {
 }
 
 async function onPrize(p, card) {
-  if (p.idx !== 0) return;
+  if (p.idx !== view) return;
   const el = prizeStage, c = el?.querySelector('.pz-card.chosen');
   if (!c) return;
   const front = c.querySelector('.pz-front');
@@ -2765,7 +3139,7 @@ function rpsEl() {
   return rpsStage;
 }
 function rpsText(by) {
-  const mine = by === 0; // you played Dan
+  const mine = by === view; // you played Dan
   return {
     dialog: t('rps.dialog'), title: t('rps.title'), sub: t(mine ? 'rps.subYou' : 'rps.subGary'), hint: t('rps.hint'),
     names: { rock: t('opt.rock'), paper: t('opt.paper'), scissors: t('opt.scissors') },
@@ -2851,7 +3225,7 @@ function liftToCentre(c, anim) {
 function chooseActiveStage(prompt) {
   // Show the whole opening hand (7 cards); only the Basic Pokémon can be picked, the rest are greyed out.
   const basics = prompt.options.map((o) => o.card);
-  const hand = game?.players[0]?.hand || [];
+  const hand = game?.players[view]?.hand || [];
   const cards = basics.every((c) => hand.includes(c)) ? hand : basics;
   const el = setupStage('active', t(prompt.title, prompt.params), t(prompt.text, prompt.params), cards);
   return new Promise((resolve) => {
@@ -2962,7 +3336,7 @@ const SAVE_KEY = 'tcg-academy-save-v2'; // v2: cards are stored by set id
 function saveGame(g) {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      game: g.serialize(), log: logEntries.filter((e) => e.key !== 'ui.restored').slice(-400), coach: coachState, win: winState, model: aiConfig.model,
+      game: g.serialize(), log: logEntries.filter((e) => e.key !== 'ui.restored').slice(-400), coach: coachState, win: winState, model: aiConfig.model, hotseat,
     }));
   } catch { /* storage full or unavailable: keep playing without saving */ }
 }
@@ -2991,12 +3365,12 @@ function resetTable() {
 
 function gameHooks(myGame) {
   return {
-    onLog: (e) => myGame === gameId && log(e),
-    onUpdate: () => myGame === gameId && render(),
+    onLog: (e) => { if (myGame !== gameId) return; log(e); if (room?.role === 'host') roomSend({ t: 'log', e }); },
+    onUpdate: (g) => { if (myGame !== gameId) return; render(); if (room?.role === 'host') roomSend({ t: 'state', snap: g.serialize() }); },
     pause: (ms) => sleep(ms),
     onCoin: (ctx) => (myGame === gameId ? showCoin(ctx) : stale()),
     onRps: (ctx) => (myGame === gameId ? showRps(ctx) : stale()),
-    onAttack: (info) => (myGame === gameId ? arenaOpen(info) : stale()),
+    onAttack: (info) => { recentHits = []; recentKOs = []; return myGame === gameId ? arenaOpen(info) : stale(); },
     onAttach: (info) => (myGame === gameId ? onAttach(info) : stale()),
     onEvolve: (info) => (myGame === gameId ? onEvolve(info) : stale()),
     onBench: (info) => (myGame === gameId ? onBench(info) : undefined),
@@ -3005,17 +3379,24 @@ function gameHooks(myGame) {
     onHit: (info) => (myGame === gameId ? onHit(info) : stale()),
     onAttackEnd: () => (myGame === gameId ? arenaClose() : stale()),
     onPrize: (p, card) => (myGame === gameId ? onPrize(p, card) : stale()),
-    onCheckpoint: (g) => myGame === gameId && saveGame(g),
-    onGameOver: (g) => { if (myGame === gameId) { clearSave(); gameOver(g); } },
+    onMulligan: (p, n) => (myGame === gameId ? showMulligan(p, n) : stale()),
+    onCheckpoint: (g) => myGame === gameId && !room && saveGame(g),
+    onGameOver: (g) => {
+      if (myGame !== gameId) return;
+      clearSave(); gameOver(g);
+      if (room?.role === 'host') roomSend({ t: 'over', snap: g.serialize(), winner: g.winner === 'draw' ? 'draw' : g.winner.idx, reason: g.winReason });
+    },
   };
 }
 
-async function startGame(deckKey) {
-  const myGame = ++gameId; dropParked(); clearTable();
+async function startGame(deckKey, { self = false, opp = null } = {}) {
+  hotseat = self;
+  const myGame = ++gameId; view = 0; dropParked(); clearTable();
   // Gary plays a deck from the same format tab (Standard picks only Standard decks).
   const fmtNow = inFormat(deckKey, deckFormat) ? deckFormat : formatOf(deckKey);
   const others = Object.keys(DECKS).filter((k) => k !== deckKey && inFormat(k, fmtNow));
-  const oppDeck = oppChoice !== 'random' && oppChoice !== deckKey && inFormat(oppChoice, fmtNow) ? oppChoice : others[Math.floor(Math.random() * others.length)];
+  const oppDeck = opp || (oppChoice !== 'random' && oppChoice !== deckKey && inFormat(oppChoice, fmtNow) ? oppChoice : others[Math.floor(Math.random() * others.length)]);
+  lockOnlineToggles(!!room);
   await Promise.all([loadDeck(deckKey), loadDeck(oppDeck)]);
   if (myGame !== gameId) return;
   clearSave();
@@ -3025,18 +3406,20 @@ async function startGame(deckKey) {
   resetTable();
   animateDraws = true;
 
-  game = new Game({ decks: [deckKey, oppDeck], controllers: [new HumanController(myGame), makeAIController(myGame)], hooks: gameHooks(myGame) });
+  game = new Game({ decks: [deckKey, oppDeck], controllers: makeControllers(myGame), hooks: gameHooks(myGame) });
   log({ key: 'log.decks', params: { a: DECKS[deckKey].name, b: DECKS[oppDeck].name }, kind: 'sys' });
   render();
+  if (room?.role === 'host') roomSend({ t: 'start', decks: [deckKey, oppDeck], snap: game.serialize() });
   await game.run();
 }
 
 async function resumeGame(save, { note = { key: 'ui.restored', params: {} } } = {}) {
-  const myGame = ++gameId; dropParked(); clearTable();
+  if ('hotseat' in save) hotseat = !!save.hotseat;
+  const myGame = ++gameId; view = 0; dropParked(); clearTable();
   await Promise.all(save.game.players.map((p) => loadDeck(p.deckKey)));
   logEntries = (save.log || []).filter((e) => e.key !== 'ui.restored');
   resetTable();
-  game = Game.restore(save.game, { controllers: [new HumanController(myGame), makeAIController(myGame)], hooks: gameHooks(myGame) });
+  game = Game.restore(save.game, { controllers: makeControllers(myGame), hooks: gameHooks(myGame) });
   log({ ...note, kind: 'sys' });
   renderLog();
   if (save.coach) coachMsg(save.coach.key, save.coach.params, save.coach.cls);
@@ -3046,30 +3429,152 @@ async function resumeGame(save, { note = { key: 'ui.restored', params: {} } } = 
   await game.run({ resume: true });
 }
 
+// ---------------- Undo in a room: the friend allows it ----------------
+// The host's browser runs the game, so an undo is applied there. Either player can ask; the other must allow it.
+let undoPending = null; // { i } while our undo request waits for the friend
+let guestCut = 0; // counts guest decisions an undo cancelled, so their late answer is not sent
+
+// Host: roll back to save i. The saves after it are dropped; the earlier shared history stays.
+function restoreIndex(i) {
+  const u = undoStack[i];
+  if (!u) return;
+  undoStack.length = i;
+  resumeGame({ game: JSON.parse(u.snap), log: logEntries.slice(0, u.logLen), coach: u.coach, win: u.win },
+    { note: { key: 'log.undo', params: { a: { $t: u.label } } } }).catch((err) => console.error(err));
+  syncUndoList();
+}
+// Host: send the shared history (labels only) to the guest, so both sides list the same undo steps.
+function syncUndoList() {
+  if (room?.role === 'host') roomSend({ t: 'undoList', items: undoStack.map((u) => ({ label: u.label, turn: u.turn })) });
+}
+
+// Undo the save at index i: at once when offline, after the friend allows it in a room.
+function undoAt(i) {
+  const u = undoStack[i];
+  if (!u || !game) return;
+  if (!room) { restoreSave(i); return; }
+  if (undoPending) return;
+  undoPending = { i };
+  roomStatus('<span>Waiting for ' + esc(room.oppName || 'your friend') + ' to allow the undo…</span>');
+  roomSend({ t: 'undoReq', label: u.label, index: i });
+  updateUndoUI();
+}
+
+function askUndo(label, yes, no) {
+  openModal(() => `<h2>Undo request</h2><p>${esc(room?.oppName || 'Your friend')} wants to undo: ${esc(label)}</p>
+    <div class="row"><button class="primary" id="undo-yes">Allow</button><button id="undo-no">Decline</button></div>`,
+  () => {
+    $('#undo-yes').onclick = () => { closeModal(); yes(); };
+    $('#undo-no').onclick = () => { closeModal(); no(); };
+  });
+}
+
+function handleUndoMsg(m) {
+  const host = room.role === 'host';
+  if (m.t === 'undoList') { // guest: the host's shared history
+    undoStack = m.items.map((x) => ({ label: x.label, turn: x.turn, snap: null, logLen: 0 }));
+  } else if (m.t === 'undoReq') {
+    if (undoPending || (host && !undoStack[m.index])) { roomSend({ t: 'undoNo' }); return; }
+    askUndo(m.label,
+      () => { if (host) { restoreIndex(m.index); roomSend({ t: 'undoDone' }); } else roomSend({ t: 'undoOk' }); },
+      () => roomSend({ t: 'undoNo' }));
+  } else if (m.t === 'undoOk') { // host: the friend allowed the undo we asked for
+    const p = undoPending;
+    undoPending = null;
+    roomStatus('');
+    if (p && undoStack[p.i]) { restoreIndex(p.i); roomSend({ t: 'undoDone' }); }
+  } else if (m.t === 'undoNo') {
+    if (undoPending) { undoPending = null; roomStatus('<span>' + esc(room.oppName || 'Your friend') + ' did not allow the undo.</span>'); }
+  } else if (m.t === 'undoDone') { // guest: the host rolled the game back
+    undoPending = null;
+    roomStatus('');
+    decision?.cancel?.();
+  }
+  updateUndoUI();
+}
 // ---------------- Undo ----------------
 // A learning aid (real games have no take-backs): you can undo your own moves within the current turn,
 // as long as they revealed nothing new — no cards drawn or searched, no coin flipped.
 const UNDOABLE_TRAINERS = new Set(['potion', 'superPotion', 'switch', 'gust', 'plusPower', 'defender', 'energyRemoval', 'superEnergyRemoval']);
 let undoStack = [];
 
+// Every move you make keeps a save of the whole game before it (deck order included), across turns.
+// Undo steps back one save; the save list is kept to the last 300 moves.
 function rememberForUndo(g, a) {
-  const undoable = ['energy', 'bench', 'evolve', 'retreat'].includes(a.kind) || (a.kind === 'trainer' && UNDOABLE_TRAINERS.has(a.tkind));
-  if (!undoable) { undoStack = []; return; }
-  if (undoStack.length && undoStack.at(-1).turn !== g.turn) undoStack = [];
+  if (room?.role === 'guest') return; // the host keeps the shared history
   undoStack.push({ snap: JSON.stringify(g.serialize()), logLen: logEntries.length, label: a.label, turn: g.turn, coach: coachState, win: winState });
+  if (undoStack.length > 300) undoStack.shift();
+  syncUndoList();
 }
 
 function undoLast() {
   const u = undoStack.pop();
-  if (!u || !game || game.current?.idx !== 0) return;
+  if (!u || !game || game.current?.idx !== view) return;
   resumeGame({ game: JSON.parse(u.snap), log: logEntries.slice(0, u.logLen), coach: u.coach, win: u.win },
     { note: { key: 'log.undo', params: { a: { $t: u.label } } } });
 }
 
-function undoButton() {
-  const u = undoStack.at(-1);
-  if (!u || !game || u.turn !== game.turn || game.current?.idx !== 0) return '';
-  return `<button class="undo-btn" id="undo-btn" title="${esc(t('tip.undo'))}">${icon('rotate-ccw')} ${esc(t('ui.undo', { a: { $t: u.label } }))}</button>`;
+// Undo controls, above the Game log button: "Undo last step", and an arrow for "back to the start of this turn" / "back to the start of my last turn".
+function restoreSave(index) {
+  const u = undoStack[index];
+  if (!u || !game) return;
+  undoStack.length = index;
+  resumeGame({ game: JSON.parse(u.snap), log: logEntries.slice(0, u.logLen), coach: u.coach, win: u.win },
+    { note: { key: 'log.undo', params: { a: { $t: u.label } } } });
+}
+function startOfTurnIndex(turn) {
+  return undoStack.findIndex((x) => x.turn === turn);
+}
+function updateUndoUI() {
+  let box = document.getElementById('undo-split');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'undo-split';
+    box.className = 'undo-split';
+    box.innerHTML = `<button id="undo-one" aria-haspopup="menu" aria-expanded="false"></button>
+      <div id="undo-menu" class="undo-menu" hidden>
+        <button id="undo-last-turn"></button>
+        <button id="undo-turn"></button>
+        <button id="undo-action"></button>
+      </div>`;
+    ($('#btn-log')?.parentElement || document.body).append(box);
+    $('#undo-one').onclick = (e) => {
+      e.stopPropagation();
+      const open = $('#undo-menu').hidden;
+      $('#undo-menu').hidden = !open;
+      $('#undo-one').setAttribute('aria-expanded', String(open));
+    };
+    $('#undo-action').onclick = () => { $('#undo-menu').hidden = true; if (undoStack.length) undoAt(undoStack.length - 1); };
+    $('#undo-turn').onclick = () => { const i = startOfTurnIndex(game.turn); $('#undo-menu').hidden = true; if (i >= 0) undoAt(i); };
+    $('#undo-last-turn').onclick = () => {
+      const prev = Math.max(-1, ...undoStack.map((x) => x.turn).filter((tn) => tn < game.turn));
+      const i = prev >= 0 ? startOfTurnIndex(prev) : -1;
+      $('#undo-menu').hidden = true;
+      if (i >= 0) undoAt(i);
+    };
+    document.addEventListener('click', () => {
+      $('#undo-menu').hidden = true;
+      $('#undo-one').setAttribute('aria-expanded', 'false');
+    });
+  }
+  // Always shown on the table. Buttons are disabled when there is nothing to undo, or while a room undo waits for the friend.
+  const show = !!game && !$('#table').hidden;
+  box.hidden = !show;
+  if (!show) return;
+  const last = undoStack.at(-1);
+  const thisStart = startOfTurnIndex(game.turn);
+  const prevTurn = Math.max(-1, ...undoStack.map((x) => x.turn).filter((tn) => tn < game.turn));
+  const busy = !!undoPending;
+  const canUndo = !busy && (!!last || thisStart >= 0 || prevTurn >= 0);
+  $('#undo-one').innerHTML = '<i class="ic ic-rotate-ccw"></i> <span>Undo</span>';
+  $('#undo-one').disabled = !canUndo;
+  if (!canUndo) $('#undo-menu').hidden = true;
+  $('#undo-last-turn').textContent = 'Back to the start of my last turn';
+  $('#undo-last-turn').disabled = busy || prevTurn < 0;
+  $('#undo-turn').textContent = 'Back to the start of this turn';
+  $('#undo-turn').disabled = busy || thisStart < 0;
+  $('#undo-action').textContent = last ? t('ui.undo', { a: { $t: last.label } }) : 'Undo';
+  $('#undo-action').disabled = busy || !last;
 }
 
 function gameOver(g) {
@@ -3078,7 +3583,7 @@ function gameOver(g) {
   $('#tips').innerHTML = '';
   oppStatus();
   openModal(() => {
-    const [ic, title] = g.winner === 'draw' ? ['handshake', t('ui.drawGame')] : g.winner.idx === 0 ? ['trophy', t('ui.youWin')] : ['frown', t('ui.oppWins')];
+    const [ic, title] = g.winner === 'draw' ? ['handshake', t('ui.drawGame')] : (hotseat || g.winner.idx === view) ? ['trophy', t('ui.youWin')] : ['frown', t('ui.oppWins')];
     return `<p class="over-title">${icon(ic)} ${esc(title)}</p><p>${esc(t(g.winReason.key, g.winReason.params))}</p>
       <p>${esc(t('ui.overText'))}</p>
       <div class="row"><button id="over-close">${esc(t('ui.lookBoard'))}</button><button class="primary" id="over-new">${esc(t('ui.new'))}</button></div>`;
@@ -3106,7 +3611,7 @@ function deckTile(k, d) {
     <div class="deck-art"><div class="fan">${d.featured.map((n, i) => `<img src="${d.featuredImgs?.[i] || CARDS[n].img}" alt="" loading="lazy">`).join('')}</div></div>
     <div class="deck-body">
       <div class="d-name">${esc(d.name)}</div>
-      <div class="d-sub">${esc(t('deck.' + k))}</div>
+      <div class="d-sub">${esc(d.user ? (d.author ? 'Imported by ' + d.author : 'Imported deck') : t('deck.' + k))}</div>
       <div class="d-types">${chips}</div>
       <div class="d-stats"><span><b>${s.pokemon}</b> Pokémon</span><span><b>${s.trainer}</b> ${esc(t('ui.trainers'))}</span><span><b>${s.energy}</b> ${esc(t('ui.energies'))}</span></div>
     </div>
@@ -3115,12 +3620,14 @@ function deckTile(k, d) {
 
 // Classic (1999–2000 rules) or Modern (Scarlet & Violet rules) decks; the choice is remembered.
 // Standard (today's tournament cards: regulation marks H, I and J) is first and the default, then Modern, then Classic.
-const FORMATS = ['standard', 'modern', 'classic'];
+const FORMATS = ['standard', 'modern'];
 let deckFormat = (() => { try { const f = localStorage.getItem('tcg-format2'); return FORMATS.includes(f) ? f : 'standard'; } catch { return 'standard'; } })();
 const formatOf = (k) => DECKS[k]?.format || 'classic';
 // Standard decks are the Modern decks whose every card is Standard-legal (scripts/standard-legal.mjs marks them).
 const inFormat = (k, f) => (f === 'standard' ? DECKS[k]?.format === 'modern' && !!DECKS[k].standard : formatOf(k) === f);
-const groupsFor = (f) => (f === 'classic' ? DECK_GROUPS : MODERN_GROUPS);
+const groupsFor = () => ['mine', 'battle'];
+// Every deck that is not yours goes in one group, Battle And Theme.
+const inGroup = (k, g) => (g === 'battle' ? DECKS[k].group !== 'mine' : DECKS[k].group === g);
 
 // The rules that change between the two eras, as numbers you can read at a glance (the full text is on the rules page).
 const FORMAT_RULES = {
@@ -3130,13 +3637,13 @@ const FORMAT_RULES = {
 };
 // Three cards of the first deck of each era stand for it on its tab.
 function eraCards(f) {
-  const d = f === 'standard' ? Object.values(DECKS).find((x) => x.standard) : Object.values(DECKS).find((x) => x.group === groupsFor(f)[0]);
+  const d = f === 'standard' ? Object.values(DECKS).find((x) => x.standard) : Object.values(DECKS).find((x) => x.format === 'modern' && x.group !== 'mine');
   return d ? d.featured.slice(0, 3).map((n, i) => d.featuredImgs?.[i] || CARDS[n]?.img).filter(Boolean) : [];
 }
 
 function renderDeckChoices() {
   if (selectedDeck && !inFormat(selectedDeck, deckFormat)) selectedDeck = null;
-  const groups = groupsFor(deckFormat).filter((g) => Object.keys(DECKS).some((k) => DECKS[k].group === g && inFormat(k, deckFormat)));
+  const groups = groupsFor().filter((g) => Object.keys(DECKS).some((k) => inGroup(k, g) && inFormat(k, deckFormat)));
   const tabs = `<div class="format-tabs" role="group" aria-label="${esc(t('ui.formatPick'))}">${FORMATS.map((f) => `
     <button class="ftab ${f === deckFormat ? 'on' : ''}" data-format="${f}" aria-pressed="${f === deckFormat}">
       <span class="era-fan" aria-hidden="true">${eraCards(f).map((src) => `<img src="${src}" alt="" loading="lazy">`).join('')}</span>
@@ -3148,7 +3655,7 @@ function renderDeckChoices() {
   $('#deck-choices').innerHTML = tabs + groups.map((g) => `
     <section class="deck-section">
       <div class="deck-group"><span>${esc(t('deckgroup.' + g))}</span><small>${esc(t('deckgroup.' + g + '.sub'))}</small></div>
-      <div class="deck-grid ${g}">${Object.entries(DECKS).filter(([k, d]) => d.group === g && inFormat(k, deckFormat)).map(([k, d]) => deckTile(k, d)).join('')}</div>
+      <div class="deck-grid ${g}">${Object.entries(DECKS).filter(([k]) => inGroup(k, g) && inFormat(k, deckFormat)).map(([k, d]) => deckTile(k, d)).join('')}</div>
     </section>`).join('');
   document.querySelectorAll('.ftab').forEach((b) => (b.onclick = () => {
     if (b.dataset.format === deckFormat) return;
@@ -3194,7 +3701,438 @@ function renderStartBar() {
   $('#match-you').classList.toggle('empty', !selectedDeck);
   $('#opt-opp').title = theirs;
   $('#btn-start').disabled = !selectedDeck || deckLoading;
+  renderPlayPanel();
   $('#btn-start').innerHTML = deckLoading ? `${icon('loader')} ${esc(t('ui.loadingDeck'))}` : selectedDeck ? esc(t('ui.start')) : esc(t('ui.pickFirst'));
+}
+
+function renderPlayPanel() {
+  const d = selectedDeck && DECKS[selectedDeck];
+  let stats = null;
+  try { stats = d ? deckStats(d) : null; } catch { /* modern deck still loading */ }
+  $('#pp-deck').innerHTML = d
+    ? `<small>Your deck</small><div class="pp-name">${esc(d.name)}</div>
+       ${stats ? `<div class="pp-stats"><span><b>${stats.pokemon}</b> Pokémon</span><span><b>${stats.trainer}</b> Trainers</span><span><b>${stats.energy}</b> Energy</span></div>` : ''}
+       <div class="pp-links"><a class="pp-link" href="#deck-choices">Change deck</a><button class="pp-link" data-import>Import deck</button>${d.user ? '<button class="pp-link danger" data-delete>Delete deck</button>' : ''}</div>`
+    : '<small>Your deck</small><div class="pp-name empty">Pick a deck below</div><div class="pp-links"><a class="pp-link" href="#deck-choices">Choose a deck</a><button class="pp-link" data-import>Import deck</button></div>';
+  $('#pp-deck [data-import]').onclick = () => needLogin('Log in to import your own decks.', openImport);
+  const del = $('#pp-deck [data-delete]');
+  if (del) del.onclick = () => deleteUserDeck(selectedDeck);
+  const off = !selectedDeck || deckLoading;
+  $('#btn-vs-ai').disabled = off;
+  $('#btn-vs-self').disabled = off;
+  $('#btn-host').disabled = off;
+  $('#btn-join').disabled = off;
+}
+
+
+// ---------------- Online rooms ----------------
+// room: { code, token, role: 'host' | 'guest', me, oppName, es, sending }
+let room = null;
+// For testing from the browser console: window.__tcg() shows the live state.
+window.__tcg = () => ({ game, view, decision, room, hotseat });
+const roomPost = async (path, body) => {
+  const r = await fetch('/api/rooms' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Server error ' + r.status);
+  return j;
+};
+// Messages go out one at a time, so the other side gets them in order.
+function roomSend(msg) {
+  if (!room) return;
+  const o = room;
+  o.sending = (o.sending || Promise.resolve()).then(() => roomPost('/' + o.code + '/send', { token: o.token, msg })).catch(() => {});
+}
+const myName = () => { try { return localStorage.getItem('tcg-name') || ''; } catch { return ''; } };
+
+// Cards and Pokémon inside a prompt travel as references ({$card: uid}, {$mon: id}) and are looked up again on
+// the other side, in its own copy of the game.
+function enc(v, depth = 0) {
+  if (v == null || typeof v !== 'object' || depth > 8) return typeof v === 'function' ? undefined : v;
+  if (Array.isArray(v)) return v.map((x) => enc(x, depth + 1));
+  if (v instanceof Mon) return { $mon: v.id };
+  if (typeof v.uid === 'number' && v.id && v.kind) return { $card: v.uid, id: v.id };
+  const out = {};
+  for (const [k, x] of Object.entries(v)) { const e = enc(x, depth + 1); if (e !== undefined) out[k] = e; }
+  return out;
+}
+function cardsOf(g) {
+  const all = [];
+  for (const p of g.players) {
+    all.push(...p.deck, ...p.hand, ...p.discard, ...p.prizes, ...(p.lost || []));
+    for (const m of g.allMons(p)) all.push(...m.stack, ...m.energy, ...m.tools.map((x) => x.card));
+  }
+  if (g.stadium) all.push(g.stadium.card);
+  return all;
+}
+function dec(g, v, depth = 0) {
+  if (v == null || typeof v !== 'object' || depth > 8) return v;
+  if (Array.isArray(v)) return v.map((x) => dec(g, x, depth + 1));
+  if (typeof v.$mon === 'number') return g.players.flatMap((p) => g.allMons(p)).find((m) => m.id === v.$mon) || null;
+  if (typeof v.$card === 'number') return cardsOf(g).find((c) => c.uid === v.$card) || { uid: v.$card, ...CARDS[v.id] };
+  const out = {};
+  for (const [k, x] of Object.entries(v)) out[k] = dec(g, x, depth + 1);
+  return out;
+}
+
+// Host side: the guest's seat. Each decision is sent to the guest; the game waits for the answer.
+class RemoteController {
+  constructor(myGame) { this.myGame = myGame; this.n = 0; this.waiting = new Map(); }
+  ask(kind, g, p, payload) {
+    if (this.myGame !== gameId) return stale();
+    const id = ++this.n;
+    clearActions('<div class="waiting">Waiting for ' + esc(room?.oppName || 'your friend') + '…</div>');
+    roomSend({ t: 'ask', id, kind, snap: g.serialize(), payload: enc(payload) });
+    return new Promise((resolve) => this.waiting.set(id, (v) => resolve(dec(g, v))));
+  }
+  answer(id, value) { const r = this.waiting.get(id); if (r) { this.waiting.delete(id); r(value); } }
+  async chooseAction(g, p, actions) {
+    const key = await this.ask('action', g, p, null);
+    const a = actions.find((x) => x.key === key) || actions.find((x) => x.kind === 'end') || actions[actions.length - 1];
+    if (a) rememberForUndo(g, a); // the host's shared history records the guest's moves too
+    return a;
+  }
+  choose(g, p, prompt) { return this.ask('choose', g, p, prompt); }
+  chooseGroups(g, p, prompt) { return this.ask('groups', g, p, prompt); }
+  chooseMany(g, p, prompt) { return this.ask('many', g, p, prompt); }
+  setupBench(g, p, basics) { return this.ask('bench', g, p, basics); }
+}
+
+function lockOnlineToggles(on) {
+  const cm = $('#coach-msg'); if (cm) cm.hidden = on;
+  for (const id of ['opt-showmyprizes', 'opt-showoppprizes', 'opt-showopphand']) {
+    const el = $('#' + id);
+    if (!el) continue;
+    if (on) { el.dataset.was = el.checked ? '1' : '0'; el.checked = false; }
+    else if (el.dataset.was) { el.checked = el.dataset.was === '1'; delete el.dataset.was; }
+    el.disabled = on;
+  }
+}
+
+function roomStatus(html) { const el = $('#pp-room'); if (el) { el.hidden = !html; el.innerHTML = html || ''; } }
+
+function listen() {
+  const o = room;
+  o.es = new EventSource('/api/rooms/' + o.code + '/events?token=' + o.token);
+  // One message at a time, in order (a decision waits for the player); 'left' is handled at once.
+  o.es.onmessage = (ev) => {
+    const m = JSON.parse(ev.data);
+    if (room !== o) return;
+    if (m.t === 'left' || m.t.startsWith('undo')) { onRoomMessage(m); return; }
+    o.chain = (o.chain || Promise.resolve()).then(() => room === o && onRoomMessage(m)).catch((err) => console.error(err));
+  };
+}
+
+// Closing or reloading the tab ends the room, so the friend is not left waiting.
+addEventListener('pagehide', () => { if (room) navigator.sendBeacon('/api/rooms/' + room.code + '/leave', JSON.stringify({ token: room.token })); });
+
+function leaveRoom({ tell = true } = {}) {
+  if (!room) return;
+  const o = room;
+  room = null;
+  o.es?.close();
+  if (tell) roomPost('/' + o.code + '/leave', { token: o.token }).catch(() => {});
+  lockOnlineToggles(false);
+  setPlayerNames(null);
+  roomStatus('');
+}
+
+async function hostRoom() {
+  if (!selectedDeck) return;
+  leaveRoom();
+  try {
+    const r = await roomPost('', { name: myName(), deck: selectedDeck });
+    room = { code: r.code, token: r.token, role: 'host', deck: selectedDeck, oppName: '' };
+    listen();
+    roomStatus('Room code <b class="room-code">' + r.code + '</b> · send it to your friend. Waiting for them to join… <button class="pp-link" id="room-cancel">Cancel</button>');
+    $('#room-cancel').onclick = () => leaveRoom();
+  } catch (err) { roomStatus('<span class="imp-bad">' + esc(err.message) + '</span>'); }
+}
+
+function openJoin() {
+  if (!selectedDeck) return;
+  openModal(() => '<h2>' + icon('user') + ' Join a room</h2><p>Type the 6-letter code your friend sent you. You play with <b>' + esc(DECKS[selectedDeck].name) + '</b>.</p>'
+    + '<input id="join-code" class="join-code" maxlength="6" placeholder="ABC123" autocomplete="off"><p id="join-err" class="imp-bad"></p>'
+    + '<div class="row"><button id="join-cancel">Cancel</button><button class="primary" id="join-ok">Join</button></div>',
+  () => {
+    const go = async () => {
+      const code = $('#join-code').value.trim().toUpperCase();
+      if (code.length !== 6) { $('#join-err').textContent = 'The code has 6 letters or numbers.'; return; }
+      leaveRoom();
+      try {
+        const r = await roomPost('/' + code + '/join', { name: myName(), deck: selectedDeck });
+        room = { code: r.code, token: r.token, role: 'guest', deck: selectedDeck, oppName: r.host };
+        listen();
+        closeModal();
+        roomStatus('Joined room <b class="room-code">' + r.code + '</b>. Waiting for ' + esc(r.host) + ' to start…');
+      } catch (err) { $('#join-err').textContent = err.message; }
+    };
+    $('#join-cancel').onclick = closeModal;
+    $('#join-ok').onclick = go;
+    $('#join-code').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+    $('#join-code').focus();
+  });
+}
+
+// The guest's copy of the game, rebuilt from the host's latest snapshot.
+let guestCtl = null;
+function mirror(snap) {
+  game = Game.restore(snap, { controllers: [null, null], hooks: {} });
+  render();
+  return game;
+}
+
+async function onRoomMessage(m) {
+  if (m.t.startsWith('undo')) { handleUndoMsg(m); return; }
+  if (m.t === 'left') {
+    const name = room?.oppName || 'Your friend';
+    leaveRoom({ tell: false });
+    if (game && !$('#table').hidden) abandonGame();
+    openModal(() => '<h2>' + icon('door-open') + ' ' + esc(name) + ' left</h2><p>The room is closed.</p><div class="row"><button class="primary" id="left-ok">OK</button></div>',
+      () => { $('#left-ok').onclick = closeModal; });
+    return;
+  }
+  if (room.role === 'host') {
+    if (m.t === 'joined') {
+      room.oppName = m.name || 'Friend';
+      setPlayerNames(['You', room.oppName]);
+      await ensureDeck(m.deck);
+      if (!DECKS[m.deck]) { roomSend({ t: 'error', text: 'The host cannot find your deck.' }); return; }
+      roomStatus('');
+      // Not awaited: the game runs on its own, and this message queue must stay free for the guest's answers.
+      startGame(room.deck, { opp: m.deck }).catch((err) => console.error(err));
+    } else if (m.t === 'answer') {
+      const ctl = game?.controllers?.[1];
+      if (ctl instanceof RemoteController) ctl.answer(m.id, m.value);
+    }
+    return;
+  }
+  // guest
+  if (m.t === 'start') {
+    await Promise.all(m.decks.map(ensureDeck));
+    await Promise.all(m.decks.map((k) => loadDeck(k)));
+    gameId++;
+    view = 1;
+    hotseat = false;
+    dropParked(); clearTable();
+    undoStack = [];
+    logEntries = [];
+    renderLog();
+    resetTable();
+    lockOnlineToggles(true);
+    guestCtl = new HumanController(gameId);
+    setPlayerNames([room.oppName || 'Host', 'You'], 1);
+    roomStatus('');
+    mirror(m.snap);
+    log({ key: 'log.decks', params: { a: DECKS[m.decks[1]].name, b: DECKS[m.decks[0]].name }, kind: 'sys' });
+  } else if (m.t === 'state') {
+    if (!decision) {
+      mirror(m.snap);
+      if (game.current?.idx === 0) clearActions('<div class="waiting">Waiting for ' + esc(room.oppName || 'your friend') + '…</div>');
+    }
+  } else if (m.t === 'log') {
+    log(m.e);
+  } else if (m.t === 'ask') {
+    const cut = guestCut;
+    const g = mirror(m.snap), p = g.players[1];
+    let ans;
+    if (m.kind === 'action') ans = (await guestCtl.chooseAction(g, p, g.legalActions(p)))?.key;
+    else if (m.kind === 'choose') ans = await guestCtl.choose(g, p, dec(g, m.payload));
+    else if (m.kind === 'groups') ans = await guestCtl.chooseGroups(g, p, dec(g, m.payload));
+    else if (m.kind === 'many') ans = await guestCtl.chooseMany(g, p, dec(g, m.payload));
+    else if (m.kind === 'bench') ans = await guestCtl.setupBench(g, p, dec(g, m.payload));
+    if (cut !== guestCut) return; // an undo cancelled this decision
+    roomSend({ t: 'answer', id: m.id, value: enc(ans) });
+  } else if (m.t === 'over') {
+    const g = mirror(m.snap);
+    g.winner = m.winner === 'draw' ? 'draw' : g.players[m.winner];
+    g.winReason = m.reason;
+    gameOver(g);
+  } else if (m.t === 'error') {
+    roomStatus('<span class="imp-bad">' + esc(m.text) + '</span>');
+  }
+}
+
+// ---------------- Accounts ----------------
+let me = null; // { id, email, name, role } when logged in
+let firstAdmin = false; // no accounts yet and this is the host computer: the first sign up becomes admin
+async function refreshMe() {
+  try { const r = await (await fetch('/api/auth/me')).json(); me = r.user; firstAdmin = r.firstAdmin; } catch { me = null; }
+  try { if (me) localStorage.setItem('tcg-name', me.name); } catch { /* storage unavailable */ }
+  renderAccount();
+}
+function renderAccount() {
+  document.body.classList.toggle('is-admin', me?.role === 'admin');
+  const el = $('#account');
+  if (!el) return;
+  el.innerHTML = me
+    ? '<span class="acc-name">' + icon('user') + ' ' + esc(me.name) + (me.role === 'admin' ? ' <b class="acc-admin">admin</b>' : '') + '</span>'
+      + '<button class="pp-link" id="btn-logout">Log out</button>'
+    : '<button class="pp-link" id="btn-login">Log in</button><button class="pp-link" id="btn-signup">Sign up</button>';
+  if (me) {
+    $('#btn-logout').onclick = async () => { await fetch('/api/auth/logout', { method: 'POST' }); await afterAuthChange(); };
+      } else {
+    $('#btn-login').onclick = () => openLogin('login');
+    $('#btn-signup').onclick = () => openLogin('signup');
+  }
+}
+async function afterAuthChange() {
+  await refreshMe();
+  for (const k of Object.keys(DECKS)) if (DECKS[k].user) removeUserDeck(k);
+  if (selectedDeck && !DECKS[selectedDeck]) selectedDeck = null;
+  await loadUserDecks();
+  renderDeckChoices();
+}
+// Run fn only when logged in; otherwise ask to log in first (and run it after).
+function needLogin(why, fn) {
+  if (me) return fn();
+  openLogin('login', why, fn);
+}
+function openLogin(mode = 'login', why = '', then = null) {
+  const signup = mode === 'signup';
+  openModal(() => '<h2>' + icon('user') + ' ' + (signup ? 'Sign up' : 'Log in') + '</h2>'
+    + (why ? '<p class="imp-help">' + esc(why) + '</p>' : '')
+    + (signup && firstAdmin ? '<p class="imp-help">No accounts yet. This first account becomes the <b>admin</b> and needs no invite code.</p>' : '')
+    + '<form id="auth-form" class="auth-form">'
+    + '<label class="imp-row"><span>Email</span><input id="au-email" type="email" autocomplete="email" required maxlength="254"></label>'
+    + '<label class="imp-row"><span>Password</span><input id="au-pw" type="password" autocomplete="' + (signup ? 'new-password' : 'current-password') + '" required minlength="8" maxlength="200"></label>'
+    + (signup ? '<label class="imp-row"><span>Player name</span><input id="au-name" maxlength="20" autocomplete="nickname" required></label>'
+      + (firstAdmin ? '' : '<label class="imp-row"><span>Invite code</span><input id="au-invite" maxlength="12" autocomplete="off" required></label>') : '')
+    + '<p id="au-err" class="imp-bad"></p>'
+    + '<div class="row"><button type="button" id="au-switch" class="pp-link">' + (signup ? 'I have an account' : 'I need an account') + '</button>'
+    + '<button type="button" id="au-cancel">Cancel</button><button class="primary" type="submit">' + (signup ? 'Sign up' : 'Log in') + '</button></div></form>',
+  () => {
+    $('#au-cancel').onclick = closeModal;
+    $('#au-switch').onclick = () => openLogin(signup ? 'login' : 'signup', why, then);
+    $('#au-email').focus();
+    $('#auth-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const body = { email: $('#au-email').value, password: $('#au-pw').value };
+      if (signup) { body.name = $('#au-name').value; body.invite = $('#au-invite')?.value || ''; }
+      const res = await fetch('/api/auth/' + (signup ? 'register' : 'login'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const r = await res.json().catch(() => ({}));
+      if (!res.ok) { $('#au-err').textContent = r.error || 'Something went wrong.'; return; }
+      closeModal();
+      await afterAuthChange();
+      then?.();
+    };
+  });
+}
+// A friend's deck (in a room): only its key is known, so load its summary.
+async function ensureDeck(key) {
+  if (DECKS[key] || !/^u-[0-9a-f]{10}$/.test(key)) return;
+  try { const r = await fetch('/api/decks/' + key + '/info'); if (r.ok) addUserDeck(await r.json()); } catch { /* offline */ }
+}
+
+// ---------------- Imported decks (stored on the server, one list per user) ----------------
+async function loadUserDecks() {
+  try {
+    const list = await (await fetch('/api/decks')).json();
+    for (const s of list) addUserDeck(s);
+  } catch { /* the server is unreachable: the built-in decks still work */ }
+}
+
+function openImport() {
+  let checked = null;
+  const name0 = (() => { try { return localStorage.getItem('tcg-name') || ''; } catch { return ''; } })();
+  openModal(() => `<h2>${icon('package')} Import a deck</h2>
+    <p class="imp-help">Paste a deck list (PTCG Live format, one card per line, like <code>4 Dragapult ex TWM 130</code>).
+      Only cards the game already knows can be used.</p>
+    <label class="imp-row"><span>Deck name</span><input id="imp-name" maxlength="40" placeholder="My Dragapult"></label>
+    <textarea id="imp-text" rows="12" placeholder="Pokémon: 16&#10;4 Dreepy TWM 128&#10;..."></textarea>
+    <div id="imp-result"></div>
+    <div class="row"><button id="imp-cancel">Cancel</button><button id="imp-check">Check</button><button class="primary" id="imp-save" disabled>Save deck</button></div>`,
+  () => {
+    const out = $('#imp-result');
+    $('#imp-cancel').onclick = closeModal;
+    $('#imp-text').oninput = () => { checked = null; $('#imp-save').disabled = true; };
+    $('#imp-check').onclick = async () => {
+      out.innerHTML = '<p>Checking…</p>';
+      try {
+        const r = await (await fetch('/api/decks/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: $('#imp-text').value }) })).json();
+        const total = r.found.reduce((a, f) => a + f.count, 0);
+        const bad = r.missing.length || r.problems.length;
+        out.innerHTML = `<p class="imp-sum ${bad ? 'bad' : 'good'}">${total} cards found${bad ? '' : ' — ready to save'}.</p>`
+          + (r.missing.length ? `<p class="imp-bad"><b>Not supported yet:</b> ${r.missing.map((m) => esc(m.count + ' ' + m.name)).join(', ')}</p>` : '')
+          + r.problems.map((p) => `<p class="imp-bad">${esc(p)}</p>`).join('')
+          + r.notes.map((p) => `<p class="imp-note">${esc(p)}</p>`).join('');
+        checked = bad ? null : $('#imp-text').value;
+        $('#imp-save').disabled = !checked;
+      } catch (err) { out.innerHTML = `<p class="imp-bad">${esc(err.message)}</p>`; }
+    };
+    $('#imp-save').onclick = async () => {
+      if (!checked) return;
+      const name = $('#imp-name').value.trim();
+      if (!name) { $('#imp-name').focus(); out.insertAdjacentHTML('afterbegin', '<p class="imp-bad">Give the deck a name.</p>'); return; }
+      const res = await fetch('/api/decks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, text: checked }) });
+      const r = await res.json();
+      if (!res.ok) { out.innerHTML = `<p class="imp-bad">${esc(r.error || 'Could not save.')}</p>`; return; }
+      addUserDeck(r.deck);
+      closeModal();
+      deckFormat = r.deck.standard ? 'standard' : r.deck.format;
+      selectedDeck = r.deck.key;
+      renderDeckChoices();
+      document.querySelector(`.deck[data-deck="${r.deck.key}"]`)?.click();
+    };
+  });
+}
+
+// ---------------------------------------------------------------- New cards (AI-made, owner-checked)
+const REVIEW_LABEL = { queued: 'Waiting for AI', working: 'AI is working', review: 'Check me', approved: 'Approved', rejected: 'Rejected', failed: 'AI could not' };
+function cardFacts(c) {
+  if (!c) return '';
+  const line = (h, t) => '<div class="rv-line"><b>' + esc(h) + '</b> ' + esc(t || '') + '</div>';
+  let h = '';
+  if (c.kind === 'pokemon') {
+    h += '<div class="rv-meta">' + esc([c.stage ? 'Stage ' + c.stage : 'Basic', c.hp + ' HP', c.type, c.evolvesFrom ? 'from ' + c.evolvesFrom : ''].filter(Boolean).join(' · ')) + '</div>';
+    if (c.power) h += line((c.power.ability ? 'Ability: ' : 'Power: ') + c.power.name, c.power.text);
+    for (const a of c.attacks || []) h += line(a.name + ' (' + (a.cost || []).join(', ') + ')' + (a.damage ? ' ' + a.damage : ''), a.text);
+  } else h += line(c.ttype || c.kind, c.text);
+  return h;
+}
+async function openReview() {
+  let list = [], owner = false;
+  try { [list, { owner }] = await Promise.all([fetch('/api/cards/review').then((r) => r.json()), fetch('/api/me').then((r) => r.json())]); } catch { /* offline */ }
+  const row = (r) => '<div class="rv-card" data-id="' + r.id + '">'
+    + (r.card?.imgLarge || r.card?.img ? '<img src="' + esc(r.card.imgLarge || r.card.img) + '" alt="" loading="lazy">' : '<div class="rv-noimg">' + icon('package') + '</div>')
+    + '<div class="rv-body"><div class="rv-head"><b>' + esc(r.name) + '</b> <span class="rv-set">' + esc((r.set + ' ' + r.number).trim()) + '</span>'
+    + '<span class="rv-st st-' + r.status + '">' + esc(REVIEW_LABEL[r.status] || r.status) + '</span></div>'
+    + cardFacts(r.card)
+    + (r.notes.length ? '<ul class="rv-notes">' + r.notes.map((n) => '<li>' + esc(n) + '</li>').join('') + '</ul>' : '')
+    + (r.problem ? '<p class="imp-bad">' + esc(r.problem) + '</p>' : '')
+    + (owner && r.status === 'review' ? '<div class="row"><button data-act="reject">Reject</button><button class="primary" data-act="approve">Approve</button></div>' : '')
+    + (owner && ['rejected', 'failed'].includes(r.status) ? '<div class="row"><button data-act="retry">Ask AI again</button></div>' : '')
+    + '</div></div>';
+  openModal(() => '<h2>' + icon('sparkles') + ' New cards</h2><p class="imp-help">Cards the AI made for a new set. A card can be used once the owner approves it.'
+    + (owner ? '' : ' Approving works only on the host computer.') + '</p>'
+    + '<div class="rv-list">' + (list.length ? list.map(row).join('') : '<p>No new cards yet.</p>') + '</div>'
+    + '<div class="row"><button id="rv-close">Close</button></div>',
+  (root) => {
+    $('#rv-close').onclick = closeModal;
+    root.querySelectorAll('[data-act]').forEach((b) => (b.onclick = async () => {
+      const id = b.closest('.rv-card').dataset.id;
+      b.disabled = true;
+      const res = await fetch('/api/cards/review/' + id + '/' + b.dataset.act, { method: 'POST' });
+      if (!res.ok) { b.disabled = false; alert((await res.json()).error || 'Could not do that.'); return; }
+      openReview();
+    }));
+  });
+}
+
+function deleteUserDeck(key) {
+  const d = DECKS[key];
+  if (!d?.user) return;
+  openModal(() => `<h2>${icon('triangle-alert')} Delete ${esc(d.name)}?</h2><p>The deck is removed for everyone who plays on this site.</p>
+    <div class="row"><button id="del-cancel">Cancel</button><button class="primary danger" id="del-ok">Delete</button></div>`,
+  () => {
+    $('#del-cancel').onclick = closeModal;
+    $('#del-ok').onclick = async () => {
+      await fetch('/api/decks/' + key, { method: 'DELETE' });
+      removeUserDeck(key);
+      if (selectedDeck === key) selectedDeck = null;
+      closeModal();
+      renderDeckChoices();
+    };
+  });
 }
 
 function openStart() {
@@ -3220,6 +4158,12 @@ function switchLanguage(lang) {
 document.querySelectorAll('.lang button').forEach((b) => (b.onclick = () => switchLanguage(b.dataset.lang)));
 $('#opt-hints').onchange = renderDecision;
 $('#btn-start').onclick = () => startGame(selectedDeck);
+$('#btn-vs-ai').onclick = () => startGame(selectedDeck);
+if ($('#nav-import')) $('#nav-import').onclick = (e) => { e.preventDefault(); needLogin('Log in to import your own decks.', openImport); };
+if ($('#nav-review')) $('#nav-review').onclick = (e) => { e.preventDefault(); openReview(); };
+$('#btn-vs-self').onclick = () => startGame(selectedDeck, { self: true });
+$('#btn-host').onclick = () => needLogin('Log in to play with a friend.', hostRoom);
+$('#btn-join').onclick = () => needLogin('Log in to play with a friend.', openJoin);
 $('#opt-opp').onchange = (e) => { oppChoice = e.target.value; renderStartBar(); };
 $('#btn-new').onclick = () => {
   const inProgress = game && !game.winner && !$('#table').hidden;
@@ -3234,6 +4178,8 @@ $('#btn-new').onclick = () => {
 
 // Cancel the current game: its async turn loop goes stale, overlays close and the saved state is deleted.
 function abandonGame() {
+  leaveRoom();
+  view = 0;
   gameId++; dropParked(); clearTable();
   game = null;
   decision = null;
@@ -3261,17 +4207,12 @@ $('#btn-full').onclick = () => {
 document.addEventListener('fullscreenchange', () => {
   $('#btn-full i').className = 'ic ' + (document.fullscreenElement ? 'ic-minimize' : 'ic-maximize');
   $('#btn-full').title = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+  $('#btn-home-full i').className = $('#btn-full i').className;
+  $('#btn-home-full').title = $('#btn-full').title;
 });
-// Side bar (Your move / Game log) hidden or shown, remembered between visits.
-function setSide(hidden) {
-  document.body.classList.toggle('no-side', hidden);
-  try { localStorage.setItem('sideHidden', hidden ? '1' : '0'); } catch { /* ignore */ }
-}
-try { if (localStorage.getItem('sideHidden') === '1') setSide(true); } catch { /* ignore */ }
-// Analysis button, bottom left of the board: shows or hides the Your move panel.
-function syncAnalysisBtn() { $('#btn-analysis').setAttribute('aria-pressed', String(!document.body.classList.contains('no-side'))); }
-syncAnalysisBtn();
-$('#btn-analysis').onclick = () => { setSide(!document.body.classList.contains('no-side')); syncAnalysisBtn(); };
+// The same two buttons on the home page: Settings and full screen.
+$('#btn-home-settings').onclick = () => openSettings('settings');
+$('#btn-home-full').onclick = () => $('#btn-full').click();
 // Game log button, bottom right of the board: opens or closes the log as a floating card on the board.
 function setLog(open) {
   document.body.classList.toggle('log-open', open);
@@ -3280,7 +4221,7 @@ function setLog(open) {
 }
 $('#btn-log').onclick = () => setLog(!document.body.classList.contains('log-open'));
 $('#btn-settings').onclick = () => openSettings('settings');
-$('#engine-badge').onclick = () => openSettings('engine');
+$('#engine-badge').disabled = true; // label only: the engine is changed from the menu, not during a game
 let settingsFrom = null; // where focus goes back to when Settings closes
 function closeSettings() {
   $('#settings').hidden = true;
@@ -3290,10 +4231,37 @@ function closeSettings() {
 $('#settings-close').onclick = closeSettings;
 $('#settings').onclick = (e) => { if (e.target.id === 'settings') closeSettings(); };
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#settings').hidden) closeSettings(); });
+// Click a Prize pile or the opponent's hand: a window with those cards, face up or face down per the two Settings switches.
+function showCardsWindow(title, cards, faceUp) {
+  document.getElementById('cards-win')?.remove();
+  const ov = document.createElement('div');
+  ov.id = 'cards-win';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(10,12,20,.85);display:flex;align-items:center;justify-content:center';
+  const imgs = cards.map((c) => '<img src="' + (faceUp && c.img ? c.img : CARD_BACK) + '" alt="" draggable="false" style="width:150px;border-radius:8px;box-shadow:0 2px 8px #0008">').join('');
+  ov.innerHTML = '<div style="background:#1b2030;color:#fff;border-radius:14px;padding:20px;max-width:90vw;max-height:88vh;overflow:auto;font:15px system-ui">'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:14px"><b style="font-size:18px">' + esc(title) + ' (' + cards.length + ')</b>'
+    + '<button id="cards-win-x" style="padding:6px 14px;border-radius:8px;border:0;background:#ffcb05;color:#222;font-weight:600;cursor:pointer">Close</button></div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:12px">' + (imgs || 'No cards.') + '</div></div>';
+  ov.onclick = (e) => { if (e.target === ov || e.target.id === 'cards-win-x') ov.remove(); };
+  document.body.appendChild(ov);
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.getElementById('cards-win')?.remove(); });
+document.addEventListener('click', (e) => {
+  if (!game || prizeStage || document.getElementById('cards-win')) return;
+  const el = e.target.closest?.('#you-prizes, #opp-prizes, #opp-hand');
+  if (!el) return;
+  const mine = game.players[view], theirs = game.players[1 - view];
+  if (el.id === 'you-prizes') showCardsWindow('Your Prize cards', mine.prizes, $('#opt-showmyprizes').checked);
+  else if (el.id === 'opp-prizes') showCardsWindow("Opponent's Prize cards", theirs.prizes, $('#opt-showoppprizes').checked);
+  else showCardsWindow("Opponent's hand", theirs.hand, $('#opt-showopphand').checked);
+});
+// The Professor is removed: its two switches stay off (hidden) so the rest of the code sees "off".
+$('#opt-coach').checked = false;
+$('#opt-hints').checked = false;
 // Remember the settings between visits.
-for (const id of ['opt-coach', 'opt-hints', 'opt-anim', 'opt-evo', 'opt-oppcard']) {
+for (const id of ['opt-anim', 'opt-evo', 'opt-oppcard', 'opt-showmyprizes', 'opt-showoppprizes', 'opt-showopphand']) {
   try { const v = localStorage.getItem(id); if (v != null) $('#' + id).checked = v === '1'; } catch { /* storage unavailable */ }
-  $('#' + id).addEventListener('change', (e) => { try { localStorage.setItem(id, e.target.checked ? '1' : '0'); } catch { /* ignore */ } });
+  $('#' + id).addEventListener('change', (e) => { if (id.startsWith('opt-show')) { try { render(); } catch { /* no game yet */ } } try { localStorage.setItem(id, e.target.checked ? '1' : '0'); } catch { /* ignore */ } });
 }
 // The rules page highlights the rules you are playing with (or the tab picked on the start screen).
 $('#btn-rules').onclick = $('#start-rules').onclick = () => {
@@ -3309,6 +4277,8 @@ applyStaticText();
 inspect(null);
 // Know which engine Gary uses before a saved game picks up again (until then he and the Professor use the CPU engine).
 await Promise.race([refreshEngine(), new Promise((r) => setTimeout(r, 1500))]);
+await refreshMe();
+await loadUserDecks();
 const saved = loadSave();
 if (saved?.game) resumeGame(saved).catch(() => { clearSave(); openStart(); });
 else openStart();
@@ -3328,3 +4298,12 @@ else openStart();
   new MutationObserver(sync).observe(slot, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'disabled'] });
   sync();
 })();
+// A big "Your turn" in the middle of the screen, shown as your turn starts.
+function showYourTurn() {
+  document.querySelector('.your-turn-banner')?.remove();
+  const el = document.createElement('div');
+  el.className = 'your-turn-banner';
+  el.textContent = 'Your turn';
+  document.body.append(el);
+  setTimeout(() => el.remove(), 1400);
+}

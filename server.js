@@ -12,6 +12,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import { extname, join, normalize, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { promisify } from 'node:util';
+import * as decks from './userdecks.js';
+import * as rooms from './rooms.js';
+import * as review from './cardreview.js';
+import * as auth from './auth.js';
+import { startRedownload, pictureStatus } from './pictures.js';
+import { db } from './db.js';
 
 const run = promisify(execFile);
 if (existsSync('.env')) process.loadEnvFile('.env');
@@ -152,8 +158,15 @@ async function startLocal(id) {
       Object.assign(env, { LAYA_HOST: '127.0.0.1', LAYA_PORT: String(LOCAL_PORT), LAYA_DEVICE: 'mps', LAYA_PRELOAD: '1' });
     }
     local.status = 'downloading';
-    const proc = spawn(cmd, args, { env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+    const proc = spawn(cmd, args, { env, stdio: ['ignore', 'pipe', 'pipe'], detached: true, windowsHide: true });
     local.proc = proc;
+    // A missing `uv`/`uvx` must not crash the whole server: report it as an engine error instead.
+    proc.on('error', (err) => {
+      if (local.proc !== proc) return;
+      local.proc = null;
+      local.status = 'error';
+      local.error = err.code === 'ENOENT' ? `${cmd} is not installed (needed for local models)` : String(err.message);
+    });
     const onData = (d) => String(d).split(/[\r\n]+/).filter(Boolean).forEach(pushLog);
     proc.stdout.on('data', onData);
     proc.stderr.on('data', onData);
@@ -259,8 +272,120 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/api/decide' && req.method === 'POST') return proxyDecision(req, res);
   if (url.pathname === '/api/engine' && req.method === 'GET') return send(res, 200, await engineState());
+  // Visitors from the internet come through Cloudflare (it adds cf-connecting-ip): they may not change the
+  // engine, set the Jev key or start a model on this computer. Only this PC (localhost) can.
+  const remote = Boolean(req.headers['cf-connecting-ip']);
+  if (remote && url.pathname.startsWith('/api/engine') && req.method === 'POST') return send(res, 403, { error: 'The engine can only be changed on the host computer.' });
   if (url.pathname === '/api/engine' && req.method === 'POST') return setEngine(req, res);
   if (url.pathname === '/api/engine/stop' && req.method === 'POST') { stopLocal(); return send(res, 200, await engineState()); }
+
+  // Accounts (auth.js): sign up with an invite code, log in, log out, who am I.
+  const ip = req.headers['cf-connecting-ip'] || req.socket.remoteAddress || '';
+  const user = auth.currentUser(req);
+  const isAdmin = user?.role === 'admin';
+  const reply = (r) => { if (r.cookie) res.setHeader('Set-Cookie', r.cookie); return send(res, r.status, r.body); };
+  if (url.pathname === '/api/auth/me' && req.method === 'GET') return reply(auth.me(req, { local: !remote }));
+  if (url.pathname === '/api/auth/logout' && req.method === 'POST') return reply(auth.logout(req));
+  if ((url.pathname === '/api/auth/login' || url.pathname === '/api/auth/register') && req.method === 'POST') {
+    let input; try { input = await readBody(req, 8 * 1024); } catch (err) { return send(res, 400, { error: err.message }); }
+    return reply(url.pathname.endsWith('login') ? await auth.login(req, input, { ip }) : await auth.register(req, input, { ip, local: !remote }));
+  }
+  // Card pool (cards.db table): the English prints, by name and set. Pictures: the local copy if saved, else Limitless.
+  // lang: EN, JP, or empty for both.
+  // EN: English prints. JP: Japanese prints that have no English version (no English print to link to).
+  // All: English prints, plus Japanese prints with no English version.
+  const langWhere = (lang) => (lang === 'EN' ? "c.lang = 'EN'" : lang === 'JP' ? "c.lang = 'JP' AND c.rules_id IS NULL" : "(c.lang = 'EN' OR c.rules_id IS NULL)");
+  if (url.pathname === '/api/cards/sets' && req.method === 'GET') {
+    const lang = (url.searchParams.get('lang') || '').toUpperCase();
+    return send(res, 200, db.prepare(`SELECT DISTINCT c.set_code AS code, c.lang, c.set_name AS name, c.set_date AS date FROM cards c
+      WHERE ${langWhere(lang)} ORDER BY c.lang, c.set_date IS NULL, c.set_date DESC, c.set_code`).all());
+  }
+  // status=waiting: cards not approved yet (admins only).
+  if (url.pathname === '/api/cards' && req.method === 'GET') {
+    const q = `%${(url.searchParams.get('q') || '').trim()}%`;
+    const set = url.searchParams.get('set') || '';
+    const lang = (url.searchParams.get('lang') || '').toUpperCase();
+    const status = url.searchParams.get('status') || '';
+    if (status === 'waiting' && !isAdmin) return send(res, 403, { error: 'Admins only.' });
+    const waiting = status === 'waiting' ? "('new','review','needs code','recheck')" : "('new','review','approved','needs code','recheck')";
+    // rules: the card text for review (admins only). A reprint shows the rules of the print that owns them.
+    // A print that shares rules (a JP print, or a reprint) follows the review of the print that owns them.
+    const rows = db.prepare(`SELECT c.id, c.set_code, c.number, c.lang, c.name, c.set_name, c.img, c.local_img,
+        COALESCE(o.status, c.status) AS status, c.review_note,
+        COALESCE(c.rules, o.rules) AS rules, COALESCE(c.code, o.code) AS code
+      FROM cards c LEFT JOIN cards o ON o.id = c.rules_id
+      WHERE c.name LIKE ? AND (? = '' OR c.set_code = ?) AND ${langWhere(lang)} AND COALESCE(o.status, c.status) IN ${waiting}
+      ORDER BY c.lang, c.set_code, CAST(c.number AS INTEGER) LIMIT 300`).all(q, set, set);
+    return send(res, 200, rows.map((r) => ({ ...r, pic: r.local_img || r.img, rules: isAdmin ? r.rules : undefined, code: isAdmin && r.code ? JSON.parse(r.code) : undefined })));
+  }
+  // Admin review: approve, or send back for rework with a note.
+  const review = /^\/api\/cards\/(\d+)\/review$/.exec(url.pathname);
+  if (review && req.method === 'POST') {
+    return send(res, 410, { error: 'Card review is off.' });
+    if (!isAdmin) return send(res, 403, { error: 'Admins only.' });
+    let input; try { input = await readBody(req, 4 * 1024); } catch (err) { return send(res, 400, { error: err.message }); }
+    if (input.action === 'approve') db.prepare("UPDATE cards SET status = 'approved', review_note = NULL WHERE id = ?").run(Number(review[1]));
+    else if (input.action === 'rework') db.prepare("UPDATE cards SET status = 'recheck', review_note = ? WHERE id = ?").run(String(input.note || '').slice(0, 500), Number(review[1]));
+    else return send(res, 400, { error: 'Unknown action.' });
+    return send(res, 200, { ok: true });
+  }
+  if (url.pathname === '/api/admin/invites' && isAdmin) {
+    if (req.method === 'GET') return reply(auth.listInvites());
+    if (req.method === 'POST') { let input; try { input = await readBody(req, 4 * 1024); } catch { input = {}; } return reply(auth.createInvite(user, input.note)); }
+  }
+  if (url.pathname === '/api/admin/users' && isAdmin && req.method === 'GET') return reply(auth.listUsers());
+  if (url.pathname === '/api/admin/pictures' && isAdmin) {
+    if (req.method === 'GET') return send(res, 200, pictureStatus());
+    if (req.method === 'POST') return send(res, 200, startRedownload());
+  }
+  if (url.pathname.startsWith('/api/admin/')) return send(res, 403, { error: 'Admins only.' });
+
+  // Rooms (rooms.js): create, join, send a message, leave, and each player's event stream.
+  // Hosting and joining need a login (the token per seat then guards each message).
+  if (url.pathname.startsWith('/api/rooms')) {
+    const m = url.pathname.match(/^\/api\/rooms(?:\/([A-Za-z0-9]{6})(?:\/(join|send|leave|events))?)?$/);
+    if (!m) return send(res, 404, { error: 'not found' });
+    const [, code, act] = m;
+    if (act === 'events' && req.method === 'GET') return rooms.events(code, url.searchParams.get('token'), req, res);
+    if (req.method !== 'POST') return send(res, 405, { error: 'method not allowed' });
+    if ((!code || act === 'join') && !user) return send(res, 401, { error: 'Log in to play with a friend.' });
+    let input; try { input = await readBody(req, 512 * 1024); } catch (err) { return send(res, 400, { error: err.message }); }
+    if (!code || act === 'join') input.name = user.name;
+    const r = !code ? rooms.create(input) : act === 'join' ? rooms.join(code, input) : act === 'send' ? rooms.send(code, input)
+      : act === 'leave' ? rooms.leave(code, input) : { status: 404, body: { error: 'not found' } };
+    return send(res, r.status, r.body);
+  }
+
+  // Imported decks (userdecks.js): each user's own list. Saving and checking need a login.
+  if (url.pathname === '/api/decks' && req.method === 'GET') return send(res, 200, await decks.listDecks(user));
+  if (url.pathname.startsWith('/api/decks') && req.method !== 'GET' && !user) return send(res, 401, { error: 'Log in to import a deck.' });
+  if (url.pathname === '/api/decks/check' && req.method === 'POST') {
+    let input; try { input = await readBody(req, 64 * 1024); } catch (err) { return send(res, 400, { error: err.message }); }
+    const r = await decks.parseList(input.text || '');
+    return send(res, 200, { ...r, problems: decks.checkDeck(r.found), found: r.found.map((f) => ({ count: f.count, id: f.card.id, name: f.card.name, kind: f.card.kind, img: f.card.img })) });
+  }
+  if (url.pathname === '/api/decks' && req.method === 'POST') {
+    let input; try { input = await readBody(req, 64 * 1024); } catch (err) { return send(res, 400, { error: err.message }); }
+    const r = await decks.saveDeck(input, user);
+    return send(res, r.error ? 400 : 200, r);
+  }
+  const dm = url.pathname.match(/^\/api\/decks\/(u-[0-9a-f]{10})(\/info)?$/);
+  if (dm && req.method === 'GET') {
+    const d = dm[2] ? await decks.deckInfo(dm[1]) : await decks.getDeck(dm[1]);
+    return d ? send(res, 200, d) : send(res, 404, { error: 'no such deck' });
+  }
+  if (dm && !dm[2] && req.method === 'DELETE') return send(res, (await decks.deleteDeck(dm[1], user)) ? 200 : 404, {});
+
+  // New cards made by AI (cardreview.js): anyone may see the list; only an admin approves.
+  if (url.pathname === '/api/me' && req.method === 'GET') return send(res, 200, { owner: isAdmin });
+  if (url.pathname === '/api/cards/review' && req.method === 'GET') return send(res, 200, await review.list());
+  const rm = url.pathname.match(/^\/api\/cards\/review\/([0-9a-f]{8})\/(approve|reject|retry)$/);
+  if (rm && req.method === 'POST') {
+    if (!isAdmin) return send(res, 403, { error: 'Only an admin can approve cards.' });
+    const r = rm[2] === 'retry' ? await review.retry(rm[1]) : await review.decide(rm[1], rm[2] === 'approve');
+    if (r.changed) decks.resetPool();
+    return send(res, r.status, r.body);
+  }
 
   const path = normalize(join(PUBLIC, url.pathname === '/' ? 'index.html' : url.pathname));
   if (!path.startsWith(PUBLIC)) return send(res, 403, 'Forbidden', 'text/plain');

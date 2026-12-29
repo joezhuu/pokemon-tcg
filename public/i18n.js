@@ -22,16 +22,24 @@ function resolve(v) {
   if (typeof v !== 'object') return v;
   if (v.$t) return t(v.$t.key, v.$t.params);
   if (v.$card) return cardName(v.$card);
-  if ('$pl' in v) return t('pl.' + v.$pl);
+  if ('$pl' in v) return NAMES ? NAMES[v.$pl] : t('pl.' + v.$pl);
   if (v.$st) return t('st.' + v.$st);
   if ('$coin' in v) return t(v.$coin ? 'coin.h' : 'coin.t');
   if (v.$type) return t('type.' + v.$type);
   if (v.$slot) return t('slot.' + v.$slot[0], { n: v.$slot[1] });
   if (v.$hidden) return t('hidden');
+  if ('$secret' in v) return v.$secret === SEAT ? resolve(v.v) : t('hidden');
   if (Array.isArray(v)) return v.length ? ` (${v.map((n) => t('note.' + n.$note)).join(', ')})` : '';
   return String(v);
 }
 
+// Online games: the two seats get real names (['You', 'Ash'] or ['Ash', 'You']), and 'Gary' in the texts becomes the friend.
+let NAMES = null, SEAT = 0;
+export function setPlayerNames(n, seat = 0) { NAMES = n; SEAT = seat; }
+
 export function t(key, params = {}) {
-  return (EN[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => resolve(params[k]));
+  if (key === 'log.prizeCard' && params.c && '$secret' in params.c && params.c.$secret !== SEAT) key = 'log.prize';
+  let s = EN[key] ?? key;
+  if (NAMES) s = s.replace(/Gary/g, NAMES[0] === 'You' ? NAMES[1] : NAMES[0]);
+  return s.replace(/\{(\w+)\}/g, (_, k) => resolve(params[k]));
 }

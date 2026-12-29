@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Decks · Ninja Drake Academy</title>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #09122c; color: #fff; }
+    header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 14px 20px; background: rgba(255,255,255,.05); }
+    .top-tabs { display: flex; gap: 6px; }
+    .top-tabs a { color: rgba(255,255,255,.7); text-decoration: none; font-weight: 700; padding: 6px 12px; border-radius: 8px; }
+    .top-tabs a:hover { color: #fff; background: rgba(255,255,255,.08); }
+    .top-tabs a.on { color: #1d2a4d; background: #ffcb05; }
+    main { padding: 20px; max-width: 900px; }
+    h1 { font-size: 24px; margin: 6px 0 14px; }
+    .deck { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 10px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); }
+    .deck small { color: rgba(255,255,255,.6); }
+    .deck a { color: #ffcb05; font-weight: 700; text-decoration: none; }
+    .empty { color: rgba(255,255,255,.6); }
+  </style>
+</head>
+<body>
+  <header>
+    <nav class="top-tabs">
+      <a href="/">Play</a>
+      <a href="/decks.html" class="on">Decks</a>
+      <a href="/pool.html">Cards</a>
+    </nav>
+  </header>
+  <main>
+    <h1>My decks</h1>
+    <div id="list"><p class="empty">Loading…</p></div>
+    <p class="empty">Built-in decks are picked on the Play page.</p>
+  </main>
+  <script>
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    (async () => {
+      const list = document.getElementById('list');
+      try {
+        const res = await fetch('/api/decks');
+        if (!res.ok) { list.innerHTML = '<p class="empty">Log in to see your decks.</p>'; return; }
+        const decks = await res.json();
+        list.innerHTML = decks.length
+          ? decks.map((d) => '<div class="deck"><div><b>' + esc(d.name) + '</b><br><small>' + esc(d.format || '') + '</small></div><a href="/#deck-choices">Use on Play</a></div>').join('')
+          : '<p class="empty">No decks yet. Import one on the Play page.</p>';
+      } catch {
+        list.innerHTML = '<p class="empty">Could not load decks.</p>';
+      }
+    })();
+  </script>
+</body>
+</html>

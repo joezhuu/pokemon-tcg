@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="rps.css">
   <link rel="icon" href="img/set-symbol.png">
 </head>
-<body>
+<body class="no-side">
   <!-- data-tauri-drag-region: in the macOS app (no title bar) the window is moved by dragging these -->
   <header data-tauri-drag-region>
     <div class="brand" data-tauri-drag-region>
@@ -60,7 +60,6 @@
         <span id="hand-count" title="Cards in your hand">0</span>
       </div>
       <button id="btn-log" type="button" aria-pressed="false"><i class="ic ic-history"></i> <span data-i18n="ui.log"></span></button>
-      <button id="btn-analysis" type="button" aria-pressed="true"><i class="ic ic-brain"></i> <span data-i18n="ui.analysis"></span></button>
       <div class="panel" id="log-panel">
         <h2 data-i18n="ui.log"></h2>
         <div id="log"></div>
@@ -96,22 +95,39 @@
       <h2 id="settings-title" data-i18n="ui.menu"></h2>
       <div class="menu-tabs" role="tablist">
         <button type="button" role="tab" data-mtab="settings"><i class="ic ic-settings"></i> <span data-i18n="ui.settings"></span></button>
-        <button type="button" role="tab" data-mtab="engine"><i class="ic ic-brain"></i> <span data-i18n="eng.title"></span></button>
+        <button type="button" role="tab" data-mtab="admin" id="mtab-admin" hidden><i class="ic ic-settings"></i> <span>Admin</span></button>
       </div>
-      <section class="set-sec" data-pane="engine">
-        <h3 id="eng-title" data-i18n="eng.title"></h3>
-        <div id="engine-box"></div>
+      <section class="set-sec" data-pane="admin">
+        <div class="adm-subtabs" role="tablist">
+          <button type="button" role="tab" data-asub="general">General</button>
+          <button type="button" role="tab" data-asub="users">Users</button>
+        </div>
+        <div id="admin-general">
+          <section class="adm-box">
+            <h3 id="eng-title" data-i18n="eng.title"></h3>
+            <div id="engine-box"></div>
+          </section>
+        </div>
+        <div id="admin-users" hidden>
+          <div id="admin-users-box"></div>
+        </div>
       </section>
-      <section class="set-sec" data-pane="settings">
-        <h3 data-i18n="ui.coach"></h3>
-        <label class="set-row"><span data-i18n="ui.rateMoves"></span><input type="checkbox" role="switch" id="opt-coach" checked></label>
-        <label class="set-row"><span data-i18n="ui.showHints"></span><input type="checkbox" role="switch" id="opt-hints" checked></label>
+      <!-- The Professor settings are removed. These two switches stay hidden and off. -->
+      <div hidden>
+        <input type="checkbox" id="opt-coach">
+        <input type="checkbox" id="opt-hints">
+      </div>
+      <section class="adm-box" data-pane="settings">
+        <h3>Gameplay</h3>
+        <label class="set-row"><span>Show my Prize cards face up</span><input type="checkbox" role="switch" id="opt-showmyprizes"></label>
+        <label class="set-row"><span>Show the opponent's Prize cards face up</span><input type="checkbox" role="switch" id="opt-showoppprizes"></label>
+        <label class="set-row"><span>Show the opponent's hand face up</span><input type="checkbox" role="switch" id="opt-showopphand"></label>
       </section>
-      <section class="set-sec" data-pane="settings">
+      <section class="adm-box" data-pane="settings">
         <h3 data-i18n="ui.display"></h3>
         <label class="set-row"><span data-i18n="ui.animate"></span><input type="checkbox" role="switch" id="opt-anim" checked></label>
         <label class="set-row"><span data-i18n="ui.evoAnim"></span><input type="checkbox" role="switch" id="opt-evo" checked></label>
-          <label class="set-row"><span data-i18n="ui.oppCardShow"></span><input type="checkbox" role="switch" id="opt-oppcard" checked></label>
+        <label class="set-row"><span>Show feature card animations (prize draw, Supporter played, etc.)</span><input type="checkbox" role="switch" id="opt-oppcard" checked></label>
       </section>
     </div>
   </div>
@@ -120,7 +136,16 @@
 
   <div id="start" class="overlay start-screen">
     <div class="app-drag" data-tauri-drag-region></div>
+    <div class="home-tools">
+      <button id="btn-home-settings" class="icon-btn" data-i18n-title="ui.menu" data-i18n-aria="ui.menu" title="Settings" aria-label="Settings"><i class="ic ic-menu"></i></button>
+      <button id="btn-home-full" class="icon-btn" title="Full screen" aria-label="Full screen"><i class="ic ic-maximize"></i></button>
+    </div>
     <div class="start-wrap">
+      <nav class="home-nav">
+        <b class="home-brand">Ninja Drake Academy</b>
+        <div class="home-tabs"><a href="/" class="on">Play</a><a href="/decks.html">Decks</a><a href="/pool.html">Cards</a></div>
+        <div class="home-account" id="account"><button class="pp-link" id="btn-login">Log in</button></div>
+      </nav>
       <header class="start-hero">
         <img class="set-logo" src="img/set-logo.png" alt="Pokémon Trading Card Game">
         <div class="hero-text">
@@ -128,6 +153,16 @@
           <p data-i18n-html="ui.welcomeText"></p>
         </div>
       </header>
+      <section id="play-panel" class="play-panel">
+        <div class="pp-deck" id="pp-deck"></div>
+        <div class="pp-modes">
+          <button class="pp-mode main" id="btn-vs-ai"><b>vs Gary</b><small>Play the AI</small></button>
+          <button class="pp-mode" id="btn-vs-self"><b>vs Myself</b><small>Play both sides</small></button>
+          <button class="pp-mode" id="btn-host"><b>Host room</b><small>Get a code for a friend</small></button>
+          <button class="pp-mode" id="btn-join"><b>Join with code</b><small>Play a friend's room</small></button>
+          <p class="pp-room" id="pp-room" hidden></p>
+        </div>
+      </section>
       <div id="deck-choices"></div>
       <p class="legal" data-i18n="ui.footer"></p>
     </div>

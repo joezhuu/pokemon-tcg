@@ -1,0 +1,157 @@
+// Imported decks, kept in tcg.db (db.js), each one bound to the user who saved it.
+// A deck list is pasted in PTCG Live form ("4 Dragapult ex TWM 130"); each line is matched to a card the game
+// already knows (a card in one of the built-in decks), because only those cards have their rules written.
+import { readFile, readdir } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { approvedCards } from './cardreview.js';
+import { db, now } from './db.js';
+
+const ROOT = import.meta.dirname;
+const DECK_DIR = join(ROOT, 'public', 'data', 'decks');
+const MAX_DECKS = 500;
+
+// ---------------------------------------------------------------- the card pool
+// name key -> [{ card, standard, modern }], built once from every built-in deck file.
+let pool = null;
+const norm = (s) => String(s).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'")
+  .toLowerCase().replace(/\s+/g, ' ').trim();
+const ENERGY_SYMBOL = { G: 'grass', R: 'fire', W: 'water', L: 'lightning', P: 'psychic', F: 'fighting', D: 'darkness', M: 'metal', C: 'colorless', Y: 'fairy' };
+// "Basic {R} Energy", "Fire Energy", "Basic Fire Energy" all mean the same card.
+function nameKey(name) {
+  let n = norm(name).replace(/\{([a-z])\}/g, (_, s) => ENERGY_SYMBOL[s.toUpperCase()] || s);
+  const m = n.match(/^(?:basic )?(grass|fire|water|lightning|psychic|fighting|darkness|metal|fairy) energy$/);
+  if (m) n = `basic ${m[1]} energy`;
+  return n;
+}
+
+async function loadPool() {
+  if (pool) return pool;
+  const index = JSON.parse(await readFile(join(DECK_DIR, 'index.json'), 'utf8'));
+  const info = {};
+  for (const k of index.decks || []) info[k] = { modern: false, standard: false };
+  for (const s of index.modern || []) info[s.key] = { modern: true, standard: !!s.standard };
+  const byName = new Map();
+  for (const key of await readdir(DECK_DIR)) {
+    const file = join(DECK_DIR, key, 'cards.json');
+    if (!existsSync(file)) continue;
+    const deck = JSON.parse(await readFile(file, 'utf8'));
+    const { modern = deck.format === 'modern', standard = false } = info[key] || {};
+    for (const c of deck.cards) {
+      const k = nameKey(c.name);
+      const list = byName.get(k) || [];
+      const have = list.find((x) => x.card.id === c.id);
+      if (have) { have.standard ||= standard; have.modern ||= modern; continue; }
+      const { count, ...card } = c;
+      list.push({ card, standard, modern });
+      byName.set(k, list);
+    }
+  }
+  // Cards the AI made and the owner approved (cardreview.js). A built-in printing wins over them.
+  for (const card of await approvedCards()) {
+    const k = nameKey(card.name);
+    const list = byName.get(k) || [];
+    if (!list.some((x) => x.card.id === card.id)) list.push({ card, standard: true, modern: true });
+    byName.set(k, list);
+  }
+  pool = byName;
+  return pool;
+}
+// A card was approved: build the pool again on the next import.
+export function resetPool() { pool = null; }
+
+// ---------------------------------------------------------------- parsing a pasted list
+const SECTION = /^(pok[eé]mon|trainer|energy)s?\s*[:：]?\s*\d*\s*$/i;
+const LINE = /^\s*(\d{1,2})\s*x?\s+(.+?)(?:\s+([A-Za-z][A-Za-z0-9-]{1,7})\s+([A-Za-z]{0,4}\d{1,4}[a-z]?))?\s*$/;
+
+export async function parseList(text) {
+  const p = await loadPool();
+  const lines = String(text).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const found = [], missing = [], notes = [];
+  for (const line of lines) {
+    if (SECTION.test(line) || /^total cards/i.test(line)) continue;
+    const m = line.match(LINE);
+    if (!m) { notes.push(`Skipped a line I could not read: "${line.slice(0, 80)}"`); continue; }
+    const count = +m[1], name = m[2], number = m[4] ? String(m[4]).replace(/^[A-Za-z]+/, '') : '';
+    const list = p.get(nameKey(name));
+    if (!list?.length) { missing.push({ count, name, set: m[3] || '', number }); continue; }
+    // Same name in several sets: prefer the printing with the same number, then a Standard one.
+    const pick = list.find((x) => number && x.card.id.split('-').pop() === number)
+      || list.find((x) => x.standard) || list[0];
+    const prev = found.find((f) => f.card.id === pick.card.id);
+    if (prev) prev.count += count; else found.push({ count, card: pick.card, standard: pick.standard, modern: pick.modern });
+  }
+  return { found, missing, notes };
+}
+
+// The deck rules: 60 cards, at most 4 with the same name (Basic Energy excepted), at least one Basic Pokémon.
+export function checkDeck(found) {
+  const problems = [];
+  const total = found.reduce((a, f) => a + f.count, 0);
+  if (total !== 60) problems.push(`The deck has ${total} cards; it needs exactly 60.`);
+  const byName = {};
+  for (const f of found) {
+    if (f.card.kind === 'energy' && /^basic /i.test(nameKey(f.card.name))) continue;
+    byName[f.card.name] = (byName[f.card.name] || 0) + f.count;
+  }
+  for (const [n, c] of Object.entries(byName)) if (c > 4) problems.push(`${n}: ${c} copies; at most 4 are allowed.`);
+  if (!found.some((f) => f.card.kind === 'pokemon' && (f.card.stage === 0 || /basic/i.test(String(f.card.stage))))) problems.push('The deck needs at least one Basic Pokémon.');
+  return problems;
+}
+
+// ---------------------------------------------------------------- the store (tcg.db, one row per deck)
+// A deck belongs to the user who saved it. Anyone who knows its key can load it (a friend in a room plays
+// against it), but only its owner sees it in the list or can delete it.
+function summary(d) {
+  const counts = { pokemon: 0, trainer: 0, energy: 0 };
+  for (const c of d.cards) counts[c.kind] = (counts[c.kind] || 0) + c.count;
+  const pokes = d.cards.filter((c) => c.kind === 'pokemon').sort((a, b) => b.count - a.count || (b.hp || 0) - (a.hp || 0));
+  const types = [...new Set(pokes.map((c) => c.type).filter(Boolean))].slice(0, 3);
+  const featured = pokes.slice(0, 3).map((c) => ({ id: c.id, img: c.img }));
+  return { key: d.key, name: d.name, author: d.author, created: d.created, format: d.format, standard: d.standard, types, featured, counts, list: d.list };
+}
+const fromRow = (r) => r && ({ key: r.key, name: r.name, author: r.author, created: r.created, format: r.format, standard: !!r.standard, cards: JSON.parse(r.cards), list: r.list, user_id: r.user_id });
+const SELECT = 'SELECT d.*, u.name AS author FROM decks d JOIN users u ON u.id = d.user_id';
+
+export async function listDecks(user) {
+  if (!user) return [];
+  return db.prepare(`${SELECT} WHERE d.user_id = ? ORDER BY d.created`).all(user.id).map((r) => summary(fromRow(r)));
+}
+
+export async function getDeck(key) {
+  const d = fromRow(db.prepare(`${SELECT} WHERE d.key = ?`).get(key));
+  if (!d) return null;
+  const sm = summary(d);
+  return { name: d.name, group: 'mine', format: d.format, types: sm.types.length ? sm.types : ['Colorless'], featured: sm.featured.map((f) => f.id), cards: d.cards };
+}
+// The deck's summary (for a friend's screen in a room).
+export async function deckInfo(key) {
+  const d = fromRow(db.prepare(`${SELECT} WHERE d.key = ?`).get(key));
+  return d ? summary(d) : null;
+}
+
+const clean = (s, max) => String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, max);
+
+export async function saveDeck({ name, text }, user) {
+  name = clean(name, 40);
+  if (!name) return { error: 'Give the deck a name.' };
+  if (typeof text !== 'string' || text.length > 20000) return { error: 'Paste a deck list.' };
+  const { found, missing, notes } = await parseList(text);
+  const problems = checkDeck(found);
+  if (missing.length || problems.length) return { error: 'The deck cannot be saved yet.', missing, problems, notes };
+  if (db.prepare('SELECT COUNT(*) AS n FROM decks WHERE user_id = ?').get(user.id).n >= MAX_DECKS) return { error: 'You have too many decks. Delete one first.' };
+  const modern = found.some((f) => f.modern);
+  const deck = {
+    key: 'u-' + randomBytes(5).toString('hex'), name, author: user.name, created: now(),
+    format: modern ? 'modern' : 'classic', standard: modern && found.every((f) => f.standard || f.card.kind === 'energy'),
+    cards: found.map((f) => ({ ...f.card, count: f.count })), list: text.trim(),
+  };
+  db.prepare('INSERT INTO decks (key, user_id, name, format, standard, cards, list, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(deck.key, user.id, deck.name, deck.format, deck.standard ? 1 : 0, JSON.stringify(deck.cards), deck.list, deck.created);
+  return { deck: summary(deck), notes };
+}
+
+export async function deleteDeck(key, user) {
+  return db.prepare('DELETE FROM decks WHERE key = ? AND user_id = ?').run(key, user.id).changes > 0;
+}
