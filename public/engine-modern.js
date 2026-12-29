@@ -766,6 +766,12 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         p.discard.push(...a.energy.splice(0)); // Riotous Blasting
         bonus += fx.optionalDiscardAllBonus;
       }
+      if (fx.discardHandEnergyOrFail) { // Infernal Slash: discard N basic Energy of the type from the hand, or the attack does nothing
+        const { type, n } = fx.discardHandEnergyOrFail;
+        const have = p.hand.filter((y) => basicEnergy(y) && y.energyType === type);
+        if (have.length < n) { this.plog(p, 'log.attackFails', { atk: atk.name }); return -1e9; }
+        for (const y of have.slice(0, n)) p.discard.push(this.takeFromHand(p, y));
+      }
       if (fx.millTimes) { // Hammer-lanche: discard the top N cards, damage for each basic Energy of the type among them
         const out = p.deck.splice(-Math.min(fx.millTimes.n, p.deck.length));
         p.discard.push(...out);

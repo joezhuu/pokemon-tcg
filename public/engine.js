@@ -455,7 +455,8 @@ export class Game {
           for (const m of mons) {
             // Giovanni lets one of his Pokémon evolve on the turn it was played (even on your first turn).
             const gio = p.flags.giovanni === m.id;
-            if (m.name === c.evolvesFrom && (gio || (this.turn > 2 && m.playedTurn < this.turn)) && once('evo' + c.name + m.id))
+            const forest = this.modern && this.stadiumIs('forestOfVitality') && m.card.type === 'Grass' && c.type === 'Grass'; // Forest of Vitality
+            if (m.name === c.evolvesFrom && (gio || (this.turn > 2 && (m.playedTurn < this.turn || forest))) && once('evo' + c.name + m.id))
               add('evolve', lbl('evolve', { from: m.name, s: this.slot(p, m), to: c.name }),
                 `Evolve ${m.name} (${this.slotEn(p, m)}) into ${c.name}: max HP ${m.maxHp} → ${c.hp}, keeps damage and Energy, removes Special Conditions. New attacks: ${attacksEn(c)}.`, { card: c, target: m });
           }

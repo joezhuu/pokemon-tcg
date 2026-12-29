@@ -34,7 +34,10 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
       return dmg;
     },
     // Luminous Barrier: no damage or effects from attacks of Pokémon-GX / EX.
-    smBarrier(a, d) { return d.card.powerKind === 'luminousBarrier' && this.powerOn(d) && isGXorEX(a.card); },
+    smBarrier(a, d) {
+      if (d.effects.mischief?.expires >= this.turn && a?.card.tags?.includes('ex')) return true; // Acerola's Mischief
+      return d.card.powerKind === 'luminousBarrier' && this.powerOn(d) && isGXorEX(a.card);
+    },
     // The Weakness that applies: Perplexing Eyes changes it, Weakness Policy and Altar of the Sunne remove it.
     weaknessOf(d) {
       if (d.tools.some((t) => t.card.tool === 'weaknessPolicy')) return null;

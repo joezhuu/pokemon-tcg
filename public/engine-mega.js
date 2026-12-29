@@ -27,6 +27,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       let cut = 0;
       if (d.card.powerKind === 'diamondCoat') cut += 30;
       if (tool(d, 'customVest') && !isMega(d.card) && a && isMega(a.card)) cut += 60; // Custom Vest
+      if (q && q.until.ironDefender >= this.turn && q !== this.current && d.card.type === 'Metal') cut += 30; // Iron Defender
       const steven = d.name.startsWith("Steven's");
       if (steven && q?.bench.some((x) => x.card.powerKind === 'stonePalace')) cut += 30;
       if (steven && this.stadiumIs('graniteCave')) cut += 30;
@@ -376,6 +377,11 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         case 'dawn': if (once('dawn')) T('dawn', {}, 'take a Basic, a Stage 1 and a Stage 2 Pokémon from your deck.'); break;
         case 'grimsleysMove': if (this.turn > 2 && p.bench.length < MAX_BENCH && p.deck.length && once('grim')) T('grimsleysMove', {}, 'look at the top 7 cards of your deck and put a Basic Darkness Pokémon from them onto your Bench.'); break;
         case 'wondrousPatch': if (p.bench.some((x) => x.card.type === 'Psychic') && p.discard.some(ofType('Psychic')) && once('patch')) T('wondrousPatch', {}, 'attach a basic Psychic Energy from your discard pile to one of your Benched Psychic Pokémon.'); break;
+        case 'acerolasMischief': if (o.prizes.length <= 2) for (const m of mons) if (once('mischief' + m.id)) T('acerolasMischief', { m: m.name }, `${monEn(m)} is safe from damage and effects of attacks by the opponent's PokAcmon ex during their next turn.`, { target: m }); break;
+        case 'ironDefender': if (!(p.until.ironDefender >= this.turn + 1) && once('irondef')) T('ironDefender', {}, "your Metal PokAcmon take 30 less damage from attacks during the opponent's next turn."); break;
+        case 'ltSurgesBargain': if (once('surge')) T('ltSurgesBargain', {}, 'ask the opponent: each player takes a Prize card, or you draw 4 cards.'); break;
+        case 'repel': if (o.bench.length && once('repel')) T('repel', {}, 'your opponent switches their Active PokAcmon with a Benched one (they choose).'); break;
+        case 'strangeTimepiece': for (const m of mons) if (m.stack.length > 1 && m.card.type === 'Psychic' && once('timepiece' + m.id)) T('strangeTimepiece', { m: m.name }, `devolve ${monEn(m)}: its Evolution cards go back to your hand.`, { target: m }); break;
         case 'emceesHype': if (p.deck.length && once('emcee')) T('emceesHype', {}, `draw ${o.prizes.length <= 3 ? 4 : 2} cards.`); break;
         case 'grisham': if (this.players.some((q) => this.allMons(q).some((x) => x.damage)) && once('grisham')) T('grisham', {}, "heal 50 damage from each PokAcmon (both yours and your opponent's)."); break;
         case 'tastyRiceBall': if (p.active?.damage && once('rice')) T('tastyRiceBall', { m: p.active.name }, `heal ${30 * (1 + p.discard.filter((x) => x.name === c.name).length)} damage from your Active ${p.active.name}.`); break;
@@ -477,6 +483,28 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
           break;
         }
         case 'wondrousPatch': await this.attachFromDiscard(p, p.bench.filter((x) => x.card.type === 'Psychic'), 1, ofType('Psychic'), c.name); break;
+        case 'acerolasMischief': m.effects.mischief = { expires: this.turn + 1, src: 'ability' }; this.log('log.mischief', { m: m.name }, 'status'); break; // stays if it moves (src)
+        case 'ironDefender': p.until.ironDefender = this.turn + 1; this.plog(p, 'log.ironDefender'); break;
+        case 'ltSurgesBargain': {
+          // The opponent decides (a bot agrees when it is ahead or even on Prize cards).
+          const yes = await this.yesNo(o, 'prompt.q.surgeBargain', { c: C(c) }, `${C(c).$card.name}: may each player take a Prize card? (No: your opponent draws 4 cards.)`, o.prizes.length <= p.prizes.length ? 1 : -1);
+          if (yes) { for (const q of [p, o]) if (q.prizes.length) await this.takePrize(q); }
+          else L('drew', { n: this.draw(p, 4) });
+          break;
+        }
+        case 'repel': {
+          const t = await this.pickMon(o, 'whirlwind', o.bench, 'prompt.q.repelOpp', { c: C(c) }, 'Your opponent played Repel: choose which of your Benched PokAcmon becomes Active.', (x) => x.hpLeft / 10);
+          this.swapActive(o, t);
+          this.plog(o, 'log.t.switched', { m: o.active.name });
+          break;
+        }
+        case 'strangeTimepiece': {
+          const n = m.stack.length - 1 === 1 ? 1 : await this.pickNumber(p, 'drawN', m.stack.length - 1, 'prompt.q.devolveHowMany', { c: C(c), m: m.name }, `How many Evolution cards do you take off ${m.name}?`, (k) => k);
+          for (let k = 0; k < Math.max(1, n); k++) { const top = m.stack.pop(); p.hand.push(top); this.log('log.devolved', { m: top.name, to: m.name }, 'status'); }
+          m.status = {};
+          m.playedTurn = this.turn; // it can't evolve this turn
+          break;
+        }
         case 'emceesHype': L('drew', { n: this.draw(p, o.prizes.length <= 3 ? 4 : 2) }); break;
         case 'grisham': for (const q of this.players) for (const x of this.allMons(q)) await this.heal(x, 50); break;
         case 'tastyRiceBall': {
