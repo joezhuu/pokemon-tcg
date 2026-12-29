@@ -150,6 +150,10 @@ export class Game {
       });
     }
     if (this.modern && m.card.powerKind === 'rotoMotor') own = own.map((a) => ({ ...a, cost: this.smAttackCost(m, a.cost) }));
+    if (this.modern && m.card.powerKind === 'incarnateSolidarity' && this.powerOn(m)) { // Tornadus, Thundurus, Landorus and Enamorus in play: no Colorless in costs
+      const q = this.ownerOf(m), names = q ? this.allMons(q).map((x) => x.name) : [];
+      if (['Tornadus', 'Thundurus', 'Landorus', 'Enamorus'].every((n) => names.includes(n))) own = own.map((a) => ({ ...a, cost: a.cost.filter((t) => t !== 'Colorless') }));
+    }
     if (m.card.powerKind !== 'psylink' || !this.powerOn(m)) return own;
     const q = this.ownerOf(m), seen = new Set(own.map((a) => a.name));
     const extra = (q ? this.allMons(q) : []).filter((x) => x !== m && x.card.type === 'Psychic')
@@ -487,11 +491,13 @@ export class Game {
     const d = o.active;
     const blockedBy = a?.effects.noAttack;
     const modernBlock = a && (a.effects.cooldownAll || a.effects.noAttackAll ||
-      (a.card.powerKind === 'powerSaver' && this.allMons(p).filter((x) => x.name.startsWith("Team Rocket's")).length < 4));
+      (a.card.powerKind === 'powerSaver' && this.allMons(p).filter((x) => x.name.startsWith("Team Rocket's")).length < 4) ||
+      (a.card.powerKind === 'restrictedActivation' && this.powerOn(a) && p.hand.length < 10)); // Restricted Activation: 10+ cards in hand
     if (a && (this.turn !== 1 || this.attacksOf(a).some((x) => x.fx.firstTurnOk)) && !a.status.asleep && !a.status.paralyzed && !(blockedBy && blockedBy.target === d?.id) && !modernBlock)
       this.attacksOf(a).forEach((atk, i) => {
         const fx = atk.fx;
         if (this.turn === 1 && !fx.firstTurnOk) return; // Thunder-Clad: the only attack allowed on the first turn
+        if (fx.notIfUsedLastTurn && p.until.lastAtk?.name === atk.name && p.until.lastAtk.turn === this.turn - 2) return; // Chaos Crawler: any of your PokAcmon
         if (!canPay(a.payTypes, atk.cost)) return;
         if (fx.needsDefAsleep && !d.status.asleep) return;
         if (fx.oncePerPlay && a.used[atk.name]) return;
@@ -774,7 +780,9 @@ export class Game {
       if (fx.plusOppBench) base += fx.plusOppBench * (foe ? foe.bench.length : 0);
       if (fx.plusOppAbility) base += fx.plusOppAbility * (foe ? this.allMons(foe).filter((x) => x.card.power?.ability).length : 0); // Punishing Needles
       if (fx.rewarm) base = fx.rewarm.n * (me ? me.discard.filter((x) => x.kind === 'energy' && !x.special && x.energyType === fx.rewarm.type).length : 0); // Rewarm
-      if (fx.bugOut) base = 0; // Bug Out: the damage comes from the reveal (modernPreDamage)
+      if (fx.bugOut) base = 0;
+      if (fx.timesOppEnergyAll) base = fx.timesOppEnergyAll * (foe ? this.allMons(foe).reduce((t, x) => t + x.energyTypes.length, 0) : 0); // Energy Crush
+      if (fx.bonusIfStadiumName && this.stadium?.card.name.includes(fx.bonusIfStadiumName.name)) base += fx.bonusIfStadiumName.n; // Brutal Lands ("Legendary") // Bug Out: the damage comes from the reveal (modernPreDamage)
       if (fx.plusAllBench) base += fx.plusAllBench * this.players.reduce((t, q) => t + q.bench.length, 0);
       if (fx.plusTypeEnergyAll && me) base += fx.plusTypeEnergyAll.n * this.allMons(me).reduce((t, x) => t + x.energyTypes.filter((y) => isType(y, fx.plusTypeEnergyAll.type)).length, 0);
       if (fx.timesAttachedNameAll) base = fx.timesAttachedNameAll.n * (me ? this.allMons(me).reduce((t, x) => t + x.energy.filter((en) => en.name === fx.timesAttachedNameAll.name).length, 0) : 0);
