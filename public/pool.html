@@ -12,6 +12,8 @@
     .top-tabs a:hover { color: #fff; background: rgba(255,255,255,.08); }
     .top-tabs a.on { color: #1d2a4d; background: #ffcb05; }
     input, select { font: inherit; padding: 7px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.2); background: #0f1c40; color: #fff; }
+    .std-check { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; padding: 0 8px; }
+    .std-check input { padding: 0; }
     input { min-width: 240px; }
     #count { color: rgba(255,255,255,.6); font-size: 14px; margin-left: auto; }
     main { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; padding: 20px; }
@@ -53,6 +55,7 @@
       <option value="">All</option>
     </select>
     <select id="set"><option value="">All sets</option></select>
+    <label class="std-check"><input type="checkbox" id="std" checked> Standard</label>
     <select id="status" class="admin-only">
       <option value="">All cards</option>
       <option value="waiting">Waiting for approval</option>
@@ -82,6 +85,7 @@
     const langSel = document.getElementById('lang');
     const setSel = document.getElementById('set');
     const statusSel = document.getElementById('status');
+const stdSel = document.getElementById('std');
     const big = document.getElementById('big');
     let isAdmin = false;
     let timer = null;
@@ -113,7 +117,7 @@
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
     async function loadSets() {
-      const sets = await (await fetch('/api/cards/sets?lang=' + encodeURIComponent(langSel.value))).json();
+      const sets = await (await fetch('/api/cards/sets?lang=' + encodeURIComponent(langSel.value) + '&standard=' + (stdSel.checked ? '1' : '0'))).json();
       const keep = setSel.value;
       setSel.innerHTML = '<option value="">All sets</option>' + sets.map((s) =>
         '<option value="' + esc(s.code) + '">' + esc(s.code) + ' · ' + esc(s.name || '') + ' (' + esc(s.lang) + ')</option>').join('');
@@ -122,7 +126,8 @@
     async function load() {
       const q = document.getElementById('q').value.trim();
       const params = 'q=' + encodeURIComponent(q) + '&set=' + encodeURIComponent(setSel.value)
-        + '&lang=' + encodeURIComponent(langSel.value) + '&status=' + encodeURIComponent(isAdmin ? statusSel.value : '');
+        + '&lang=' + encodeURIComponent(langSel.value) + '&status=' + encodeURIComponent(isAdmin ? statusSel.value : '')
+    + '&standard=' + (stdSel.checked ? '1' : '0');
       const res = await fetch('/api/cards?' + params);
       const rows = res.ok ? await res.json() : [];
       count.textContent = rows.length + (rows.length === 300 ? '+' : '') + ' cards';
@@ -182,6 +187,7 @@
     document.getElementById('q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(load, 250); });
     setSel.addEventListener('change', load);
     statusSel.addEventListener('change', load);
+stdSel.addEventListener('change', async () => { setSel.value = ''; await loadSets(); load(); });
     langSel.addEventListener('change', async () => { setSel.value = ''; await loadSets(); load(); });
     (async () => {
       try {

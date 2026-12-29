@@ -295,10 +295,12 @@ const server = createServer(async (req, res) => {
   // EN: English prints. JP: Japanese prints that have no English version (no English print to link to).
   // All: English prints, plus Japanese prints with no English version.
   const langWhere = (lang) => (lang === 'EN' ? "c.lang = 'EN'" : lang === 'JP' ? "c.lang = 'JP' AND c.rules_id IS NULL" : "(c.lang = 'EN' OR c.rules_id IS NULL)");
+  // standard=1: only Standard-legal cards, and only the sets that have at least one of them.
+  const standardOnly = (url) => (url.searchParams.get('standard') === '1' ? ` AND ${decks.STANDARD_SQL}` : '');
   if (url.pathname === '/api/cards/sets' && req.method === 'GET') {
     const lang = (url.searchParams.get('lang') || '').toUpperCase();
     return send(res, 200, db.prepare(`SELECT DISTINCT c.set_code AS code, c.lang, c.set_name AS name, c.set_date AS date FROM cards c
-      WHERE ${langWhere(lang)} ORDER BY c.lang, c.set_date IS NULL, c.set_date DESC, c.set_code`).all());
+      WHERE ${langWhere(lang)}${standardOnly(url)} ORDER BY c.lang, c.set_date IS NULL, c.set_date DESC, c.set_code`).all());
   }
   // status=waiting: cards not approved yet (admins only).
   if (url.pathname === '/api/cards' && req.method === 'GET') {
@@ -314,7 +316,7 @@ const server = createServer(async (req, res) => {
         COALESCE(o.status, c.status) AS status, c.review_note,
         COALESCE(c.rules, o.rules) AS rules, COALESCE(c.code, o.code) AS code
       FROM cards c LEFT JOIN cards o ON o.id = c.rules_id
-      WHERE c.name LIKE ? AND (? = '' OR c.set_code = ?) AND ${langWhere(lang)} AND COALESCE(o.status, c.status) IN ${waiting}
+      WHERE c.name LIKE ? AND (? = '' OR c.set_code = ?) AND ${langWhere(lang)}${standardOnly(url)} AND COALESCE(o.status, c.status) IN ${waiting}
       ORDER BY c.lang, c.set_code, CAST(c.number AS INTEGER) LIMIT 300`).all(q, set, set);
     return send(res, 200, rows.map((r) => ({ ...r, pic: r.local_img || r.img, rules: isAdmin ? r.rules : undefined, code: isAdmin && r.code ? JSON.parse(r.code) : undefined })));
   }

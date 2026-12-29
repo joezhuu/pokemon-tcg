@@ -14,6 +14,11 @@ const MAX_DECKS = 500;
 
 // Standard: the regulation marks in standard-sets.json. A card is Standard-legal when its mark is listed.
 const STANDARD_MARKS = new Set(JSON.parse(readFileSync(join(ROOT, 'standard-sets.json'), 'utf8')).marks);
+// SQL for "Standard-legal card" on tcg.db rows (alias c): a listed mark, or a Basic Energy name.
+const BASIC_ENERGY_NAMES = ['Grass', 'Fire', 'Water', 'Lightning', 'Psychic', 'Fighting', 'Darkness', 'Metal', 'Fairy']
+  .flatMap((t) => [`${t} Energy`, `Basic ${t} Energy`]);
+export const STANDARD_SQL = `(c.reg_mark IN (${[...STANDARD_MARKS].map((m) => `'${m.replace(/'/g, '')}'`).join(',') || "''"})`
+  + ` OR c.name IN (${BASIC_ENERGY_NAMES.map((n) => `'${n}'`).join(',')}))`;
 // The built-in deck files use their own set codes (sv6 is tcg.db's TWM). Each built-in set is matched to the
 // tcg.db set that shares the most card names and numbers with it.
 let setMap = null;
