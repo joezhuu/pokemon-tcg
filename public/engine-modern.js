@@ -582,9 +582,24 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           }
         }
       }
+      // Excited Dive: used from the hand (with a Colorless Mega Evolution PokAcmon ex in play), it puts this PokAcmon onto the Bench.
+      const seen = new Set();
+      for (const c of p.hand)
+        if (c.powerKind === 'excitedDive' && !seen.has(c.name) && seen.add(c.name) && p.bench.length < MAX_BENCH && !p.flags['dive' + c.uid] &&
+          this.allMons(p).some((x) => x.card.tags?.includes('Mega') && x.card.type === 'Colorless'))
+          add('power', lbl('ability', { m: c.name, pw: c.power.name }), `Ability ${c.power.name} of ${c.name} (in your hand): put it onto your Bench. Once per turn.`, { card: c, pkind: 'excitedDive' });
     },
 
     async useAbility(p, act) {
+      if (act.pkind === 'excitedDive') {
+        const c = act.card;
+        p.flags['dive' + c.uid] = true;
+        this.plog(p, 'log.ability', { m: c.name, pw: c.power.name });
+        this.hooks.onBench?.({ p: p.idx, card: c });
+        p.bench.push(new Mon(this.takeFromHand(p, c), this.turn));
+        this.plog(p, 'log.bench', { c: C(c) });
+        return;
+      }
       const m = act.target, o = this.opp(p);
       const power = act.vstar ? m.tools.find((x) => x.card.power?.vstar).card.power : m.card.power;
       p.flags.powers[m.id] = true;

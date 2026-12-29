@@ -25,6 +25,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       const q = this.ownerOf(d);
       let cut = 0;
       if (d.card.powerKind === 'diamondCoat') cut += 30;
+      if (tool(d, 'customVest') && !isMega(d.card) && a && isMega(a.card)) cut += 60; // Custom Vest
       const steven = d.name.startsWith("Steven's");
       if (steven && q?.bench.some((x) => x.card.powerKind === 'stonePalace')) cut += 30;
       if (steven && this.stadiumIs('graniteCave')) cut += 30;
@@ -143,6 +144,15 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         if (p.flags.lastDitch) return true;
         const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.ttype === 'supporter'), 'prompt.q.searchSupporter', { c: m.card.power.name }, 'Choose a Supporter card from your deck.', { none: true, ai: (y) => (y.tkind === 'bossOrders' ? 3 : 1) });
         if (x) { p.flags.lastDitch = true; p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.ability', { m: m.name, pw: m.card.power.name }); }
+        return true;
+      }
+      if (k === 'rulersRoar') { // look at the top 4: attach a basic Energy to this PokAcmon; the rest goes to the bottom
+        if (!p.deck.length) return true;
+        const top = p.deck.splice(-Math.min(4, p.deck.length));
+        const en = await this.pickCard(p, 'search', top.filter(basicEnergy), 'prompt.q.searchEnergy', { c: m.card.power.name }, 'You may attach a basic Energy from the top 4 cards to this PokAcmon.', { look: top, none: true, ai: () => 1 });
+        if (en) { top.splice(top.indexOf(en), 1); await this.hooks.onAttach?.({ p: p.idx, mon: m.id, card: en }); m.energy.push(en); this.plog(p, 'log.ability', { m: m.name, pw: m.card.power.name }); }
+        shuffle(top);
+        p.deck.unshift(...top);
         return true;
       }
       if (k === 'flyingEntry') {
@@ -324,6 +334,8 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         case 'dawn': if (once('dawn')) T('dawn', {}, 'take a Basic, a Stage 1 and a Stage 2 Pokémon from your deck.'); break;
         case 'grimsleysMove': if (this.turn > 2 && p.bench.length < MAX_BENCH && p.deck.length && once('grim')) T('grimsleysMove', {}, 'look at the top 7 cards of your deck and put a Basic Darkness Pokémon from them onto your Bench.'); break;
         case 'wondrousPatch': if (p.bench.some((x) => x.card.type === 'Psychic') && p.discard.some(ofType('Psychic')) && once('patch')) T('wondrousPatch', {}, 'attach a basic Psychic Energy from your discard pile to one of your Benched Psychic Pokémon.'); break;
+        case 'aarune': if (once('aarune')) T('aarune', {}, 'take up to 3 Supporter and/or Stadium cards from your deck.'); break;
+        case 'adventureLantern': if (deckHas((x) => ofType('Fire')(x) || ofType('Lightning')(x)) && once('lantern')) T('adventureLantern', {}, 'take a basic Fire Energy and a basic Lightning Energy from your deck.'); break;
         case 'pokePad': if (deckHas((x) => x.kind === 'pokemon' && !x.ruleBox) && once('pad')) T('pokePad', {}, 'take a Pokémon without a Rule Box from your deck.'); break;
         case 'judge': if (once('judge')) T('judge', {}, 'both players shuffle their hands into their decks and draw 4 cards.'); break;
         case 'specialRedCard': if (o.prizes.length <= 3 && o.hand.length && once('src')) T('specialRedCard', {}, `the opponent puts their hand (${o.hand.length} cards) on the bottom of their deck and draws 3.`); break;
@@ -418,6 +430,24 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
           break;
         }
         case 'wondrousPatch': await this.attachFromDiscard(p, p.bench.filter((x) => x.card.type === 'Psychic'), 1, ofType('Psychic'), c.name); break;
+        case 'aarune': {
+          let n = 0;
+          for (let k = 0; k < 3; k++) {
+            const x = await take((y) => y.ttype === 'supporter' || y.ttype === 'stadium', 'prompt.q.searchAny', 'Choose a Supporter or Stadium card.', { none: true, ai: (y) => (y.ttype === 'supporter' ? 2 : 1) });
+            if (!x) break;
+            n++;
+          }
+          shuffle(p.deck);
+          L('gotN', { n });
+          break;
+        }
+        case 'adventureLantern': {
+          let n = 0;
+          for (const t of ['Fire', 'Lightning']) { const x = p.deck.find(ofType(t)); if (x) { p.hand.push(p.deck.splice(p.deck.indexOf(x), 1)[0]); n++; } }
+          shuffle(p.deck);
+          L('gotN', { n });
+          break;
+        }
         case 'pokePad': { const x = await take((y) => y.kind === 'pokemon' && !y.ruleBox, 'prompt.q.searchPokemon', 'Choose a Pokémon without a Rule Box.', { none: true }); shuffle(p.deck); if (x) L('got', { got: this.secret(p, C(x)) }); break; }
         case 'judge': for (const q of [p, o]) { this.shuffleHandIn(q); this.plog(q, 'log.t.newHand', { n: this.draw(q, 4) }); } break;
         case 'specialRedCard': { shuffle(o.hand); o.deck.unshift(...o.hand); o.hand = []; this.plog(o, 'log.t.newHand', { n: this.draw(o, 3) }); break; }
