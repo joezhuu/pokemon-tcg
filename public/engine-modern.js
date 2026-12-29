@@ -574,6 +574,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'quickSearch': if (usable(mon) && !p.flags.quickSearch && p.deck.length) A('search your deck for any card and put it into your hand. Once per turn.'); break;
             case 'restart': if (usable(mon) && p.hand.length < 3 && p.deck.length) A('draw until you have 3 cards in your hand. Once per turn.'); break;
             case 'solarTransfer': if ((p.flags.solar?.[mon.id] || 0) < 10 && this.allMons(p).length > 1 && this.allMons(p).some((x) => x.energy.some((en) => basicEnergy(en) && en.energyType === 'Grass'))) A('move a basic Grass Energy from one of your PokAcmon to another. As often as you like.'); break;
+            case 'lookForPrey': if (usable(mon) && o.hand.length && o.bench.length < MAX_BENCH) A("look at the opponent's hand and put a Basic PokAcmon with 70 HP or less from it onto their Bench. Once per turn."); break;
             case 'distortedFuture': if (usable(mon) && p.active === mon) A('the opponent shuffles their hand into their deck and draws 3 cards. Once per turn, only while Active.'); break;
             case 'ancientWing': if (usable(mon) && p.active === mon && this.allMons(o).some((x) => x.stack.length > 1 && !this.abilityImmune(x))) A("devolve one of the opponent's evolved PokAcmon: its top Evolution card goes to their hand. Once per turn, only while Active."); break;
             case 'healingLeaves': if (usable(mon) && p.active?.damage) A(`heal 20 damage from your Active ${p.active.name}. Once per turn.`); break;
@@ -692,6 +693,12 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           if (!from || !to) break;
           to.energy.push(...from.energy.splice(from.energy.findIndex(g), 1));
           this.log('log.energyMoved', { a: from.name, b: to.name, t: { $type: 'Grass' } });
+          break;
+        }
+        case 'lookForPrey': { // Mandibuzz: a Basic PokAcmon with 70 HP or less from the opponent's hand onto their Bench
+          this.plog(p, 'log.t.sawHand', { list: o.hand.map((x) => x.name).join(', ') || '-', c: power.name });
+          const x = await this.pickCard(p, 'search', o.hand.filter((y) => isBasic(y) && y.hp <= 70), 'prompt.q.darkInvitation', { c: power.name }, "Choose a Basic PokAcmon (70 HP or less) from the opponent's hand to put onto their Bench.", { look: o.hand, unique: false, ai: (y) => -y.hp });
+          if (x) { o.hand.splice(o.hand.indexOf(x), 1); o.bench.push(new Mon(x, this.turn)); this.plog(o, 'log.bench', { c: C(x) }); }
           break;
         }
         case 'distortedFuture': this.shuffleHandIn(o); this.plog(o, 'log.t.newHand', { n: this.draw(o, 3) }); break;

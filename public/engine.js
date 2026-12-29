@@ -888,6 +888,7 @@ export class Game {
     if (fx.spiral || (fx.lure && !fx.fixedBase)) return [0, 0]; // a lure with fixedBase (Drag Off, Suction Shock) hits the new Active
     if (fx.flipMulti) return [0, base * fx.flipMulti];
     if (fx.flipPerEnergy) return [0, base * a.energyTypes.length];
+    if (fx.flipPerTypeInPlay) return [0, base * (this.ownerOf(a) ? this.allMons(this.ownerOf(a)).filter((x) => x.card.type === fx.flipPerTypeInPlay).length : 0)];
     if (fx.flipUntilTails) return [0, base * 4];
     if (fx.flipFail || fx.flipAll || fx.riskyTails) return [0, base];
     if (fx.flipBonus) return [base, base + fx.flipBonus];
@@ -1662,7 +1663,7 @@ export class Game {
       for (let k = 0; k < n; k++) if (await this.flip('multi', { atk: atk.name, i: k + 1, n, so: heads }, [O('plus', { n: fx.waterPunch }), O('zero')])) heads++;
       base += fx.waterPunch * heads;
     }
-    const multi = fx.flipMulti || (fx.flipPerEnergy ? a.energyTypes.length : 0);
+    const multi = fx.flipMulti || (fx.flipPerEnergy ? a.energyTypes.length : 0) || (fx.flipPerTypeInPlay ? this.allMons(p).filter((x) => x.card.type === fx.flipPerTypeInPlay).length : 0); // Ruffians Attack: a coin per Darkness PokAcmon
     if (multi) {
       let heads = 0;
       for (let k = 0; k < multi; k++)
