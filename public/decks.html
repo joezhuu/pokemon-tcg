@@ -34,8 +34,7 @@
     .tile .counts b { margin-left: 4px; }
     .tile .counts b:first-child { margin-left: 0; }
     .cover-btn { font: inherit; font-weight: 700; padding: 7px 12px; border-radius: 8px; border: 1px solid #1d2a4d; background: #fff; color: #1d2a4d; cursor: pointer; }
-    .cover-row { display: flex; align-items: center; gap: 10px; margin: 8px 0 0; }
-    .cover-row small { color: #55607a; }
+    .cover-btn.set { background: #ffcb05; border-color: #ffcb05; }
     .cover-bg { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
     .cover-win { background: #fff; color: #1d2a4d; border-radius: 14px; padding: 18px; width: min(900px, 100%); max-height: 90vh; display: flex; flex-direction: column; }
     .cover-win h2 { margin: 0 0 4px; }
@@ -366,8 +365,7 @@
             <div id="b-lib" class="lib-grid"></div>
           </div>
           <div class="side">
-            <div class="side-head"><input id="b-name" maxlength="40" placeholder="Deck name" value="${esc(deck?.name || '')}"><span id="b-total" class="total-tag"></span></div>
-            <div class="cover-row"><button id="b-cover" class="cover-btn">Deck Cover</button><small id="b-cover-note"></small></div>
+            <div class="side-head"><input id="b-name" maxlength="40" placeholder="Deck name" value="${esc(deck?.name || '')}"><button id="b-cover" class="cover-btn">Deck Cover</button><span id="b-total" class="total-tag"></span></div>
             <div id="b-tabs" class="tabs"></div>
             <div id="b-list" class="deck-imgs"></div>
             <div id="b-msg" class="msg"></div>
@@ -381,7 +379,11 @@
 
         // Deck Cover: exactly 3 cards of the deck. Shown as three fanned pictures; none shows three card backs.
         let coverIds = (deck?.coverIds || []).slice();
-        const coverNote = () => { document.getElementById('b-cover-note').textContent = coverIds.length === 3 ? 'Cover set' : 'No cover: card backs'; };
+        const coverNote = () => {
+          const b = document.getElementById('b-cover');
+          b.classList.toggle('set', coverIds.length === 3);
+          b.title = coverIds.length === 3 ? 'Cover set: 3 cards' : 'No cover: card backs are shown';
+        };
         coverNote();
         document.getElementById('b-cover').onclick = () => openCoverPicker(state, byId, coverIds, (ids) => { coverIds = ids; coverNote(); });
 
