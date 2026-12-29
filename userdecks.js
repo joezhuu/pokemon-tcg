@@ -39,7 +39,14 @@ async function builtinToDbSet() {
       votes.set(set, m);
     }
   }
-  setMap = new Map([...votes].map(([set, m]) => [set, [...m.entries()].sort((a, b) => b[1] - a[1])[0][0]]));
+  // Only a clear match counts: most cards of the built-in set must be in one tcg.db set. A set tcg.db does not
+  // have gets no match, so a name and number that happen to exist in another set do not map to it.
+  setMap = new Map();
+  for (const [set, m] of votes) {
+    const [dbSet, n] = [...m.entries()].sort((a, b) => b[1] - a[1])[0];
+    const total = [...p.values()].flat().filter((x) => (x.card.set || String(x.card.id).slice(0, String(x.card.id).lastIndexOf('-'))) === set).length;
+    if (n >= 3 && n >= total / 2) setMap.set(set, dbSet);
+  }
   return setMap;
 }
 const markCache = new Map();
@@ -261,6 +268,12 @@ export async function poolCards() {
   }
   // Decks are Standard only: old-set cards are not offered.
   const standard = [];
-  for (const c of seen.values()) if (await isStandardCard(c)) standard.push(c);
+  const basicNames = new Set();
+  for (const c of seen.values()) {
+    if (!(await isStandardCard(c))) continue;
+    // Basic Energy prints are the same card: show one per name.
+    if (c.kind === 'energy' && BASIC_ENERGY.test(c.name)) { if (basicNames.has(c.name)) continue; basicNames.add(c.name); }
+    standard.push(c);
+  }
   return standard.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
