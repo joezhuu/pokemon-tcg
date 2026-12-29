@@ -36,6 +36,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
     // Luminous Barrier: no damage or effects from attacks of Pokémon-GX / EX.
     smBarrier(a, d) {
       if (d.effects.mischief?.expires >= this.turn && a?.card.tags?.includes('ex')) return true; // Acerola's Mischief
+      if (d.card.powerKind === 'soSubmerged' && this.powerOn(d) && this.ownerOf(d)?.bench.includes(d)) return true; // So Submerged (on the Bench)
       if (d.card.powerKind === 'mightyShell' && this.powerOn(d) && a?.energy.some((en) => en.special)) return true; // Mighty Shell (Carracosta)
       return d.card.powerKind === 'luminousBarrier' && this.powerOn(d) && isGXorEX(a.card);
     },

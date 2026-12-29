@@ -577,6 +577,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'quickSearch': if (usable(mon) && !p.flags.quickSearch && p.deck.length) A('search your deck for any card and put it into your hand. Once per turn.'); break;
             case 'restart': if (usable(mon) && p.hand.length < 3 && p.deck.length) A('draw until you have 3 cards in your hand. Once per turn.'); break;
             case 'solarTransfer': if ((p.flags.solar?.[mon.id] || 0) < 10 && this.allMons(p).length > 1 && this.allMons(p).some((x) => x.energy.some((en) => basicEnergy(en) && en.energyType === 'Grass'))) A('move a basic Grass Energy from one of your PokAcmon to another. As often as you like.'); break;
+            case 'goldenFlame': if (usable(mon) && handEnergy('Fire') && p.bench.some((x) => x.name.startsWith("Ethan's"))) A("attach up to 2 basic Fire Energy from your hand to one of your Benched Ethan's PokAcmon. Once per turn."); break;
             case 'bondedJourney': if (usable(mon) && p.deck.some((x) => x.name === "Ethan's Adventure")) A("take an Ethan's Adventure card from your deck. Once per turn."); break;
             case 'lookForPrey': if (usable(mon) && o.hand.length && o.bench.length < MAX_BENCH) A("look at the opponent's hand and put a Basic PokAcmon with 70 HP or less from it onto their Bench. Once per turn."); break;
             case 'distortedFuture': if (usable(mon) && p.active === mon) A('the opponent shuffles their hand into their deck and draws 3 cards. Once per turn, only while Active.'); break;
@@ -697,6 +698,15 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           if (!from || !to) break;
           to.energy.push(...from.energy.splice(from.energy.findIndex(g), 1));
           this.log('log.energyMoved', { a: from.name, b: to.name, t: { $type: 'Grass' } });
+          break;
+        }
+        case 'goldenFlame': {
+          const t = await this.pickMon(p, 'attachTo', p.bench.filter((x) => x.name.startsWith("Ethan's")), 'prompt.q.attachTo', { c: power.name }, "Attach Fire Energy to which Benched Ethan's PokAcmon?", (x) => x.card.attacks.length - x.energy.length * 0.3);
+          for (let k = 0; k < 2 && t; k++) {
+            const en = await this.pickCard(p, 'discard', p.hand.filter((y) => basicEnergy(y) && y.energyType === 'Fire'), 'prompt.q.energyFromHand', { c: power.name }, `You may attach a basic Fire Energy from your hand to ${t.name}.`, { of: 2, none: k > 0, unique: false, ai: () => 1 });
+            if (!en) break;
+            await this.attachHandCard(p, en, t);
+          }
           break;
         }
         case 'bondedJourney': { const x = p.deck.find((y) => y.name === "Ethan's Adventure"); if (x) { p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.t.got', { c: power.name, got: C(x) }); } shuffle(p.deck); break; }
@@ -872,7 +882,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.millTimes) { // Hammer-lanche: discard the top N cards, damage for each basic Energy of the type among them
         const out = p.deck.splice(-Math.min(fx.millTimes.n, p.deck.length));
         p.discard.push(...out);
-        const hit = out.filter((y) => basicEnergy(y) && y.energyType === fx.millTimes.type).length;
+        const hit = out.filter((y) => (fx.millTimes.prefix ? y.kind === 'pokemon' && y.name.startsWith(fx.millTimes.prefix) : basicEnergy(y) && y.energyType === fx.millTimes.type)).length; // prefix: Splashing Panic (Misty's PokAcmon)
         this.plog(p, 'log.milled', { n: out.length });
         bonus += fx.millTimes.per * hit;
       }
@@ -984,6 +994,17 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.scoopBench && p.bench.length) { // Happy Return: a Benched PokAcmon and its cards back to the hand
         const t = await this.pickMon(p, 'promote', p.bench, 'prompt.q.scoopBench', { c: atk.name }, 'Put which Benched PokAcmon (and its cards) into your hand?', (x) => x.damage - x.energy.length * 5);
         if (t) { p.hand.push(...this.removeFromPlay(p, t)); this.plog(p, 'log.toHand', { m: t.name }); }
+      }
+      if (fx.healOwnAll) for (const x of this.allMons(p)) await this.heal(x, fx.healOwnAll); // Shining Feathers
+      if (fx.searchPrefix) { // Swim Together: up to N PokAcmon whose name starts with the prefix
+        let n = 0;
+        for (let k = 0; k < fx.searchPrefix.n; k++) {
+          const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'pokemon' && y.name.startsWith(fx.searchPrefix.prefix)), 'prompt.q.searchPokemon', { c: atk.name }, 'Choose a PokAcmon from your deck.', { of: fx.searchPrefix.n, none: k > 0, ai: (y) => y.stage + 1 });
+          if (!x) break;
+          p.hand.push(this.searchDeck(p, x)); n++;
+        }
+        shuffle(p.deck);
+        this.plog(p, 'log.t.drewN', { n });
       }
       if (fx.healOwnBasics) for (const x of this.allMons(p).filter((y) => y.card.stage === 0)) await this.heal(x, fx.healOwnBasics); // Healing Wrapping
       if (fx.oppDiscardHand && o.hand.length) { // Tighten Up: the opponent chooses which cards to discard
