@@ -568,6 +568,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'quickSearch': if (usable(mon) && !p.flags.quickSearch && p.deck.length) A('search your deck for any card and put it into your hand. Once per turn.'); break;
             case 'restart': if (usable(mon) && p.hand.length < 3 && p.deck.length) A('draw until you have 3 cards in your hand. Once per turn.'); break;
             case 'solarTransfer': if ((p.flags.solar?.[mon.id] || 0) < 10 && this.allMons(p).length > 1 && this.allMons(p).some((x) => x.energy.some((en) => basicEnergy(en) && en.energyType === 'Grass'))) A('move a basic Grass Energy from one of your PokAcmon to another. As often as you like.'); break;
+            case 'runErrand': if (usable(mon) && !p.flags.runErrand && p.active === mon && p.deck.length) A('draw 2 cards. Once per turn, only while Active (only 1 Run Errand each turn).'); break;
             case 'deepSeaDraw': if (usable(mon) && p.deck.length) A('draw a card, then you may put a card from your hand on the bottom of your deck. Once per turn.'); break;
             case 'oceanicGain': if (usable(mon) && p.active === mon && mon.damage) A('heal 50 damage from this PokAcmon. Once per turn, only while Active.'); break;
             case 'clairvoyantSense': if (usable(mon) && p.bench.length && handEnergy('Psychic')) A('attach a basic Psychic Energy from your hand to one of your Benched Pokémon, then draw 2 cards. Once per turn.'); break;
@@ -665,6 +666,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           this.log('log.energyMoved', { a: from.name, b: to.name, t: { $type: 'Grass' } });
           break;
         }
+        case 'runErrand': p.flags.runErrand = true; this.plog(p, 'log.t.drewN', { n: this.draw(p, 2) }); break;
         case 'deepSeaDraw': {
           this.plog(p, 'log.t.drewN', { n: this.draw(p, 1) });
           const x = await this.pickCard(p, 'discard', p.hand, 'prompt.q.deepSeaBottom', { c: power.name }, 'You may put a card from your hand on the bottom of your deck.', { none: true, unique: false, ai: () => -2 });
@@ -795,6 +797,27 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       }
       if (fx.bonusIfKOLastTurn?.status && this.koLastTurn(p) && d && o.active === d && !this.effectsBlocked(d)) this.applyStatus(d, fx.bonusIfKOLastTurn.status);
       if (fx.noAttackIfBasic && d && this.allMons(o).includes(d) && d.card.stage === 0 && !this.effectsBlocked(d)) { d.effects.noAttackAll = { expires: this.turn + 1 }; this.log('log.noAttackAll', { m: d.name }, 'status'); }
+      if (fx.flipUntilTailsSearch && p.deck.length) { // All-You-Can-Grab: up to 1 card from the deck per heads
+        let heads = 0;
+        while (heads < 20 && (await this.flip('untilTails', { atk: atk.name, so: heads }, [{ key: 'coin.o.plusCard', params: {} }, { key: 'coin.o.stop', params: {} }]))) heads++;
+        let n = 0;
+        for (let k = 0; k < heads && p.deck.length; k++) {
+          const x = await this.pickCard(p, 'search', p.deck, 'prompt.q.searchAny', { c: atk.name }, 'Choose a card from your deck.', { of: heads, none: true, unique: false, ai: (y) => (y.ttype === 'supporter' ? 3 : y.kind === 'pokemon' && y.stage > 0 ? 2 : 1) });
+          if (!x) break;
+          p.hand.push(this.searchDeck(p, x)); n++;
+        }
+        shuffle(p.deck);
+        this.plog(p, 'log.t.drewN', { n });
+      }
+      if (fx.bothHeadsHealAll) { // Bellyful of Milk: 2 coins; both heads heal all damage from 1 of your PokAcmon
+        let heads = 0;
+        for (let k = 0; k < 2; k++) if (await this.flip('multi', { atk: atk.name, i: k + 1, n: 2, so: heads }, [{ key: 'coin.o.healAll', params: {} }, { key: 'coin.o.nothing', params: {} }])) heads++;
+        const hurt = this.allMons(p).filter((x) => x.damage);
+        if (heads === 2 && hurt.length) {
+          const t = await this.pickMon(p, 'heal', hurt, 'prompt.q.healWhich', { c: atk.name }, 'Heal all damage from which PokAcmon?', (x) => x.damage);
+          if (t) { const n = t.damage; t.damage = 0; this.log('log.heal', { m: t.name, n }, 'heal'); }
+        }
+      }
       if (fx.koIfCounters && d && o.active === d && d.counters === fx.koIfCounters && !this.effectsBlocked(d)) { d.damage = Math.max(d.damage, d.maxHp); this.log('log.terminalPeriod', { m: d.name }, 'dmg'); } // Terminal Period
       if (fx.discardFromOppHand && o.hand.length) { // Claw of Darkness: the opponent reveals their hand; discard 1 card from it
         const x = await this.pickCard(p, 'search', o.hand, 'prompt.q.oppHandDiscard', { c: atk.name }, "Choose a card from the opponent's hand to discard.", { look: o.hand, unique: false, ai: (y) => (y.ttype === 'supporter' ? 3 : y.kind === 'pokemon' && y.stage > 0 ? 2 : 1) });

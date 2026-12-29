@@ -103,6 +103,21 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       const m = p.active;
       if (!this.modern || !m || this.current !== p) return;
       m.effects.movedActive = { expires: this.turn }; // Gale Thrust
+      // Lustrous Assist (Latios): Mega Latias ex moved up from the Bench; move any Energy from the Bench to it.
+      const latios = m.name === 'Mega Latias ex' && !p.flags.lustrous && p.bench.find((x) => x.card.powerKind === 'lustrousAssist' && this.powerOn(x));
+      if (latios && p.bench.some((x) => x.energy.length) &&
+        (await this.yesNo(p, 'prompt.q.lustrousAssist', { c: latios.card.power.name }, `${latios.card.power.name}: move Energy from your Benched PokAcmon to ${m.name}?`, 1))) {
+        p.flags.lustrous = true;
+        this.plog(p, 'log.ability', { m: latios.name, pw: latios.card.power.name });
+        for (let k = 0; k < 30; k++) {
+          const pool = p.bench.flatMap((x) => x.energy);
+          const en = await this.pickCard(p, 'discard', pool, 'prompt.q.moveFrom', { c: latios.card.power.name }, `Move which Energy to ${m.name}? (Choose nothing to stop.)`, { none: k > 0, unique: false, ai: () => 1 });
+          if (!en) break;
+          const from = p.bench.find((x) => x.energy.includes(en));
+          m.energy.push(...from.energy.splice(from.energy.indexOf(en), 1));
+          this.log('log.energyMoved', { a: from.name, b: m.name, t: { $type: en.energyType } });
+        }
+      }
       // Fall Back to Reload (Clawitzer): it just moved to the Bench; attach up to 2 basic Water Energy from the hand to it.
       const back = this.movedToBench?.turn === this.turn ? this.movedToBench.m : null;
       this.movedToBench = null;
