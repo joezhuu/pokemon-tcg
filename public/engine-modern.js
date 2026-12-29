@@ -568,6 +568,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'quickSearch': if (usable(mon) && !p.flags.quickSearch && p.deck.length) A('search your deck for any card and put it into your hand. Once per turn.'); break;
             case 'restart': if (usable(mon) && p.hand.length < 3 && p.deck.length) A('draw until you have 3 cards in your hand. Once per turn.'); break;
             case 'solarTransfer': if ((p.flags.solar?.[mon.id] || 0) < 10 && this.allMons(p).length > 1 && this.allMons(p).some((x) => x.energy.some((en) => basicEnergy(en) && en.energyType === 'Grass'))) A('move a basic Grass Energy from one of your PokAcmon to another. As often as you like.'); break;
+            case 'stoneArms': if (usable(mon) && handEnergy('Fighting') && this.allMons(p).some((x) => x.card.type === 'Fighting')) A('attach a basic Fighting Energy from your hand to one of your Fighting PokAcmon. Once per turn.'); break;
             case 'excitedTurbo':
               if (handEnergy('Fire') && p.bench.some((x) => x.card.type === 'Fire') && this.allMons(p).some((x) => x.card.tags?.includes('Mega') && x.card.type === 'Fire'))
                 A('attach a basic Fire Energy from your hand to one of your Benched Fire PokAcmon (you have a Fire Mega ex in play). As often as you like.');
@@ -670,6 +671,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           this.log('log.energyMoved', { a: from.name, b: to.name, t: { $type: 'Grass' } });
           break;
         }
+        case 'stoneArms': await attachFromHand('Fighting', this.allMons(p).filter((x) => x.card.type === 'Fighting')); break;
         case 'excitedTurbo': {
           p.flags.powers[m.id] = false; // as often as you like
           await attachFromHand('Fire', p.bench.filter((x) => x.card.type === 'Fire'));
@@ -837,6 +839,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.discardFromOppHand && o.hand.length) { // Claw of Darkness: the opponent reveals their hand; discard 1 card from it
         const x = await this.pickCard(p, 'search', o.hand, 'prompt.q.oppHandDiscard', { c: atk.name }, "Choose a card from the opponent's hand to discard.", { look: o.hand, unique: false, ai: (y) => (y.ttype === 'supporter' ? 3 : y.kind === 'pokemon' && y.stage > 0 ? 2 : 1) });
         if (x) { o.discard.push(...o.hand.splice(o.hand.indexOf(x), 1)); this.plog(o, 'log.randomDiscard', { c: C(x) }); }
+      }
+      if (fx.flipUntilTailsMillOpp && o.deck.length) { // Wreak Havoc: the top card of the opponent's deck per heads
+        let heads = 0;
+        while (heads < 20 && (await this.flip('untilTails', { atk: atk.name, so: heads }, [{ key: 'coin.o.millOpp', params: {} }, { key: 'coin.o.stop', params: {} }]))) heads++;
+        if (heads) for (const x of o.deck.splice(-Math.min(heads, o.deck.length))) { o.discard.push(x); this.plog(o, 'log.milledCard', { c: C(x) }); }
       }
       if (fx.flipUntilTailsHandShuffle && o.hand.length) { // Horrifying Bite: a random card from the opponent's hand into their deck per heads
         let heads = 0;

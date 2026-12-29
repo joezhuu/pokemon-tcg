@@ -82,6 +82,7 @@ export class Mon {
     if (this.card.stage === 2 && liveGame?.stadiumIs('gravityMountain')) hp -= 30;
     if (this.tools.some((t) => t.card.tool === 'bigCharm')) hp += 30;
     if (this.card.type === 'Grass') hp += 20 * this.energy.filter((en) => en.special === 'growingGrass').length; // Growing Grass Energy
+    if (this.card.powerKind === 'tyranicallyGutsy' && this.energy.some((en) => en.special) && liveGame?.powerOn(this)) hp += 150; // Tyrannically Gutsy
     return hp;
   }
   get hpLeft() { return Math.max(0, this.maxHp - this.damage); }
@@ -794,6 +795,8 @@ export class Game {
       if (fx.timesTypesEnergyAll && me) base = fx.timesTypesEnergyAll.n * this.allMons(me).reduce((t, x) => t + x.energyTypes.filter((y) => fx.timesTypesEnergyAll.types.some((ty) => isType(y, ty))).length, 0); // Storm Emerald
       if (fx.timesOppBench) base = fx.timesOppBench * (foe ? foe.bench.length : 0); // Psychic Marionette
       if (fx.timesHandTypes) base = fx.timesHandTypes * (me ? new Set(me.hand.filter((x) => x.kind === 'pokemon').map((x) => x.type)).size : 0); // Colorful Whip: reveal them all
+      if (fx.bonusIfDiscardHas && me?.discard.some((x) => x.name === fx.bonusIfDiscardHas.name)) base += fx.bonusIfDiscardHas.n; // Solar Coiling
+      if (fx.timesHandNamed) base = fx.timesHandNamed.n * (me ? me.hand.filter((x) => fx.timesHandNamed.names.includes(x.name)).length : 0); // Weaponized Swords: reveal them all
       if (fx.bonusIfSelfHpLE && a.hpLeft <= fx.bonusIfSelfHpLE.max) base += fx.bonusIfSelfHpLE.n; // Retaliatory Claw
       if (fx.baseIfDamaged && d.damage > 0) base = fx.baseIfDamaged; // Huge Bite
       if (fx.minusDefEnergy) base = Math.max(0, base - fx.minusDefEnergy * d.energyTypes.length); // Windup Swing
