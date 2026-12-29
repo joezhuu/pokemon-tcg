@@ -864,6 +864,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const have = p.hand.filter((y) => basicEnergy(y) && y.energyType === type);
         if (have.length < n) { this.plog(p, 'log.attackFails', { atk: atk.name }); return -1e9; }
         for (const y of have.slice(0, n)) p.discard.push(this.takeFromHand(p, y));
+        const d = this.opp(p).active; // Hydra Breath: then Knock Out the opponent's Active
+        if (fx.koActiveAfter && d && !this.effectsBlocked(d)) { d.damage = Math.max(d.damage, d.maxHp); this.log('log.hydraBreath', { m: d.name }, 'dmg'); }
       }
       if (fx.millTimes) { // Hammer-lanche: discard the top N cards, damage for each basic Energy of the type among them
         const out = p.deck.splice(-Math.min(fx.millTimes.n, p.deck.length));
@@ -936,6 +938,23 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           await this.spread(a, [[to, n]], { counters: true });
           this.log('log.counters', { n: n / 10, list: to.name }, 'dmg');
         }
+      }
+      if (fx.peekOppPrize && o.prizes.length) { // Searching Eyes: look at 1 of the opponent's face-down Prize cards
+        const x = o.prizes[Math.floor(Math.random() * o.prizes.length)];
+        this.plog(p, 'log.peekPrize', { c: this.secret(p, C(x)) });
+      }
+      if (fx.drawBottom && p.deck.length) { // Upside-Down Draw: from the bottom of the deck
+        const got = p.deck.splice(0, Math.min(fx.drawBottom, p.deck.length));
+        p.hand.push(...got);
+        this.plog(p, 'log.t.drewN', { n: got.length });
+      }
+      if (fx.snipeSplit && this.allMons(o).length) { // Oil Salvo: choose N times (repeats allowed), damage each time, no W/R
+        const plan = new Map();
+        for (let k = 0; k < fx.snipeSplit.times; k++) {
+          const t = await this.pickMon(p, 'snipe', this.allMons(o), 'prompt.q.snipeSplit', { c: atk.name, k: k + 1, n: fx.snipeSplit.times }, `Choice ${k + 1} of ${fx.snipeSplit.times}: which of the opponent's PokAcmon takes ${fx.snipeSplit.n} damage?`, (x) => (x.hpLeft - (plan.get(x) || 0) <= fx.snipeSplit.n ? 50 : 0) + (x.card.prizes || 1) * 5 - (plan.get(x) || 0) / 100);
+          if (t) plan.set(t, (plan.get(t) || 0) + fx.snipeSplit.n);
+        }
+        if (plan.size) { await this.spread(a, [...plan]); this.log('log.benchSnipe', { n: fx.snipeSplit.n, list: [...plan.keys()].map((x) => x.name).join(', ') }, 'dmg'); }
       }
       if (fx.moveEnergyToBenchN && p.bench.length && this.allMons(p).includes(a) && a.energy.length) { // Jet Cyclone: N Energy to 1 Benched PokAcmon
         const t = await this.pickMon(p, 'sabrinaTo', p.bench, 'prompt.q.moveTo', { c: atk.name }, 'Move the Energy onto which Benched PokAcmon?', (x) => x.card.attacks.length - x.energy.length * 0.1);
