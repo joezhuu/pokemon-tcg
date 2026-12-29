@@ -66,6 +66,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       const by = this.koBy;
       if (by && isEx(by.card) && m.card.type === 'Darkness' && this.allMons(q).some((x) => x.card.powerKind === 'shadowyConcealment')) n = Math.max(0, n - 1);
       if (by && m.card.type === 'Colorless' && this.stadiumIs('legendarySummit')) n = Math.max(0, n - 1); // Legendary Summit: KO by an attack
+      if (by && isEx(by.card) && m.card.powerKind === 'fragileHusk' && this.powerOn(m)) return 0; // Fragile Husk
       return n + this.swshPrizeBonus(q, m);
     },
 
@@ -101,6 +102,19 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       const m = p.active;
       if (!this.modern || !m || this.current !== p) return;
       m.effects.movedActive = { expires: this.turn }; // Gale Thrust
+      // Fall Back to Reload (Clawitzer): it just moved to the Bench; attach up to 2 basic Water Energy from the hand to it.
+      const back = this.movedToBench?.turn === this.turn ? this.movedToBench.m : null;
+      this.movedToBench = null;
+      if (back && p.bench.includes(back) && back.card.powerKind === 'fallBackToReload' && this.powerOn(back) && !p.flags['reload' + back.id] && p.hand.some(ofType('Water'))) {
+        p.flags['reload' + back.id] = true;
+        let n = 0;
+        for (let k = 0; k < 2; k++) {
+          const en = await this.pickCard(p, 'discard', p.hand.filter(ofType('Water')), 'prompt.q.energyFromHand', { c: back.card.power.name }, `You may attach a basic Water Energy from your hand to ${back.name}.`, { of: 2, none: true, unique: false, ai: () => 1 });
+          if (!en) break;
+          await this.attachHandCard(p, en, back); n++;
+        }
+        if (n) this.plog(p, 'log.ability', { m: back.name, pw: back.card.power.name });
+      }
       await this.swshBecameActive(p, m); // Libero
       if (m.card.powerKind !== 'tachyonBits' || p.flags.tachyon) return;
       p.flags.tachyon = true;

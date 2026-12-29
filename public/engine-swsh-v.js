@@ -62,6 +62,11 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
     // ---------------- Energy ----------------
     // Attaching an Energy card from the hand: Old Cemetery puts 2 damage counters on a non-Psychic Pokémon.
     async oldCemetery(m) {
+      // Electrified Incisors (Pachirisu): 8 damage counters on the Defending PokAcmon for each Energy attached from the hand.
+      if (m.effects.incisors && m.effects.incisors.expires >= this.turn) {
+        await this.spread(null, [[m, 80]], { counters: true });
+        this.log('log.counters', { n: 8, list: m.name }, 'dmg');
+      }
       if (!this.stadiumIs('oldCemetery') || m.card.type === 'Psychic') return;
       await this.spread(null, [[m, 20]], { counters: true });
       this.log('log.counters', { n: 2, list: m.name }, 'dmg');

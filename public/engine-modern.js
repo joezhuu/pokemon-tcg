@@ -759,6 +759,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         while (heads < 20 && (await this.flip('untilTails', { atk: atk.name, so: heads }, [{ key: 'coin.o.plus', params: { n: fx.flipUntilTailsBonus } }, { key: 'coin.o.stop', params: {} }]))) heads++;
         bonus += fx.flipUntilTailsBonus * heads;
       }
+      if (fx.optionalDiscardAllBonus && a.energy.length &&
+        (await this.yesNo(p, 'prompt.q.discardAllForBonus', { c: atk.name, b: fx.optionalDiscardAllBonus }, `Discard all Energy from this PokAcmon for +${fx.optionalDiscardAllBonus} damage?`, 1))) {
+        p.discard.push(...a.energy.splice(0)); // Riotous Blasting
+        bonus += fx.optionalDiscardAllBonus;
+      }
       if (fx.millTimes) { // Hammer-lanche: discard the top N cards, damage for each basic Energy of the type among them
         const out = p.deck.splice(-Math.min(fx.millTimes.n, p.deck.length));
         p.discard.push(...out);
@@ -790,6 +795,21 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       }
       if (fx.bonusIfKOLastTurn?.status && this.koLastTurn(p) && d && o.active === d && !this.effectsBlocked(d)) this.applyStatus(d, fx.bonusIfKOLastTurn.status);
       if (fx.noAttackIfBasic && d && this.allMons(o).includes(d) && d.card.stage === 0 && !this.effectsBlocked(d)) { d.effects.noAttackAll = { expires: this.turn + 1 }; this.log('log.noAttackAll', { m: d.name }, 'status'); }
+      if (fx.incisors && d && this.allMons(o).includes(d) && !this.effectsBlocked(d)) d.effects.incisors = { expires: this.turn + 1 }; // Electrified Incisors
+      if (fx.countersPerHand && o.active && !this.effectsBlocked(o.active)) { // Powerful Hand: damage counters, not damage
+        const n = fx.countersPerHand * p.hand.length;
+        if (n) { await this.spread(a, [[o.active, n * 10]], { counters: true }); this.log('log.counters', { n, list: o.active.name }, 'dmg'); }
+      }
+      if (fx.searchAttachEachBench) { // Overflowing Wishes: a basic Energy of the type for each Benched PokAcmon
+        for (const m of [...p.bench]) {
+          const en = p.deck.find((x) => basicEnergy(x) && x.energyType === fx.searchAttachEachBench);
+          if (!en) break;
+          await this.hooks.onAttach?.({ p: p.idx, mon: m.id, card: en });
+          m.energy.push(this.searchDeck(p, en));
+          this.plog(p, 'log.energy', { c: C(en), m: m.name });
+        }
+        shuffle(p.deck);
+      }
       if (fx.searchCombo) { // Traverse Time: up to N cards, any mix of PokAcmon of a type and Stadiums
         const ok = (y) => (y.kind === 'pokemon' && y.type === fx.searchCombo.type) || (fx.searchCombo.stadium && y.ttype === 'stadium');
         let n = 0;
@@ -829,7 +849,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.shieldEffects) { a.effects.noEffects = { expires: this.turn + 1 }; this.log('log.noEffectsOn', { m: a.name }, 'status'); }
       if (fx.callAny && p.bench.length < MAX_BENCH) {
         for (let k = 0; k < fx.callAny.n && p.bench.length < MAX_BENCH; k++) {
-          const ok = (y) => isBasic(y) && (!fx.callAny.prefix || y.name.startsWith(fx.callAny.prefix)) && (!fx.callAny.tag || y.tags?.includes(fx.callAny.tag)); // Summoning Sign: Steven's Pokémon only; Keep Calling: Rapid Strike
+          const ok = (y) => isBasic(y) && (!fx.callAny.prefix || y.name.startsWith(fx.callAny.prefix)) && (!fx.callAny.tag || y.tags?.includes(fx.callAny.tag)) && (!fx.callAny.type || y.type === fx.callAny.type); // type: Geo Gate (Psychic) // Summoning Sign: Steven's Pokémon only; Keep Calling: Rapid Strike
           const x = await this.pickCard(p, 'search', p.deck.filter(ok), 'prompt.q.callFamily', { c: atk.name }, 'Choose a Basic Pokémon to put onto your Bench.', { of: fx.callAny.n, none: true, ai: (y) => y.hp + (y.prizes ? 50 : 0) });
           if (!x) break;
           await this.benchFromDeck(p, x);

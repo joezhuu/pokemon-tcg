@@ -846,7 +846,8 @@ export class Game {
       if (fx.hailBlade) return [0, fx.hailBlade.n * (me ? this.allMons(me).reduce((s, m) => s + m.energyTypes.filter((t) => t === fx.hailBlade.type).length, 0) : 0)];
       if (fx.discardBenchEnergyBonus) return [base, base + fx.discardBenchEnergyBonus.n * fx.discardBenchEnergyBonus.max];
       if (fx.discardBenchNamedTimes) return [0, fx.discardBenchNamedTimes.n * (me ? me.bench.filter((x) => x.name === fx.discardBenchNamedTimes.name).length : 0)];
-      if (fx.optionalDiscardTypeAll) return [base, base + (a.energyTypes.includes(fx.optionalDiscardTypeAll.type) ? fx.optionalDiscardTypeAll.bonus : 0)];
+      if (fx.optionalDiscardAllBonus) return [base, base + (a.energy.length ? fx.optionalDiscardAllBonus : 0)];
+    if (fx.optionalDiscardTypeAll) return [base, base + (a.energyTypes.includes(fx.optionalDiscardTypeAll.type) ? fx.optionalDiscardTypeAll.bonus : 0)];
       if (fx.flipMultiBonus) return [base, base + fx.flipMultiBonus.bonus * fx.flipMultiBonus.n];
       if (fx.discardSelfBonus) return [base, base + fx.discardSelfBonus.n * Math.min(fx.discardSelfBonus.max, a.energy.length)];
       if (fx.discardTypeTimes) return [base, base + fx.discardTypeTimes.n * Math.max(...fx.discardTypeTimes.types.map((t) => Math.min(fx.discardTypeTimes.max, a.energy.filter((en) => !en.special && en.energyType === t).length)))];
@@ -1418,6 +1419,7 @@ export class Game {
     old.effects = keptEffects(old.effects); // effects of attacks end; an Ability's (Stance) stays
     p.bench[p.bench.indexOf(benched)] = old;
     p.active = benched;
+    this.movedToBench = { m: old, turn: this.turn }; // Fall Back to Reload (becameActive looks at it)
   }
 
   applyStatus(m, s) {
