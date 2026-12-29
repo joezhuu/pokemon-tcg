@@ -2,7 +2,7 @@
 //
 // Engines (switchable from the game's Settings window):
 //   cpu   – rule-based player that runs in the browser; the server isn't involved.
-//   jev   – TypeSafe's hosted Jev API; the key is kept in .env and never sent to the browser.
+//   pory  - PoryZero, the search player: it runs in the browser (public/search-ai.js); the server isn't involved.
 //   local – an open decision model from Hugging Face, run by this server as a child process
 //           (Kev via its own repo, Laya via uvx). Weights download on first start.
 import { createServer } from 'node:http';
@@ -22,7 +22,7 @@ import { db } from './db.js';
 const run = promisify(execFile);
 if (existsSync('.env')) process.loadEnvFile('.env');
 
-const { PORT = 8787, JEV_BASE_URL = 'https://api.typesafe.ai', LOCAL_PORT = 8009 } = process.env;
+const { PORT = 8787, LOCAL_PORT = 8009 } = process.env;
 const KEV_DIR = resolve(process.env.KEV_DIR || join(import.meta.dirname, '..', 'kev'));
 const HF_HUB = join(process.env.HF_HOME || join(homedir(), '.cache', 'huggingface'), 'hub');
 const CONFIG_FILE = join(import.meta.dirname, 'decision.json');
@@ -39,15 +39,8 @@ const MODELS = {
 // ---------------------------------------------------------------- config (.env + decision.json)
 let config = { engine: 'local', model: 'kev-9b' };
 try { config = { ...config, ...JSON.parse(readFileSync(CONFIG_FILE, 'utf8')) }; } catch { /* first run */ }
-let jevKey = process.env.JEV_API_KEY || process.env.DECISION_API_KEY || '';
+if (config.engine === 'jev') config.engine = 'cpu'; // Jev was removed
 const saveConfig = () => writeFile(CONFIG_FILE, JSON.stringify(config, null, 2) + '\n');
-
-async function saveJevKey(key) {
-  jevKey = key;
-  let env = existsSync('.env') ? await readFile('.env', 'utf8') : '';
-  env = env.split('\n').filter((l) => !/^JEV_API_KEY=/.test(l)).join('\n').trimEnd();
-  await writeFile('.env', `${env}\nJEV_API_KEY=${key}\n`, { mode: 0o600 });
-}
 
 // ---------------------------------------------------------------- local model process
 // `gen` increases on every start/stop, so an older start that is still awaiting something bails out instead of racing.
@@ -195,7 +188,7 @@ async function startLocal(id) {
 async function engineState() {
   const have = local.model ? (await Promise.all(MODELS[local.model].repos.map(repoBytes))).reduce((a, b) => a + b, 0) : 0;
   return {
-    engine: config.engine, model: config.model, jevKeySet: Boolean(jevKey),
+    engine: config.engine, model: config.model,
     models: await Promise.all(Object.keys(MODELS).map(modelInfo)),
     local: { model: local.model, status: local.status, error: local.error, downloadedBytes: have, totalBytes: local.total, log: local.log.slice(-1)[0] || '' },
   };
@@ -230,17 +223,12 @@ async function proxyDecision(req, res) {
   let input;
   try { input = await readBody(req); } catch (err) { return send(res, 400, { error: err.message }); }
   let url, model, headers = { 'Content-Type': 'application/json' };
-  if (config.engine === 'jev') {
-    if (!jevKey) return send(res, 400, { error: 'no Jev API key set' });
-    url = JEV_BASE_URL;
-    model = 'jev-latest';
-    headers.Authorization = `Bearer ${jevKey}`;
-  } else if (config.engine === 'local') {
+  if (config.engine === 'local') {
     if (local.status !== 'ready') return send(res, 503, { error: `local model is ${local.status}` });
     url = LOCAL_URL;
     model = MODELS[local.model].family === 'kev' ? 'kev-latest' : undefined;
   } else {
-    return send(res, 409, { error: 'the CPU engine runs in the browser' });
+    return send(res, 409, { error: 'the CPU engine and PoryZero run in the browser' });
   }
   try {
     const upstream = await fetch(`${url}/v1/systemone`, {
@@ -257,8 +245,7 @@ async function proxyDecision(req, res) {
 async function setEngine(req, res) {
   let input;
   try { input = await readBody(req); } catch (err) { return send(res, 400, { error: err.message }); }
-  if (typeof input.jevKey === 'string' && input.jevKey.trim()) await saveJevKey(input.jevKey.trim());
-  if (input.engine && !['cpu', 'jev', 'local'].includes(input.engine)) return send(res, 400, { error: 'unknown engine' });
+  if (input.engine && !['cpu', 'pory', 'local'].includes(input.engine)) return send(res, 400, { error: 'unknown engine' });
   if (input.model && !MODELS[input.model]) return send(res, 400, { error: 'unknown model' });
   if (input.engine) config.engine = input.engine;
   if (input.model) config.model = input.model;
@@ -273,7 +260,7 @@ const server = createServer(async (req, res) => {
   if (url.pathname === '/api/decide' && req.method === 'POST') return proxyDecision(req, res);
   if (url.pathname === '/api/engine' && req.method === 'GET') return send(res, 200, await engineState());
   // Visitors from the internet come through Cloudflare (it adds cf-connecting-ip): they may not change the
-  // engine, set the Jev key or start a model on this computer. Only this PC (localhost) can.
+  // engine, or start a model on this computer. Only this PC (localhost) can.
   const remote = Boolean(req.headers['cf-connecting-ip']);
   if (remote && url.pathname.startsWith('/api/engine') && req.method === 'POST') return send(res, 403, { error: 'The engine can only be changed on the host computer.' });
   if (url.pathname === '/api/engine' && req.method === 'POST') return setEngine(req, res);

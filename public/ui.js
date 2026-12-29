@@ -1,8 +1,9 @@
 import { DECKS, CARDS, CARD_BACK, PRIZES, DECK_GROUPS, MODERN_GROUPS, loadDeck, addUserDeck, removeUserDeck } from './cards.js';
 import { Game, Mon, isType } from './engine.js';
 import { AIController, rankActions, aiConfig } from './ai.js';
+import { SearchController } from './search-ai.js';
 import { RPS_CANCEL, chooseThrow, showdown, rpsReset, rpsClose } from './rps.js';
-import { api, inApp, online, webOnly, MAC_DOWNLOAD } from './api.js';
+import { api, inApp, webOnly, MAC_DOWNLOAD } from './api.js';
 
 if (inApp) document.documentElement.classList.add('in-app'); // the macOS app (see the in-app rules in style.css)
 import { t, setLang, getLang, cardName, CARD_TEXT_TR, RULES_HTML, setPlayerNames } from './i18n.js';
@@ -837,7 +838,7 @@ const GB = (b) => (b / 1e9).toFixed(1);
 function engineLabel(e = engine) {
   if (!e) return '…';
   if (e.engine === 'cpu') return t('eng.badge.cpu');
-  if (e.engine === 'jev') return t(online() ? 'eng.badge.jev' : 'eng.badge.offline');
+  if (e.engine === 'pory') return t('eng.badge.pory');
   const m = e.models.find((x) => x.id === e.model);
   if (e.local.status === 'ready') return t('eng.badge.local', { m: m?.name });
   return t('eng.badge.loading', { m: m?.name, s: engineStatusText(e) });
@@ -853,8 +854,7 @@ function engineStatusText(e = engine) {
 function applyEngine(e) {
   engine = e;
   // Gary uses the model only once it is ready; until then the CPU engine plays.
-  // Jev is hosted: offline, the CPU engine plays until the connection is back (local models work offline).
-  // Jev and the local models are off for now: Gary always uses the CPU engine.
+  // PoryZero (the search player) runs in the browser and is picked in makeAIController. The local models are off for now.
   const usable = false;
   aiConfig.engine = usable ? 'model' : 'cpu';
   $('#engine-badge').textContent = engineLabel(e);
@@ -895,30 +895,23 @@ let engineBoxHtml = '';
 function renderEngineBox() {
   if (!engine) return;
   const e = engine;
-  // No internet: Jev can't be chosen. The web version has only the CPU engine; the others come with the macOS app.
+  // The local models are off for now. CPU and PoryZero run in the browser, so they work offline and on the web.
   const locked = gameInPlay();
-  const off = (id) => id !== 'cpu' || (locked && id !== e.engine) || (webOnly && id !== 'cpu') || (id === 'jev' && !online());
+  const off = (id) => id === 'local' || (locked && id !== e.engine);
   const split = (s) => { const m = s.match(/^(.*?)\s*[（(](.*)[)）]\s*$/); return m ? [m[1], m[2]] : [s, '']; }; // "CPU (built in)" → name, note
-  const tabs = ['cpu', 'jev', 'local'].map((id) => {
+  const tabs = ['cpu', 'pory', 'local'].map((id) => {
     const [name, printed] = split(t(`eng.${id}.t`));
-    const note = webOnly && id !== 'cpu' ? t('eng.web.tab') : printed;
+    const note = webOnly && id === 'local' ? t('eng.web.tab') : printed;
     const on = e.engine === id;
     return `<label class="eng-tab${on ? ' on' : ''}${off(id) ? ' off' : ''}"><input type="radio" name="engine" value="${id}" ${on ? 'checked' : ''} ${off(id) ? 'disabled' : ''}>
       <b>${esc(name)}</b>${note ? `<small>${esc(note)}</small>` : ''}</label>`;
   }).join('');
   const desc = t(e.engine !== 'cpu' ? `eng.${e.engine}.d` : inApp ? 'eng.cpu.dApp' : webOnly ? 'eng.cpu.dWeb' : 'eng.cpu.d');
   const notes = [
-    !webOnly && !online() && t('eng.offline'),
-    e.engine !== 'cpu' && aiConfig.engine === 'cpu' && (e.engine !== 'jev' || (online() && e.jevKeySet)) && t('eng.fallbackNote', { m: engineLabel(e) }),
+    e.engine === 'local' && aiConfig.engine === 'cpu' && t('eng.fallbackNote', { m: engineLabel(e) }),
   ].filter(Boolean).map((n) => `<p class="eng-warn">${esc(n)}</p>`).join('');
 
   let body = '';
-  if (e.engine === 'jev' && online()) {
-    body = `<div class="key-row">
-        <input type="password" id="jev-key" placeholder="${esc(t('eng.jev.key'))}" aria-label="${esc(t('eng.jev.key'))}" autocomplete="off" spellcheck="false">
-        <button type="button" class="primary" id="jev-save">${esc(t('eng.jev.save'))}</button></div>
-      <p class="eng-small">${esc(t(e.jevKeySet ? (inApp ? 'eng.jev.savedApp' : 'eng.jev.saved') : 'eng.jev.missing'))}</p>`;
-  }
   if (e.engine === 'local') {
     const rows = e.models.map((m) => {
       const active = e.model === m.id;
@@ -947,7 +940,7 @@ function renderEngineBox() {
     body = `<ul class="m-list">${rows}</ul>${e.local.model ? `<button type="button" class="textlink m-stop" id="local-stop">${esc(t('eng.stop'))}</button>` : ''}`;
   }
 
-  if (webOnly) {
+  if (webOnly && e.engine === 'local') {
     body = `<p class="eng-mac">${esc(t('eng.web.note'))}</p>
       <a class="eng-mac-link" href="${MAC_DOWNLOAD}" target="_top">${esc(t('eng.web.download'))}</a>`;
   }
@@ -956,30 +949,17 @@ function renderEngineBox() {
   if (html === engineBoxHtml) return;
   engineBoxHtml = html;
   const box = $('#engine-box');
-  const key = $('#jev-key');
-  const keep = key && { value: key.value, focused: document.activeElement === key };
   const focusedEngine = document.activeElement?.name === 'engine' && document.activeElement.value;
   box.innerHTML = html;
-  if (keep && $('#jev-key')) { $('#jev-key').value = keep.value; if (keep.focused) $('#jev-key').focus(); }
   if (focusedEngine) box.querySelector(`input[name="engine"][value="${focusedEngine}"]`)?.focus();
   if (locked) box.querySelectorAll('input, button, select').forEach((x) => { x.disabled = true; });
 
   box.querySelectorAll('input[name="engine"]').forEach((r) => (r.onchange = () => setEngine({ engine: r.value })));
   box.querySelectorAll('[data-model]').forEach((b) => (b.onclick = () => setEngine({ engine: 'local', model: b.dataset.model })));
-  const save = () => {
-    const k = $('#jev-key').value.trim();
-    if (k) setEngine({ engine: 'jev', jevKey: k });
-  };
-  if ($('#jev-save')) {
-    $('#jev-save').onclick = save;
-    $('#jev-key').onkeydown = (ev) => { if (ev.key === 'Enter') save(); };
-  }
   const stop = $('#local-stop');
   if (stop) stop.onclick = () => api('/api/engine/stop', { method: 'POST' }).then((r) => r.json()).then(applyEngine);
 }
 
-// Going on- or offline changes what Gary can think with (Jev needs the internet).
-for (const ev of ['online', 'offline']) window.addEventListener(ev, () => { if (engine) applyEngine(engine); });
 
 // Menu has two tabs: Settings and Decision engine.
 function setMenuTab(tab) {
@@ -3300,7 +3280,9 @@ function closePrizeStage(el) {
 
 // ---------------- Game lifecycle ----------------
 function makeAIController(myGame) {
-  const ai = new AIController({
+  // PoryZero (the search player) when picked in Settings; otherwise the CPU player. It falls back to the CPU player's move.
+  const Player = engine?.engine === 'pory' ? SearchController : AIController;
+  const ai = new Player({
     onThinking: (on) => {
       if (myGame !== gameId) return;
       if (on) oppStatus('ui.thinking', {}, true);
@@ -3309,8 +3291,7 @@ function makeAIController(myGame) {
     onDecision: (act, ans) => { if (myGame === gameId) oppStatus('ui.oppChose', { a: { $t: act.label }, p: pct(ans.confidence) }); },
     onError: (err) => {
       if (myGame !== gameId) return;
-      // Say which engine failed and why: no credits (402) is something the user can fix in the Jev account.
-      const key = err.status === 402 || err.kind === 'billing_error' ? 'ui.aiCredits' : engine?.engine === 'jev' ? 'ui.aiErrorJev' : 'ui.aiError';
+      const key = 'ui.aiError';
       const short = String(err.message).slice(0, 120);
       oppStatus(key, { e: short });
       log({ key, params: { e: short }, kind: 'warn' });
