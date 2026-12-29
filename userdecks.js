@@ -179,9 +179,9 @@ function summary(d) {
   const pokes = d.cards.filter((c) => c.kind === 'pokemon').sort((a, b) => b.count - a.count || (b.hp || 0) - (a.hp || 0));
   const types = [...new Set(pokes.map((c) => c.type).filter(Boolean))].slice(0, 3);
   const featured = pokes.slice(0, 3).map((c) => ({ id: c.id, img: c.img }));
-  return { key: d.key, name: d.name, author: d.author, created: d.created, format: d.format, standard: d.standard, types, featured, counts, list: d.list };
+  return { key: d.key, name: d.name, author: d.author, created: d.created, updated: d.updated || d.created, format: d.format, standard: d.standard, types, featured, counts, list: d.list };
 }
-const fromRow = (r) => r && ({ key: r.key, name: r.name, author: r.author, created: r.created, format: r.format, standard: !!r.standard, cards: JSON.parse(r.cards), list: r.list, user_id: r.user_id });
+const fromRow = (r) => r && ({ key: r.key, name: r.name, author: r.author, created: r.created, updated: r.updated, format: r.format, standard: !!r.standard, cards: JSON.parse(r.cards), list: r.list, user_id: r.user_id });
 const SELECT = 'SELECT d.*, u.name AS author FROM decks d JOIN users u ON u.id = d.user_id';
 
 export async function listDecks(user) {
@@ -217,8 +217,8 @@ export async function saveDeck({ name, text }, user) {
     format: modern ? 'modern' : 'classic', standard: await standardLegal(found),
     cards: found.map((f) => ({ ...f.card, count: f.count })), list: text.trim(),
   };
-  db.prepare('INSERT INTO decks (key, user_id, name, format, standard, cards, list, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(deck.key, user.id, deck.name, deck.format, deck.standard ? 1 : 0, JSON.stringify(deck.cards), deck.list, deck.created);
+  db.prepare('INSERT INTO decks (key, user_id, name, format, standard, cards, list, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(deck.key, user.id, deck.name, deck.format, deck.standard ? 1 : 0, JSON.stringify(deck.cards), deck.list, deck.created, deck.created);
   return { deck: summary(deck), notes };
 }
 
@@ -251,8 +251,8 @@ export async function updateDeck(key, { name, text }, user) {
   const cards = found.map((f) => ({ ...f.card, count: f.count }));
   const format = modern ? 'modern' : 'classic';
   const standard = (await standardLegal(found)) ? 1 : 0;
-  db.prepare('UPDATE decks SET name = ?, format = ?, standard = ?, cards = ?, list = ? WHERE key = ? AND user_id = ?')
-    .run(name, format, standard, JSON.stringify(cards), text.trim(), key, user.id);
+  db.prepare('UPDATE decks SET name = ?, format = ?, standard = ?, cards = ?, list = ?, updated = ? WHERE key = ? AND user_id = ?')
+    .run(name, format, standard, JSON.stringify(cards), text.trim(), now(), key, user.id);
   return { deck: summary({ key, name, author: user.name, created: old.created, format, standard: !!standard, cards, list: text.trim() }), notes };
 }
 // The card pool the deck editor searches: every card the deck list parser knows, once each.

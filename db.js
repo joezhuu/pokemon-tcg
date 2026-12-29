@@ -76,6 +76,11 @@ if (!db.prepare('PRAGMA table_info(cards)').all().some((c) => c.name === 'local_
 if (!db.prepare('PRAGMA table_info(cards)').all().some((c) => c.name === 'set_name')) {
   db.exec('ALTER TABLE cards ADD COLUMN set_name TEXT');
 }
+// decks.updated: when the deck list last changed (shown as "last modified").
+if (!db.prepare('PRAGMA table_info(decks)').all().some((c) => c.name === 'updated')) {
+  db.exec('ALTER TABLE decks ADD COLUMN updated TEXT');
+  db.exec('UPDATE decks SET updated = created WHERE updated IS NULL');
+}
 // set_date: the set's release date (YYYY/MM/DD), used to order the sets.
 if (!db.prepare('PRAGMA table_info(cards)').all().some((c) => c.name === 'set_date')) {
   db.exec('ALTER TABLE cards ADD COLUMN set_date TEXT');
