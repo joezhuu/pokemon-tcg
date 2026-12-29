@@ -1,0 +1,30 @@
+﻿# Card batch (AI job)
+
+Goal: make every Standard-legal card playable. `card-requests.json` holds the cards still to do
+(`"status": "queued"`). A cron wakes you; you do one batch.
+
+Repo: `C:\Users\joezh\Documents\Projects\pokemon-tcg`. Read `CARD-MAKER.md` first: it says how to write one card
+in this game's format (steps 1-6 and the Rules). This file only changes the batch and the approval.
+
+## One batch
+
+1. `git status`. If there are uncommitted changes you did not make, stop and report.
+2. Take the first 8 requests with `"status": "queued"`. Set them to `"working"` and save
+   (read the file fresh, change only those entries).
+3. Make each card as in CARD-MAKER.md. Reuse an engine key or `kind` another card already has before you write
+   a new handler. Trainers, Stadiums, Tools and Special Energy need their own rules too.
+   Do not leave a rule out silently: a card whose rules you cannot make work is `"failed"` with a short `problem`.
+4. Put the result in the request (`card`, `notes`) and set `"status": "review"`.
+5. Run `node tests/rules.mjs`. It must end with `0 failed`. If it fails because of your change, undo that card's
+   engine change and mark the card `"failed"`.
+6. Approve every finished card: `node approve-card.mjs <id> <id> ...`. The owner agreed to approve cards this way
+   for this job. (Do not edit `user-cards.json` by hand.)
+7. Commit: `git add -A -- public card-requests.json user-cards.json; git commit -m "cards: <names>"`. Never push.
+8. Restart the game server by port (see CARD-MAKER.md Rules), then delete `cards-batch.lock`.
+9. Reply with one line: how many done, how many failed, how many are still queued.
+
+## Rules
+
+- Same as CARD-MAKER.md. Also never touch `tcg.db` by hand, `.env`, the Cloudflare files or `effect-queue.json`.
+- Fetch Limitless pages slowly (3 seconds between).
+- If Limitless is down or blocks you, mark the batch back to `"queued"`, delete `cards-batch.lock`, and report.
