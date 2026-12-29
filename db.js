@@ -76,6 +76,10 @@ if (!db.prepare('PRAGMA table_info(cards)').all().some((c) => c.name === 'local_
 if (!db.prepare('PRAGMA table_info(cards)').all().some((c) => c.name === 'set_name')) {
   db.exec('ALTER TABLE cards ADD COLUMN set_name TEXT');
 }
+// decks.cover: the three card ids chosen as the deck cover (JSON), or [] for three card backs.
+if (!db.prepare('PRAGMA table_info(decks)').all().some((c) => c.name === 'cover')) {
+  db.exec("ALTER TABLE decks ADD COLUMN cover TEXT NOT NULL DEFAULT '[]'");
+}
 // decks.updated: when the deck list last changed (shown as "last modified").
 if (!db.prepare('PRAGMA table_info(decks)').all().some((c) => c.name === 'updated')) {
   db.exec('ALTER TABLE decks ADD COLUMN updated TEXT');

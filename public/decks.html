@@ -19,7 +19,31 @@
     .tile .art { height: 150px; border-radius: 8px; background: linear-gradient(160deg, #1f4d8f, #0b1d3f); display: flex; align-items: center; justify-content: center; overflow: hidden; }
     .tile .art img { height: 100%; object-fit: contain; }
     .tile .art .box { font-size: 48px; opacity: .6; }
-    .tile .name { margin-top: 8px; font-weight: 700; font-size: 14px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tile .name { margin-top: 8px; font-weight: 800; font-size: 17px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tile .art { height: auto; background: none; overflow: visible; }
+    .tile .fan { position: relative; height: 190px; }
+    .tile .fan img { position: absolute; top: 0; height: 180px; width: auto; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+    .tile .fan .f0 { left: 6%; transform: rotate(-9deg); }
+    .tile .fan .f1 { left: 50%; margin-left: -30%; width: 60%; height: auto; z-index: 1; transform: none; top: 0; }
+    .tile .fan .f2 { right: 6%; transform: rotate(9deg); }
+    .tile .fan .backs { position: static; height: 180px; width: 100%; object-fit: contain; box-shadow: none; }
+    .tile .types { display: flex; gap: 6px; margin-top: 6px; }
+    .type-chip { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #1d2a4d; color: #fff; }
+    .tile .counts { font-size: 13px; margin-top: 6px; }
+    .tile .counts b { margin-left: 4px; }
+    .tile .counts b:first-child { margin-left: 0; }
+    .cover-btn { font: inherit; font-weight: 700; padding: 7px 12px; border-radius: 8px; border: 1px solid #1d2a4d; background: #fff; color: #1d2a4d; cursor: pointer; }
+    .cover-row { display: flex; align-items: center; gap: 10px; margin: 8px 0 0; }
+    .cover-row small { color: #55607a; }
+    .cover-bg { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+    .cover-win { background: #fff; color: #1d2a4d; border-radius: 14px; padding: 18px; width: min(900px, 100%); max-height: 90vh; display: flex; flex-direction: column; }
+    .cover-win h2 { margin: 0 0 4px; }
+    .cover-help { margin: 0 0 10px; color: #55607a; }
+    .cover-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; overflow: auto; min-height: 0; flex: 1; }
+    .cv-card { position: relative; padding: 3px; border: 3px solid transparent; border-radius: 8px; background: #eef1f7; cursor: pointer; }
+    .cv-card img { width: 100%; display: block; border-radius: 5px; aspect-ratio: 240 / 330; object-fit: cover; }
+    .cv-card.on { border-color: #ffcb05; box-shadow: 0 0 0 2px #1d2a4d; }
+    .cover-win .row { margin-top: 12px; }
     .tile .meta { text-align: center; font-size: 12px; color: #55607a; }
     .tile .badge { position: absolute; top: 10px; right: 10px; background: #d7262e; color: #fff; border-radius: 50%; width: 22px; height: 22px; text-align: center; line-height: 22px; font-weight: 900; font-size: 14px; }
     .create { background: #3d4b6b; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 210px; }
@@ -137,14 +161,19 @@
     function render() {
       const tiles = decks.map((d) => {
         const total = d.counts ? Object.values(d.counts).reduce((a, b) => a + b, 0) : 0;
-        const art = d.featured?.[0]?.img
-          ? `<img src="${esc(d.featured[0].img)}" alt="">`
-          : '<span class="box">▣</span>';
+        // Cover: three fanned card pictures, or three card backs when no cover is set.
+        const art = d.cover?.length === 3
+          ? `<div class="fan">${d.cover.map((src, i) => `<img class="f${i}" src="${esc(src)}" alt="">`).join('')}</div>`
+          : '<div class="fan"><img class="backs" src="/img/deck-back.png" alt=""></div>';
+        const kinds = d.counts || {};
+        const types = (d.types || []).map((t) => `<span class="type-chip">${esc(t)}</span>`).join('');
         const warn = total !== 60 ? `<span class="warn" title="This deck has ${total} cards. It needs 60.">⚠</span>` : '';
         return `<div class="tile" data-key="${esc(d.key)}">
           ${warn}
           <div class="art">${art}</div>
           <div class="name">${esc(d.name)}</div>
+          <div class="types">${types}</div>
+          <div class="counts"><b>${kinds.pokemon || 0}</b> Pokémon <b>${kinds.trainer || 0}</b> Trainers <b>${kinds.energy || 0}</b> Energy</div>
           <div class="meta">Last modified ${esc(fmtDate(d.updated || d.created))}</div>
           <div class="actions">
             <button class="act-del" title="Delete deck" data-act="delete"><span></span></button>
@@ -281,6 +310,37 @@
       openBuilder(deck);
     }
 
+    // ---------------- Deck Cover picker: a window over the editor. Pick exactly 3 cards of the deck.
+    function openCoverPicker(state, byId, current, done) {
+      const cards = [...state.entries()].filter(([, n]) => n > 0).map(([id]) => byId.get(id)).filter(Boolean);
+      const picked = new Set(current.filter((id) => state.get(id) > 0));
+      const bg = document.createElement('div');
+      bg.className = 'cover-bg';
+      bg.innerHTML = `<div class="cover-win" role="dialog" aria-label="Deck Cover">
+          <h2>Deck Cover</h2>
+          <p class="cover-help">Choose exactly 3 cards from this deck. <span id="cv-count"></span></p>
+          <div class="cover-grid">${cards.map((c) => `<button class="cv-card" data-id="${esc(c.id)}" title="${esc(c.name)}">
+              ${c.img ? `<img src="${esc(c.img)}" alt="">` : `<span class="nimg">${esc(c.name)}</span>`}</button>`).join('')
+            || '<p class="empty-s">Add cards to the deck first.</p>'}</div>
+          <div class="row"><button id="cv-cancel">Cancel</button><button class="primary" id="cv-ok">Confirm</button></div>
+        </div>`;
+      document.body.appendChild(bg);
+      const refresh = () => {
+        bg.querySelectorAll('.cv-card').forEach((b) => b.classList.toggle('on', picked.has(b.dataset.id)));
+        bg.querySelector('#cv-count').textContent = `${picked.size}/3 chosen`;
+        bg.querySelector('#cv-ok').disabled = picked.size !== 3;
+      };
+      bg.querySelectorAll('.cv-card').forEach((b) => (b.onclick = () => {
+        const id = b.dataset.id;
+        if (picked.has(id)) picked.delete(id);
+        else if (picked.size < 3) picked.add(id);
+        refresh();
+      }));
+      bg.querySelector('#cv-cancel').onclick = () => bg.remove();
+      bg.querySelector('#cv-ok').onclick = () => { done([...picked]); bg.remove(); };
+      refresh();
+    }
+
     // ---------------- deck editor: card library on the left, the deck on the right
     const BASIC_ENERGY = /^(Basic )?(Grass|Fire|Water|Lightning|Psychic|Fighting|Darkness|Metal|Fairy) Energy$/i;
     const isBasic = (c) => c.kind === 'energy' && BASIC_ENERGY.test(c.name);
@@ -312,6 +372,7 @@
           </div>
           <div class="side">
             <div class="side-head"><input id="b-name" maxlength="40" placeholder="Deck name" value="${esc(deck?.name || '')}"><span id="b-total" class="total-tag"></span></div>
+            <div class="cover-row"><button id="b-cover" class="cover-btn">Deck Cover</button><small id="b-cover-note"></small></div>
             <div id="b-tabs" class="tabs"></div>
             <div id="b-list" class="deck-imgs"></div>
             <div id="b-msg" class="msg"></div>
@@ -322,6 +383,12 @@
         const total = () => [...state.values()].reduce((a, b) => a + b, 0);
         const copiesOk = (c) => isBasic(c) || (state.get(c.id) || 0) < 4;
         const msg = (t, bad) => { const el = document.getElementById('b-msg'); el.className = 'msg ' + (bad ? 'bad' : ''); el.textContent = t || ''; };
+
+        // Deck Cover: exactly 3 cards of the deck. Shown as three fanned pictures; none shows three card backs.
+        let coverIds = (deck?.coverIds || []).slice();
+        const coverNote = () => { document.getElementById('b-cover-note').textContent = coverIds.length === 3 ? 'Cover set' : 'No cover: card backs'; };
+        coverNote();
+        document.getElementById('b-cover').onclick = () => openCoverPicker(state, byId, coverIds, (ids) => { coverIds = ids; coverNote(); });
 
         let kindFilter = 'pokemon';
         function renderLib() {
@@ -413,9 +480,10 @@
             return `${n} ${c.name} ${c.set || id.slice(0, i)} ${id.slice(i + 1)}`;
           });
           const text = lines.join('\n');
+          const cover = coverIds.filter((id) => state.get(id) > 0);
           const res = isEdit
-            ? await fetch('/api/decks/' + deck.key, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, text }) })
-            : await fetch('/api/decks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, text }) });
+            ? await fetch('/api/decks/' + deck.key, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, text, cover }) })
+            : await fetch('/api/decks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, text, cover }) });
           const r = await res.json();
           if (!res.ok) { msg([r.error, ...(r.problems || []), ...(r.missing || []).map((m) => m.count + ' ' + m.name + ' not supported')].filter(Boolean).join(' '), true); return; }
           closeModal();

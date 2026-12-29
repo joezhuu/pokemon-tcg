@@ -179,9 +179,19 @@ function summary(d) {
   const pokes = d.cards.filter((c) => c.kind === 'pokemon').sort((a, b) => b.count - a.count || (b.hp || 0) - (a.hp || 0));
   const types = [...new Set(pokes.map((c) => c.type).filter(Boolean))].slice(0, 3);
   const featured = pokes.slice(0, 3).map((c) => ({ id: c.id, img: c.img }));
-  return { key: d.key, name: d.name, author: d.author, created: d.created, updated: d.updated || d.created, format: d.format, standard: d.standard, types, featured, counts, list: d.list };
+  // The cover: three chosen cards (their pictures), or none, which shows three card backs.
+  const coverIds = Array.isArray(d.cover) && d.cover.length === 3 ? d.cover : [];
+  const cover = coverIds.map((id) => d.cards.find((c) => c.id === id)?.img || null);
+  return { key: d.key, name: d.name, author: d.author, created: d.created, updated: d.updated || d.created, format: d.format, standard: d.standard, types, featured, counts, list: d.list, coverIds, cover: cover.every(Boolean) ? cover : [] };
 }
-const fromRow = (r) => r && ({ key: r.key, name: r.name, author: r.author, created: r.created, updated: r.updated, format: r.format, standard: !!r.standard, cards: JSON.parse(r.cards), list: r.list, user_id: r.user_id });
+const fromRow = (r) => r && ({ key: r.key, name: r.name, author: r.author, created: r.created, updated: r.updated, format: r.format, standard: !!r.standard, cards: JSON.parse(r.cards), list: r.list, user_id: r.user_id, cover: JSON.parse(r.cover || '[]') });
+// A cover is exactly 3 different cards of the deck, or none.
+function cleanCover(cover, cards) {
+  if (!Array.isArray(cover) || cover.length === 0) return [];
+  const ids = new Set(cards.map((c) => c.id));
+  if (cover.length !== 3 || new Set(cover).size !== 3 || !cover.every((id) => ids.has(id))) return null;
+  return cover;
+}
 const SELECT = 'SELECT d.*, u.name AS author FROM decks d JOIN users u ON u.id = d.user_id';
 
 export async function listDecks(user) {
@@ -203,22 +213,24 @@ export async function deckInfo(key) {
 
 const clean = (s, max) => String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, max);
 
-export async function saveDeck({ name, text }, user) {
+export async function saveDeck({ name, text, cover }, user) {
   name = clean(name, 40);
   if (!name) return { error: 'Give the deck a name.' };
   if (typeof text !== 'string' || text.length > 20000) return { error: 'Paste a deck list.' };
   const { found, missing, notes } = await parseList(text);
   const problems = checkDeck(found);
   if (missing.length || problems.length) return { error: 'The deck cannot be saved yet.', missing, problems, notes };
+  const coverIds = cleanCover(cover, found.map((f) => f.card));
+  if (coverIds === null) return { error: 'Pick exactly 3 cards for the cover.' };
   if (db.prepare('SELECT COUNT(*) AS n FROM decks WHERE user_id = ?').get(user.id).n >= MAX_DECKS) return { error: 'You have too many decks. Delete one first.' };
   const modern = found.some((f) => f.modern);
   const deck = {
     key: 'u-' + randomBytes(5).toString('hex'), name, author: user.name, created: now(),
     format: modern ? 'modern' : 'classic', standard: await standardLegal(found),
-    cards: found.map((f) => ({ ...f.card, count: f.count })), list: text.trim(),
+    cards: found.map((f) => ({ ...f.card, count: f.count })), list: text.trim(), cover: coverIds,
   };
-  db.prepare('INSERT INTO decks (key, user_id, name, format, standard, cards, list, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(deck.key, user.id, deck.name, deck.format, deck.standard ? 1 : 0, JSON.stringify(deck.cards), deck.list, deck.created, deck.created);
+  db.prepare('INSERT INTO decks (key, user_id, name, format, standard, cards, list, created, updated, cover) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(deck.key, user.id, deck.name, deck.format, deck.standard ? 1 : 0, JSON.stringify(deck.cards), deck.list, deck.created, deck.created, JSON.stringify(coverIds));
   return { deck: summary(deck), notes };
 }
 
@@ -238,7 +250,7 @@ export async function cloneBuiltin(key, { name }, user) {
 }
 
 // The owner changes the list of an imported deck. Same checks as a new import.
-export async function updateDeck(key, { name, text }, user) {
+export async function updateDeck(key, { name, text, cover }, user) {
   const old = db.prepare('SELECT * FROM decks WHERE key = ? AND user_id = ?').get(key, user.id);
   if (!old) return { error: 'No such deck.' };
   name = clean(name ?? old.name, 40);
@@ -251,9 +263,13 @@ export async function updateDeck(key, { name, text }, user) {
   const cards = found.map((f) => ({ ...f.card, count: f.count }));
   const format = modern ? 'modern' : 'classic';
   const standard = (await standardLegal(found)) ? 1 : 0;
-  db.prepare('UPDATE decks SET name = ?, format = ?, standard = ?, cards = ?, list = ?, updated = ? WHERE key = ? AND user_id = ?')
-    .run(name, format, standard, JSON.stringify(cards), text.trim(), now(), key, user.id);
-  return { deck: summary({ key, name, author: user.name, created: old.created, format, standard: !!standard, cards, list: text.trim() }), notes };
+  // No cover sent: keep the old one. A cover that no longer fits the list is dropped.
+  const coverIds = cover === undefined ? JSON.parse(old.cover || '[]') : cleanCover(cover, cards);
+  if (coverIds === null) return { error: 'Pick exactly 3 cards for the cover.' };
+  const kept = coverIds.every((id) => cards.some((c) => c.id === id)) ? coverIds : [];
+  db.prepare('UPDATE decks SET name = ?, format = ?, standard = ?, cards = ?, list = ?, updated = ?, cover = ? WHERE key = ? AND user_id = ?')
+    .run(name, format, standard, JSON.stringify(cards), text.trim(), now(), JSON.stringify(kept), key, user.id);
+  return { deck: summary({ key, name, author: user.name, created: old.created, updated: now(), format, standard: !!standard, cards, list: text.trim(), cover: kept }), notes };
 }
 // The card pool the deck editor searches: every card the deck list parser knows, once each.
 export async function poolCards() {
