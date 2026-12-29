@@ -771,6 +771,8 @@ export class Game {
       if (fx.bonusIfMovedToActive && a.effects.movedActive) base += fx.bonusIfMovedToActive;
       if (fx.bonusIfStadium && this.stadium) base += fx.bonusIfStadium;
       if (fx.plusOppBench) base += fx.plusOppBench * (foe ? foe.bench.length : 0);
+      if (fx.plusOppAbility) base += fx.plusOppAbility * (foe ? this.allMons(foe).filter((x) => x.card.power?.ability).length : 0); // Punishing Needles
+      if (fx.bugOut) base = 0; // Bug Out: the damage comes from the reveal (modernPreDamage)
       if (fx.plusAllBench) base += fx.plusAllBench * this.players.reduce((t, q) => t + q.bench.length, 0);
       if (fx.plusTypeEnergyAll && me) base += fx.plusTypeEnergyAll.n * this.allMons(me).reduce((t, x) => t + x.energyTypes.filter((y) => isType(y, fx.plusTypeEnergyAll.type)).length, 0);
       if (fx.timesAttachedNameAll) base = fx.timesAttachedNameAll.n * (me ? this.allMons(me).reduce((t, x) => t + x.energy.filter((en) => en.name === fx.timesAttachedNameAll.name).length, 0) : 0);

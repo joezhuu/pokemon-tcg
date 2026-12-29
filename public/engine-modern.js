@@ -35,6 +35,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (tool(m, 'rescueBoard')) c = m.hpLeft <= 30 ? 0 : c - 1;
       if (m.card.powerKind === 'flareFloat' && m.energyTypes.includes('Fire')) c = 0;
       if (m.card.powerKind === 'hungryHurry' && !m.energy.length) c = 0;
+      if (m.card.powerKind === 'punkOut' && this.powerOn(m) && this.allMons(this.opp(p)).some((x) => x.card.tags?.includes('ex'))) c = 0;
       return this.megaRetreat(p, m, c);
     },
 
@@ -721,6 +722,16 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         while (heads < 20 && (await this.flip('untilTails', { atk: atk.name, so: heads }, [{ key: 'coin.o.plus', params: { n: fx.flipUntilTailsBonus } }, { key: 'coin.o.stop', params: {} }]))) heads++;
         bonus += fx.flipUntilTailsBonus * heads;
       }
+      if (fx.bugOut) {
+        // Reveal the bottom 7: each PokAcmon with the Bug Out attack adds damage and goes back; the rest is discarded.
+        const low = p.deck.splice(0, Math.min(7, p.deck.length));
+        const bugs = low.filter((y) => y.kind === 'pokemon' && y.attacks?.some((x) => x.name === 'Bug Out'));
+        p.discard.push(...low.filter((y) => !bugs.includes(y)));
+        p.deck.push(...bugs);
+        shuffle(p.deck);
+        this.plog(p, 'log.bugOut', { list: low.map((y) => y.name).join(', ') || '-', n: bugs.length });
+        bonus += fx.bugOut * bugs.length;
+      }
       bonus += await this.megaPreDamage(p, a, atk, fx);
       return bonus;
     },
@@ -735,6 +746,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       }
       if (fx.bonusIfKOLastTurn?.status && this.koLastTurn(p) && d && o.active === d && !this.effectsBlocked(d)) this.applyStatus(d, fx.bonusIfKOLastTurn.status);
       if (fx.noAttackIfBasic && d && this.allMons(o).includes(d) && d.card.stage === 0 && !this.effectsBlocked(d)) { d.effects.noAttackAll = { expires: this.turn + 1 }; this.log('log.noAttackAll', { m: d.name }, 'status'); }
+      if (fx.noAttackDef && d && this.allMons(o).includes(d) && !this.effectsBlocked(d)) { d.effects.noAttackAll = { expires: this.turn + 1 }; this.log('log.noAttackAll', { m: d.name }, 'status'); }
       if (fx.shieldEffects) { a.effects.noEffects = { expires: this.turn + 1 }; this.log('log.noEffectsOn', { m: a.name }, 'status'); }
       if (fx.callAny && p.bench.length < MAX_BENCH) {
         for (let k = 0; k < fx.callAny.n && p.bench.length < MAX_BENCH; k++) {
