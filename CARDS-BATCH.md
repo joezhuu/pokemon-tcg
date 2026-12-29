@@ -19,7 +19,7 @@ in this game's format (steps 1-6 and the Rules). This file only changes the batc
    engine change and mark the card `"failed"`.
 6. Approve every finished card: `node approve-card.mjs <id> <id> ...`. The owner agreed to approve cards this way
    for this job. (Do not edit `user-cards.json` by hand.)
-7. Commit: `git add -A -- public card-requests.json user-cards.json; git commit -m "cards: <names>"`. Never push.
+7. Commit: `git add -A -- public; git commit -m "cards: <names>"`. Never push. (`card-requests.json` and `user-cards.json` are not in git; do not add them.)
 8. Restart the game server by port (see CARD-MAKER.md Rules), then delete `cards-batch.lock`.
 9. Reply with one line: how many done, how many failed, how many are still queued.
 
@@ -28,3 +28,4 @@ in this game's format (steps 1-6 and the Rules). This file only changes the batc
 - Same as CARD-MAKER.md. Also never touch `tcg.db` by hand, `.env`, the Cloudflare files or `effect-queue.json`.
 - Fetch Limitless pages slowly (3 seconds between).
 - If Limitless is down or blocks you, mark the batch back to `"queued"`, delete `cards-batch.lock`, and report.
+
