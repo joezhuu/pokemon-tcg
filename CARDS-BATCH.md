@@ -8,7 +8,9 @@ in this game's format (steps 1-6 and the Rules). This file only changes the batc
 
 ## One batch
 
-1. `git status`. If there are uncommitted changes you did not make, stop and report.
+1. `git status`. Ignore these files, they are not yours and not a problem: `effect-queue.json`, `cards-batch.lock`,
+   `tcg.db.bak-*`. If any OTHER file under `public` or any `.js`/`.mjs` file has uncommitted changes you did not make,
+   stop and report. Never commit the ignored files.
 2. Take the first 8 requests with `"status": "queued"`. Set them to `"working"` and save
    (read the file fresh, change only those entries).
 3. Make each card as in CARD-MAKER.md. Reuse an engine key or `kind` another card already has before you write
@@ -28,4 +30,5 @@ in this game's format (steps 1-6 and the Rules). This file only changes the batc
 - Same as CARD-MAKER.md. Also never touch `tcg.db` by hand, `.env`, the Cloudflare files or `effect-queue.json`.
 - Fetch Limitless pages slowly (3 seconds between).
 - If Limitless is down or blocks you, mark the batch back to `"queued"`, delete `cards-batch.lock`, and report.
+
 
