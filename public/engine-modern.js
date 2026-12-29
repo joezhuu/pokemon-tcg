@@ -26,6 +26,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (!this.modern) return false;
       if (m.effects.noEffects) return true;
       if (m.card.powerKind === 'flareVeil' && this.powerOn(m)) return true;
+      if (m.card.powerKind === 'protectiveCover' && this.powerOn(m)) return true; // Antique Cover Fossil
       const q = this.ownerOf(m);
       return !!(q && m.card.stage === 0 && isTR(m) && this.allMons(q).some((x) => x.card.powerKind === 'repellingVeil' && this.powerOn(x)));
     },
@@ -595,6 +596,9 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           }
         }
       }
+      // An Antique Fossil in play may be discarded at any time during your turn.
+      // (pkind weedOut only borrows the bot's "rarely worth it" score; useAbility checks fossilDiscard first.)
+      for (const m of this.allMons(p)) if (m.card.fossil) add('power', lbl('fossilDiscard', { m: m.name }), `Discard ${m.name} (and its attached cards) from play. This is not a Knock Out.`, { target: m, pkind: 'weedOut', fossilDiscard: true });
       // Excited Dive: used from the hand (with a Colorless Mega Evolution PokAcmon ex in play), it puts this PokAcmon onto the Bench.
       const seen = new Set();
       for (const c of p.hand)
@@ -604,6 +608,13 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
     },
 
     async useAbility(p, act) {
+      if (act.fossilDiscard) {
+        const m = act.target;
+        p.discard.push(...this.removeFromPlay(p, m));
+        this.plog(p, 'log.fossilDiscarded', { m: m.name });
+        await this.refillActive();
+        return;
+      }
       if (act.pkind === 'excitedDive') {
         const c = act.card;
         p.flags['dive' + c.uid] = true;
@@ -750,7 +761,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
     modernStadiumActions(p, add, lbl) {
       const s = this.stadium?.card;
       if (!s || p.flags.stadiumUsed) return;
-      const S = (key, detail) => add('stadium', lbl('s.' + key, { c: C(s) }), `Stadium ${s.name}: ${detail}`, { stadium: key });
+      const S = (key, detail, extra = {}) => add('stadium', lbl('s.' + key, { c: C(s) }), `Stadium ${s.name}: ${detail}`, { stadium: key, ...extra });
       if (s.stadium === 'artazon' && p.bench.length < MAX_BENCH && p.deck.some((x) => isBasic(x) && !ruleBox(x))) S('artazon', 'put a Basic Pokémon without a Rule Box from your deck onto your Bench. Once per turn.');
       if (s.stadium === 'trFactory' && p.flags.trSupporter && p.deck.length) S('trFactory', "draw 2 cards (you played a Team Rocket's Supporter this turn). Once per turn.");
       this.megaStadiumActions(p, S);

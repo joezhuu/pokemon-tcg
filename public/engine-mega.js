@@ -38,6 +38,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       return this.swshDefense(a, d, Math.max(0, dmg - cut), notes);
     },
     megaRetreat(p, m, c) {
+      if (m.card.fossil) return 99; // an Antique Fossil can't retreat
       if (tool(m, 'airBalloon')) c -= 2;
       if (m.name === 'Psyduck' && this.stadiumIs('paradiseResort')) c -= 1; // Paradise Resort
       if (tool(m, 'futureBooster') && tagged(m.card, 'Future')) c = 0;
@@ -61,7 +62,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       return !!q && q.active === m && this.allMons(this.opp(q)).some((x) => x.card.powerKind === 'lifeLocked' && this.powerOn(x));
     },
     statusImmune(m) {
-      return this.modern && ((tool(m, 'ancientBooster') && tagged(m.card, 'Ancient')) ||
+      return this.modern && (m.card.fossil || (tool(m, 'ancientBooster') && tagged(m.card, 'Ancient')) || // Antique Fossils
         (m.card.type === 'Water' && m.energy.some((en) => en.special === 'bubblyWater'))); // Bubbly Water Energy
     },
 
@@ -345,12 +346,18 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       if (s === 'surfingBeach' && p.active?.card.type === 'Water' && p.bench.some((x) => x.card.type === 'Water'))
         S('surfingBeach', 'switch your Active Water Pokémon with one of your Benched Water Pokémon. Once per turn.');
       if (s === 'spikemuthGym' && p.deck.some((x) => x.kind === 'pokemon' && x.name.startsWith("Marnie's"))) S('spikemuthGym', "take a Marnie's Pokémon from your deck into your hand. Once per turn.");
-      if (s === 'celebratoryFanfare' && this.allMons(p).some((x) => x.damage)) S('celebratoryFanfare', 'heal 10 damage from each of your PokAcmon. Using this ENDS YOUR TURN. Once per turn.');
+      // stadium: 'jubilifeVillage' only borrows the bot's "ends your turn" score; megaUseStadium checks fanfare first.
+      if (s === 'celebratoryFanfare' && this.allMons(p).some((x) => x.damage)) S('celebratoryFanfare', 'heal 10 damage from each of your PokAcmon. Using this ENDS YOUR TURN. Once per turn.', { stadium: 'jubilifeVillage', fanfare: true });
       if (s === 'jubilifeVillage') S('jubilifeVillage', 'shuffle your hand into your deck and draw 5 cards. Using this ENDS YOUR TURN.');
       this.swshStadiumActions(p, S);
     },
     async megaUseStadium(p, act) {
       const s = this.stadium.card;
+      if (act.fanfare) { // Celebratory Fanfare
+        let n = 0;
+        for (const x of this.allMons(p)) n += await this.heal(x, 10);
+        return n > 0; // healing any damage ends the turn
+      }
       switch (act.stadium) {
         case 'mysteryGarden': {
           const d = await this.pickCard(p, 'discard', p.hand.filter((x) => x.kind === 'energy'), 'prompt.q.energyFromHand', { c: C(s) }, 'Choose an Energy card from your hand to discard.', { unique: false, ai: () => 1 });
@@ -406,6 +413,10 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         case 'grisham': if (this.players.some((q) => this.allMons(q).some((x) => x.damage)) && once('grisham')) T('grisham', {}, "heal 50 damage from each PokAcmon (both yours and your opponent's)."); break;
         case 'tastyRiceBall': if (p.active?.damage && once('rice')) T('tastyRiceBall', { m: p.active.name }, `heal ${30 * (1 + p.discard.filter((x) => x.name === c.name).length)} damage from your Active ${p.active.name}.`); break;
         case 'tateLizasTraining': if (p.deck.length && once('tateliza')) T('tateLizasTraining', {}, `draw 2 cards${this.stadium?.card.name.includes('Legendary') ? '; this card goes back to your hand (a Legendary Stadium is in play)' : ''}.`); break;
+        case 'fossil': if (p.bench.length < MAX_BENCH && once('fossil' + c.name)) T('fossil', {}, `put ${C(c).$card.name} onto your Bench as a ${c.hp}-HP Basic Colorless PokAcmon (it can't retreat).`); break;
+        case 'energyCoin': if (deckHas(basicEnergy) && once('ecoin')) T('energyCoin', {}, 'flip 2 coins; if both are heads, attach a basic Energy from your deck to one of your PokAcmon.'); break;
+        case 'fennel': if (mons.some((x) => x.damage) && once('fennel')) T('fennel', {}, 'heal 40 damage from each of your PokAcmon.'); break;
+        case 'nsPlan': if (p.active && p.bench.some((x) => x.energy.length) && once('nsplan')) T('nsPlan', {}, 'move up to 2 Energy from your Benched PokAcmon to your Active PokAcmon.'); break;
         case 'aarune': if (once('aarune')) T('aarune', {}, 'take up to 3 Supporter and/or Stadium cards from your deck.'); break;
         case 'adventureLantern': if (deckHas((x) => ofType('Fire')(x) || ofType('Lightning')(x)) && once('lantern')) T('adventureLantern', {}, 'take a basic Fire Energy and a basic Lightning Energy from your deck.'); break;
         case 'pokePad': if (deckHas((x) => x.kind === 'pokemon' && !x.ruleBox) && once('pad')) T('pokePad', {}, 'take a Pokémon without a Rule Box from your deck.'); break;
@@ -536,6 +547,37 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
           const n = this.draw(p, 2);
           L('drew', { n });
           if (n && this.stadium?.card.name.includes('Legendary') && p.discard.includes(c)) { p.hand.push(this.pullFromDiscard(p, c)); L('icePop'); }
+          break;
+        }
+        case 'fossil': { // Antique Fossil: played as a Basic PokAcmon onto the Bench
+          const card = this.pullFromDiscard(p, c);
+          card.attacks ||= [];
+          if (card.power?.kind) card.powerKind = card.power.kind;
+          p.bench.push(new Mon(card, this.turn));
+          this.plog(p, 'log.bench', { c: C(card) });
+          break;
+        }
+        case 'energyCoin': {
+          let heads = 0;
+          for (let k = 0; k < 2; k++) if (await this.flip('trainer', { c: C(c) }, [{ key: 'coin.o.energyCoin', params: {} }, { key: 'coin.o.nothing', params: {} }])) heads++;
+          if (heads === 2) {
+            const en = await this.pickCard(p, 'search', p.deck.filter(basicEnergy), 'prompt.q.searchEnergy', { c: C(c) }, 'Choose a basic Energy to attach.', { ai: () => 1 });
+            const t = en && (await this.pickMon(p, 'attachTo', this.allMons(p), 'prompt.q.attachTo', { c: C(c) }, `Attach ${en.name} to which PokAcmon?`, (x) => (x === p.active ? 2 : 0) - x.energyTypes.length * 0.3));
+            if (en && t) { await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: en }); t.energy.push(this.searchDeck(p, en)); this.plog(p, 'log.energy', { c: C(en), m: t.name }); }
+          }
+          shuffle(p.deck);
+          break;
+        }
+        case 'fennel': for (const x of this.allMons(p)) await this.heal(x, 40); break;
+        case 'nsPlan': {
+          for (let k = 0; k < 2; k++) {
+            const pool = p.bench.flatMap((x) => x.energy);
+            const en = await this.pickCard(p, 'discard', pool, 'prompt.q.moveFrom', { c: C(c) }, `Move which Energy to ${p.active.name}?`, { none: k > 0, unique: false, ai: () => 1 });
+            if (!en) break;
+            const from = p.bench.find((x) => x.energy.includes(en));
+            p.active.energy.push(...from.energy.splice(from.energy.indexOf(en), 1));
+            this.log('log.energyMoved', { a: from.name, b: p.active.name, t: { $type: en.energyType } });
+          }
           break;
         }
         case 'aarune': {

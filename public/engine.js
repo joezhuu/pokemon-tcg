@@ -93,7 +93,8 @@ export class Mon {
     // Wild Growth (Meganium): each basic Grass Energy provides 2 Grass (doesn't stack).
     const grass = (e) => !e.special && e.energyType === 'Grass';
     const wg = liveGame?.modern && this.energy.some(grass) && liveGame.wildGrowthOn(this);
-    return this.energy.flatMap((e) => Array((e.provides || 1) * (wg && grass(e) ? 2 : 1)).fill(e.energyType));
+    const prism = 'Grass|Fire|Water|Lightning|Psychic|Fighting|Darkness|Metal|Dragon'; // Prism Energy on a Basic PokAcmon: every type, 1 at a time
+    return this.energy.flatMap((e) => Array((e.provides || 1) * (wg && grass(e) ? 2 : 1)).fill(e.special === 'prism' && this.card.stage === 0 ? prism : e.energyType));
   }
   // Energy as it pays for attacks (Pokémon Powers like Energy Burn can change it).
   get payTypes() {
