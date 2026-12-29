@@ -28,6 +28,8 @@
     .tile .fan .f2 { right: 6%; transform: rotate(9deg); }
     .tile .fan .backs { position: static; height: 180px; width: 100%; object-fit: contain; box-shadow: none; }
     .tile .types { display: flex; gap: 6px; margin-top: 6px; }
+    .tile .types { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .type-chip { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: #1d2a4d; color: #fff; }
     .tile .counts { font-size: 13px; margin-top: 6px; }
     .tile .counts b { margin-left: 4px; }
     .tile .counts b:first-child { margin-left: 0; }
@@ -170,6 +172,7 @@
           ${warn}
           <div class="art">${art}</div>
           <div class="name">${esc(d.name)}</div>
+          <div class="types">${(d.types || []).map((t) => `<span class="type-chip">${esc(t)}</span>`).join('')}</div>
           <div class="counts"><b>${kinds.pokemon || 0}</b> Pokémon <b>${kinds.trainer || 0}</b> Trainers <b>${kinds.energy || 0}</b> Energy</div>
           <div class="meta">Last modified ${esc(fmtDate(d.updated || d.created))}</div>
           <div class="actions">
