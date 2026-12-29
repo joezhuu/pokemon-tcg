@@ -250,6 +250,39 @@ export async function deleteDeck(key, user) {
   return db.prepare('DELETE FROM decks WHERE key = ? AND user_id = ?').run(key, user.id).changes > 0;
 }
 
+// A deck as text for Limitless TCG and Pokémon TCG Live: "4 Dragapult ex TWM 130", in Pokémon / Trainer / Energy blocks.
+// Built-in decks use their own set codes; each is turned into the real set code (builtinToDbSet).
+export async function exportDeck(key) {
+  if (!/^[a-z0-9-]+$/.test(key)) return null;
+  let name, cards;
+  if (key.startsWith('u-')) {
+    const d = fromRow(db.prepare(`${SELECT} WHERE d.key = ?`).get(key));
+    if (!d) return null;
+    ({ name, cards } = d);
+  } else {
+    const index = JSON.parse(await readFile(join(DECK_DIR, 'index.json'), 'utf8'));
+    const meta = [...(index.decks || []), ...(index.modern || [])].find((s) => s.key === key);
+    const file = join(DECK_DIR, key, 'cards.json');
+    if (!meta || !existsSync(file)) return null;
+    const deck = JSON.parse(await readFile(file, 'utf8'));
+    name = meta.name || deck.name || key;
+    cards = deck.cards;
+  }
+  const map = await builtinToDbSet();
+  const line = (c) => {
+    const i = String(c.id).lastIndexOf('-');
+    const set = c.set || String(c.id).slice(0, i);
+    return `${c.count} ${c.name} ${map.get(set) || set.toUpperCase()} ${String(c.id).slice(i + 1)}`;
+  };
+  const block = (title, kind) => {
+    const list = cards.filter((c) => c.kind === kind);
+    return list.length ? `${title}: ${list.reduce((a, c) => a + c.count, 0)}\n${list.map(line).join('\n')}` : '';
+  };
+  const text = [block('Pokémon', 'pokemon'), block('Trainer', 'trainer'), block('Energy', 'energy')].filter(Boolean).join('\n\n')
+    + `\n\nTotal Cards: ${cards.reduce((a, c) => a + c.count, 0)}\n`;
+  return { name, text };
+}
+
 // A built-in deck, copied into the user's own decks as a list (the built-in deck itself never changes).
 export async function cloneBuiltin(key, { name }, user) {
   if (!/^[a-z0-9-]+$/.test(key)) return { error: 'No such deck.' };
