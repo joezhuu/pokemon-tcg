@@ -361,7 +361,7 @@ const server = createServer(async (req, res) => {
   // Imported decks (userdecks.js): each user's own list. Saving and checking need a login.
   if (url.pathname === '/api/decks/pool' && req.method === 'GET') return send(res, 200, await decks.poolCards());
   if (url.pathname === '/api/decks' && req.method === 'GET') return send(res, 200, await decks.listDecks(user));
-  if (url.pathname.startsWith('/api/decks') && req.method !== 'GET' && !user) return send(res, 401, { error: 'Log in to import a deck.' });
+  if (url.pathname.startsWith('/api/decks') && req.method !== 'GET' && url.pathname !== '/api/decks/check' && !user) return send(res, 401, { error: 'Log in to import a deck.' });
   if (url.pathname === '/api/decks/check' && req.method === 'POST') {
     let input; try { input = await readBody(req, 64 * 1024); } catch (err) { return send(res, 400, { error: err.message }); }
     const r = await decks.parseList(input.text || '');

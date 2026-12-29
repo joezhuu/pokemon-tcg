@@ -249,7 +249,8 @@
     function builtinTile(d) {
       const art = `<div class="fan">${(d.featured || []).slice(0, 3).map((f) => `<img src="/${esc(f.img)}" alt="" loading="lazy">`).join('')}</div>`;
       const k = d.counts || {};
-      return `<div class="deck builtin" style="${colors(d.types)}">
+      return `<div class="deck builtin" data-key="${esc(d.key)}" style="${colors(d.types)}">
+        <div class="actions"><div class="act-row"><button class="act-btn" title="View" aria-label="View" data-act="view">${EYE}</button></div></div>
         <div class="deck-art">${art}</div>
         <div class="deck-body">
           <div class="d-name">${esc(d.name)}</div>
@@ -279,14 +280,19 @@
       } else if (tab === 'battle') {
         grid.innerHTML = `<div class="deck-group"><span>Battle And Theme</span></div>`
           + `<div class="deck-grid">${(builtins || []).map(builtinTile).join('')}</div>`;
+        grid.querySelectorAll('.deck.builtin').forEach((t) => { t.onclick = (e) => { if (e.target.closest('[data-act="view"]')) openView(t.dataset.key, true); }; });
       } else {
         grid.innerHTML = '<div class="deck-group"><span>Standard</span><small>Coming later</small></div>';
       }
     }
 
     // ---------------- view: a read-only deck list with card pictures, grouped like Limitless
-    async function openView(key) {
-      const info = await (await fetch('/api/decks/' + key + '/info')).json();
+    async function openView(key, builtin) {
+      let info;
+      if (builtin) {
+        const d = await (await fetch('/data/decks/' + key + '/cards.json')).json();
+        info = { name: (builtins.find((b) => b.key === key) || {}).name || d.name || key, list: d.cards.map((c) => `${c.count} ${c.name} ${c.set} ${String(c.id).split('-').pop()}`).join('\n') };
+      } else info = await (await fetch('/api/decks/' + key + '/info')).json();
       const r = await (await fetch('/api/decks/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: info.list || '' }) })).json();
       const groups = { pokemon: [], trainer: [], energy: [] };
       for (const f of r.found) (groups[f.kind] || groups.trainer).push(f);
