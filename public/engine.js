@@ -781,6 +781,7 @@ export class Game {
       if (fx.plusOppAbility) base += fx.plusOppAbility * (foe ? this.allMons(foe).filter((x) => x.card.power?.ability).length : 0); // Punishing Needles
       if (fx.rewarm) base = fx.rewarm.n * (me ? me.discard.filter((x) => x.kind === 'energy' && !x.special && x.energyType === fx.rewarm.type).length : 0); // Rewarm
       if (fx.bugOut) base = 0;
+      if (fx.timesDefCounters) base = fx.timesDefCounters * d.counters; // Follow-Up Claw
       if (fx.timesOppEnergyAll) base = fx.timesOppEnergyAll * (foe ? this.allMons(foe).reduce((t, x) => t + x.energyTypes.length, 0) : 0); // Energy Crush
       if (fx.bonusIfStadiumName && this.stadium?.card.name.includes(fx.bonusIfStadiumName.name)) base += fx.bonusIfStadiumName.n; // Brutal Lands ("Legendary") // Bug Out: the damage comes from the reveal (modernPreDamage)
       if (fx.plusAllBench) base += fx.plusAllBench * this.players.reduce((t, q) => t + q.bench.length, 0);
