@@ -488,9 +488,10 @@ export class Game {
     const blockedBy = a?.effects.noAttack;
     const modernBlock = a && (a.effects.cooldownAll || a.effects.noAttackAll ||
       (a.card.powerKind === 'powerSaver' && this.allMons(p).filter((x) => x.name.startsWith("Team Rocket's")).length < 4));
-    if (a && this.turn !== 1 && !a.status.asleep && !a.status.paralyzed && !(blockedBy && blockedBy.target === d?.id) && !modernBlock)
+    if (a && (this.turn !== 1 || this.attacksOf(a).some((x) => x.fx.firstTurnOk)) && !a.status.asleep && !a.status.paralyzed && !(blockedBy && blockedBy.target === d?.id) && !modernBlock)
       this.attacksOf(a).forEach((atk, i) => {
         const fx = atk.fx;
+        if (this.turn === 1 && !fx.firstTurnOk) return; // Thunder-Clad: the only attack allowed on the first turn
         if (!canPay(a.payTypes, atk.cost)) return;
         if (fx.needsDefAsleep && !d.status.asleep) return;
         if (fx.oncePerPlay && a.used[atk.name]) return;
@@ -772,6 +773,7 @@ export class Game {
       if (fx.bonusIfStadium && this.stadium) base += fx.bonusIfStadium;
       if (fx.plusOppBench) base += fx.plusOppBench * (foe ? foe.bench.length : 0);
       if (fx.plusOppAbility) base += fx.plusOppAbility * (foe ? this.allMons(foe).filter((x) => x.card.power?.ability).length : 0); // Punishing Needles
+      if (fx.rewarm) base = fx.rewarm.n * (me ? me.discard.filter((x) => x.kind === 'energy' && !x.special && x.energyType === fx.rewarm.type).length : 0); // Rewarm
       if (fx.bugOut) base = 0; // Bug Out: the damage comes from the reveal (modernPreDamage)
       if (fx.plusAllBench) base += fx.plusAllBench * this.players.reduce((t, q) => t + q.bench.length, 0);
       if (fx.plusTypeEnergyAll && me) base += fx.plusTypeEnergyAll.n * this.allMons(me).reduce((t, x) => t + x.energyTypes.filter((y) => isType(y, fx.plusTypeEnergyAll.type)).length, 0);
@@ -1753,6 +1755,8 @@ export class Game {
     }
     if (heads1 && fx.headsBench && o.bench.length) { await this.spread(a, o.bench.map((x) => [x, fx.headsBench])); this.log('log.benchSnipe', { n: fx.headsBench, list: names(o.bench) }, 'dmg'); }
     if (fx.oppBenchAll && o.bench.length) { await this.spread(a, o.bench.map((x) => [x, fx.oppBenchAll])); this.log('log.benchSnipe', { n: fx.oppBenchAll, list: names(o.bench) }, 'dmg'); }
+    // Brutal Whirlpool: only with a Stadium whose name has the given word ("Legendary").
+    if (fx.oppBenchIfStadium && o.bench.length && this.stadium?.card.name.includes(fx.oppBenchIfStadium.name)) { await this.spread(a, o.bench.map((x) => [x, fx.oppBenchIfStadium.n])); this.log('log.benchSnipe', { n: fx.oppBenchIfStadium.n, list: names(o.bench) }, 'dmg'); }
     if (fx.benchType) {
       const t = o.bench.filter((x) => x.card.type === fx.benchType.type);
       if (t.length) { await this.spread(a, t.map((x) => [x, fx.benchType.n])); this.log('log.benchSnipe', { n: fx.benchType.n, list: names(t) }, 'dmg'); }

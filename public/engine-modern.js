@@ -566,6 +566,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'superCold': if (handEnergy('Water')) A('attach a basic Water Energy from your hand to one of your Pokémon. As often as you like.'); break;
             case 'quickSearch': if (usable(mon) && !p.flags.quickSearch && p.deck.length) A('search your deck for any card and put it into your hand. Once per turn.'); break;
             case 'restart': if (usable(mon) && p.hand.length < 3 && p.deck.length) A('draw until you have 3 cards in your hand. Once per turn.'); break;
+            case 'deepSeaDraw': if (usable(mon) && p.deck.length) A('draw a card, then you may put a card from your hand on the bottom of your deck. Once per turn.'); break;
+            case 'oceanicGain': if (usable(mon) && p.active === mon && mon.damage) A('heal 50 damage from this PokAcmon. Once per turn, only while Active.'); break;
             case 'clairvoyantSense': if (usable(mon) && p.bench.length && handEnergy('Psychic')) A('attach a basic Psychic Energy from your hand to one of your Benched Pokémon, then draw 2 cards. Once per turn.'); break;
             case 'reconDirective': if (usable(mon) && p.deck.length) A('look at the top 2 cards of your deck, put 1 into your hand and the other on the bottom. Once per turn.'); break;
             case 'attractCustomers': if (usable(mon) && p.active === mon && p.deck.length) A('look at the top 6 cards of your deck and take a Supporter from them. Once per turn, only while Active.'); break;
@@ -635,6 +637,13 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'quickSearch': p.flags.quickSearch = true; await anyCard(); break;
         case 'starAlchemy': p.vstarUsed = true; await anyCard(); break;
         case 'restart': this.plog(p, 'log.t.drewN', { n: this.draw(p, Math.max(0, 3 - p.hand.length)) }); break;
+        case 'deepSeaDraw': {
+          this.plog(p, 'log.t.drewN', { n: this.draw(p, 1) });
+          const x = await this.pickCard(p, 'discard', p.hand, 'prompt.q.deepSeaBottom', { c: power.name }, 'You may put a card from your hand on the bottom of your deck.', { none: true, unique: false, ai: () => -2 });
+          if (x) { p.deck.unshift(this.takeFromHand(p, x)); this.plog(p, 'log.toBottom', { n: 1 }); }
+          break;
+        }
+        case 'oceanicGain': await this.heal(m, 50); break;
         case 'industriousIncisors': this.plog(p, 'log.t.drewN', { n: this.draw(p, Math.max(0, 5 - p.hand.length)) }); break;
         case 'flipTheScript': p.flags.flipScript = true; this.plog(p, 'log.t.drewN', { n: this.draw(p, 3) }); break;
         case 'reconDirective': {
@@ -746,6 +755,10 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       }
       if (fx.bonusIfKOLastTurn?.status && this.koLastTurn(p) && d && o.active === d && !this.effectsBlocked(d)) this.applyStatus(d, fx.bonusIfKOLastTurn.status);
       if (fx.noAttackIfBasic && d && this.allMons(o).includes(d) && d.card.stage === 0 && !this.effectsBlocked(d)) { d.effects.noAttackAll = { expires: this.turn + 1 }; this.log('log.noAttackAll', { m: d.name }, 'status'); }
+      if (fx.rewarm) { // Rewarm: the counted Energy go back into the deck
+        const back = p.discard.filter((x) => basicEnergy(x) && x.energyType === fx.rewarm.type);
+        if (back.length) { for (const x of back) p.discard.splice(p.discard.indexOf(x), 1); p.deck.push(...back); shuffle(p.deck); this.plog(p, 'log.rewarm', { n: back.length }); }
+      }
       if (fx.noAttackDef && d && this.allMons(o).includes(d) && !this.effectsBlocked(d)) { d.effects.noAttackAll = { expires: this.turn + 1 }; this.log('log.noAttackAll', { m: d.name }, 'status'); }
       if (fx.shieldEffects) { a.effects.noEffects = { expires: this.turn + 1 }; this.log('log.noEffectsOn', { m: a.name }, 'status'); }
       if (fx.callAny && p.bench.length < MAX_BENCH) {
@@ -779,7 +792,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.searchAttach && typeof fx.searchAttach === 'object') {
         let n = 0;
         for (let k = 0; k < fx.searchAttach.n; k++) {
-          const en = await this.pickCard(p, 'search', p.deck.filter((x) => basicEnergy(x) && x.energyType === fx.searchAttach.type), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose a basic Energy to attach.', { of: fx.searchAttach.n, none: true, ai: () => 1 });
+          const ok = fx.searchAttach.any ? (x) => x.kind === 'energy' : (x) => basicEnergy(x) && x.energyType === fx.searchAttach.type; // any: "an Energy card"
+          const en = await this.pickCard(p, 'search', p.deck.filter(ok), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose an Energy to attach.', { of: fx.searchAttach.n, none: true, ai: (x) => (x.special ? 2 : 1) });
           if (!en) break;
           await this.hooks.onAttach?.({ p: p.idx, mon: a.id, card: en });
           a.energy.push(this.searchDeck(p, en)); n++;
