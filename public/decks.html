@@ -11,13 +11,43 @@
     .top-tabs a { color: rgba(255,255,255,.7); text-decoration: none; font-weight: 700; padding: 6px 12px; border-radius: 8px; }
     .top-tabs a:hover { color: #fff; background: rgba(255,255,255,.08); }
     .top-tabs a.on { color: #1d2a4d; background: #ffcb05; }
-    main { padding: 20px; max-width: 900px; }
+    main { padding: 20px; }
     h1 { font-size: 24px; margin: 6px 0 14px; }
-    .deck { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 10px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); }
-    .deck small { color: rgba(255,255,255,.6); }
-    .deck a { color: #ffcb05; font-weight: 700; text-decoration: none; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+    .tile { position: relative; border-radius: 12px; background: #e9ecf3; color: #1d2a4d; padding: 8px; cursor: pointer; border: 3px solid transparent; }
+    .tile.sel { border-color: #ffcb05; }
+    .tile .art { height: 150px; border-radius: 8px; background: linear-gradient(160deg, #1f4d8f, #0b1d3f); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    .tile .art img { height: 100%; object-fit: contain; }
+    .tile .art .box { font-size: 48px; opacity: .6; }
+    .tile .name { margin-top: 8px; font-weight: 700; font-size: 14px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tile .meta { text-align: center; font-size: 12px; color: #55607a; }
+    .tile .badge { position: absolute; top: 10px; right: 10px; background: #d7262e; color: #fff; border-radius: 50%; width: 22px; height: 22px; text-align: center; line-height: 22px; font-weight: 900; font-size: 14px; }
+    .create { background: #3d4b6b; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 210px; }
+    .create .plus { font-size: 56px; line-height: 1; }
+    .create .label { margin-top: 10px; background: #fff; color: #3d4b6b; border-radius: 6px; padding: 4px 10px; font-weight: 700; font-size: 13px; }
+    .menu { position: fixed; z-index: 20; background: #fff; color: #1d2a4d; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.35); min-width: 150px; overflow: hidden; }
+    .menu button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 10px 14px; font: inherit; font-weight: 700; cursor: pointer; }
+    .menu button:hover { background: #eef1f7; }
+    .menu button.danger { color: #c41e28; }
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; z-index: 30; padding: 16px; }
+    .modal { background: #fff; color: #1d2a4d; border-radius: 14px; padding: 20px; width: min(560px, 100%); max-height: 90vh; overflow: auto; }
+    .modal h2 { margin: 0 0 10px; font-size: 20px; }
+    .modal input, .modal textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border: 1px solid #b8c0d4; border-radius: 8px; margin-top: 4px; }
+    .modal textarea { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+    .modal label { display: block; font-weight: 700; margin-bottom: 10px; }
+    .opt { display: block; width: 100%; text-align: left; background: #eef1f7; border: 0; border-radius: 10px; padding: 14px; margin-bottom: 10px; font: inherit; cursor: pointer; }
+    .opt b { display: block; }
+    .opt small { color: #55607a; }
+    .opt:disabled { opacity: .5; cursor: not-allowed; }
+    .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+    .row button { font: inherit; font-weight: 700; padding: 8px 14px; border-radius: 8px; border: 1px solid #b8c0d4; background: #fff; cursor: pointer; }
+    .row button.primary { background: #ffcb05; border-color: #ffcb05; }
+    .row button.danger { background: #c41e28; border-color: #c41e28; color: #fff; }
+    .row button:disabled { opacity: .5; cursor: not-allowed; }
+    .msg { font-size: 14px; margin-top: 8px; }
+    .msg.bad { color: #c41e28; }
+    .msg.good { color: #1f7a3a; }
     .empty { color: rgba(255,255,255,.6); }
-    .del { background: none; border: 1px solid #ff6b6b; color: #ff6b6b; border-radius: 8px; padding: 4px 10px; cursor: pointer; font-weight: 700; }
   </style>
 </head>
 <body>
@@ -29,30 +59,144 @@
     </nav>
   </header>
   <main>
-    <h1>My decks</h1>
-    <div id="list"><p class="empty">Loading…</p></div>
-    <p class="empty">Built-in decks are picked on the Play page.</p>
+    <h1>Decks</h1>
+    <div id="grid" class="grid"></div>
+    <p id="status" class="empty"></p>
   </main>
   <script>
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-    (async () => {
-      const list = document.getElementById('list');
-      try {
-        const res = await fetch('/api/decks');
-        if (!res.ok) { list.innerHTML = '<p class="empty">Log in to see your decks.</p>'; return; }
-        const decks = await res.json();
-        list.innerHTML = decks.length
-          ? decks.map((d) => '<div class="deck"><div><b>' + esc(d.name) + '</b><br><small>' + esc(d.format || '') + '</small></div><span><a href="/#deck-choices">Use on Play</a> <button class="del" data-key="' + esc(d.key) + '">Delete</button></span></div>').join('')
-          : '<p class="empty">No decks yet. Import one on the Play page.</p>';
-        list.querySelectorAll('.del').forEach((b) => (b.onclick = async () => {
-          if (!confirm('Delete this deck? It cannot be undone.')) return;
-          const r = await fetch('/api/decks/' + b.dataset.key, { method: 'DELETE' });
-          if (r.ok) b.closest('.deck').remove(); else alert('Could not delete the deck.');
-        }));
-      } catch {
-        list.innerHTML = '<p class="empty">Could not load decks.</p>';
-      }
-    })();
+    const grid = document.getElementById('grid');
+    const modal = document.getElementById('modal');
+    let decks = [];
+
+    async function load() {
+      const res = await fetch('/api/decks');
+      if (!res.ok) { document.getElementById('status').textContent = 'Log in to see your decks.'; decks = []; }
+      else decks = await res.json();
+      render();
+    }
+
+    function render() {
+      const tiles = decks.map((d) => {
+        const art = d.featured?.[0]?.img
+          ? `<img src="${esc(d.featured[0].img)}" alt="">`
+          : '<span class="box">▣</span>';
+        return `<div class="tile" data-key="${esc(d.key)}">
+          <div class="art">${art}</div>
+          <div class="name">${esc(d.name)}</div>
+          <div class="meta">${esc(d.standard ? 'Standard' : (d.format || ''))} · ${d.counts ? Object.values(d.counts).reduce((a, b) => a + b, 0) : 0}/60</div>
+        </div>`;
+      });
+      tiles.unshift('<div class="tile create" id="create"><div class="plus">+</div><div class="label">Create a Deck</div></div>');
+      grid.innerHTML = tiles.join('');
+      document.getElementById('create').onclick = openCreate;
+      grid.querySelectorAll('.tile[data-key]').forEach((t) => {
+        t.oncontextmenu = (e) => { e.preventDefault(); openMenu(e.clientX, e.clientY, t.dataset.key); };
+      });
+    }
+
+    // ---------------- right-click menu: Edit, Delete
+    let menuEl = null;
+    function closeMenu() { if (menuEl) { menuEl.remove(); menuEl = null; } }
+    function openMenu(x, y, key) {
+      closeMenu();
+      menuEl = document.createElement('div');
+      menuEl.className = 'menu';
+      menuEl.style.left = Math.min(x, innerWidth - 170) + 'px';
+      menuEl.style.top = Math.min(y, innerHeight - 100) + 'px';
+      menuEl.innerHTML = '<button data-act="edit">Edit</button><button class="danger" data-act="delete">Delete</button>';
+      document.body.appendChild(menuEl);
+      menuEl.querySelector('[data-act="edit"]').onclick = () => { closeMenu(); openEdit(key); };
+      menuEl.querySelector('[data-act="delete"]').onclick = () => { closeMenu(); confirmDelete(key); };
+    }
+    document.addEventListener('click', closeMenu);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeMenu(); closeModal(); } });
+
+    // ---------------- modal helpers
+    function openModal(html, setup) {
+      modal.innerHTML = `<div class="modal-bg" id="mbg"><div class="modal">${html}</div></div>`;
+      document.getElementById('mbg').onclick = (e) => { if (e.target.id === 'mbg') closeModal(); };
+      setup?.();
+    }
+    function closeModal() { modal.innerHTML = ''; }
+
+    // ---------------- create: import or card pool
+    function openCreate() {
+      openModal(`<h2>Create a Deck</h2>
+        <button class="opt" id="opt-import"><b>Import</b><small>Paste a deck list from your clipboard</small></button>
+        <button class="opt" id="opt-pool" disabled><b>Create from card pool</b><small>Not built yet</small></button>
+        <div class="row"><button id="c-close">Close</button></div>`,
+      () => {
+        document.getElementById('c-close').onclick = closeModal;
+        document.getElementById('opt-import').onclick = () => openEditor(null);
+      });
+    }
+
+    // ---------------- import / edit (one editor for both)
+    function openEditor(deck) {
+      const isEdit = !!deck;
+      openModal(`<h2>${isEdit ? 'Edit deck' : 'Import a deck'}</h2>
+        <label>Deck name<input id="e-name" maxlength="40" value="${esc(deck?.name || '')}"></label>
+        <label>Deck list (PTCG Live format, e.g. <code>4 Dragapult ex TWM 130</code>)
+          <textarea id="e-text" rows="12">${esc(deck?.list || '')}</textarea></label>
+        <div id="e-result" class="msg"></div>
+        <div class="row"><button id="e-cancel">Cancel</button><button id="e-check">Check</button><button class="primary" id="e-save" disabled>Save deck</button></div>`,
+      () => {
+        const out = document.getElementById('e-result');
+        const save = document.getElementById('e-save');
+        let checked = null;
+        const text = () => document.getElementById('e-text').value;
+        document.getElementById('e-cancel').onclick = closeModal;
+        document.getElementById('e-text').oninput = () => { checked = null; save.disabled = true; };
+        document.getElementById('e-check').onclick = async () => {
+          out.className = 'msg';
+          out.textContent = 'Checking…';
+          const r = await (await fetch('/api/decks/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text() }) })).json();
+          const total = r.found.reduce((a, f) => a + f.count, 0);
+          const bad = r.missing.length || r.problems.length;
+          out.className = 'msg ' + (bad ? 'bad' : 'good');
+          out.innerHTML = `${total} cards found${bad ? '' : ', ready to save'}.`
+            + (r.missing.length ? `<br>Not supported yet: ${esc(r.missing.map((m) => m.count + ' ' + m.name).join(', '))}` : '')
+            + r.problems.map((p) => `<br>${esc(p)}`).join('')
+            + r.notes.map((p) => `<br>${esc(p)}`).join('');
+          checked = bad ? null : text();
+          save.disabled = !checked;
+        };
+        save.onclick = async () => {
+          const name = document.getElementById('e-name').value.trim();
+          if (!name || !checked) { out.className = 'msg bad'; out.textContent = 'Give the deck a name and check the list first.'; return; }
+          const res = isEdit
+            ? await fetch('/api/decks/' + deck.key, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, text: checked }) })
+            : await fetch('/api/decks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, text: checked }) });
+          const r = await res.json();
+          if (!res.ok) { out.className = 'msg bad'; out.textContent = r.error || 'Could not save.'; return; }
+          closeModal();
+          load();
+        };
+      });
+    }
+
+    async function openEdit(key) {
+      const deck = await (await fetch('/api/decks/' + key + '/info')).json();
+      openEditor(deck);
+    }
+
+    // ---------------- delete
+    function confirmDelete(key) {
+      const d = decks.find((x) => x.key === key);
+      openModal(`<h2>Delete ${esc(d?.name || 'this deck')}?</h2><p>It cannot be undone.</p>
+        <div class="row"><button id="d-cancel">Cancel</button><button class="danger" id="d-ok">Delete</button></div>`,
+      () => {
+        document.getElementById('d-cancel').onclick = closeModal;
+        document.getElementById('d-ok').onclick = async () => {
+          const r = await fetch('/api/decks/' + key, { method: 'DELETE' });
+          closeModal();
+          if (r.ok) load(); else alert('Could not delete the deck.');
+        };
+      });
+    }
+
+    load();
   </script>
 </body>
 </html>
