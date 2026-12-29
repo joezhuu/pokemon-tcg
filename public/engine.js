@@ -12,6 +12,8 @@ let nextUid = 1;
 // The game being played: Stadiums like Gravity Mountain change a Pokémon's HP, which the Pokémon itself reads.
 let liveGame = null;
 let nextMonId = 1;
+// Search players copy the game (Game.restore makes the copy the live one): they hand the real game back afterwards.
+export function setLiveGame(g) { liveGame = g; }
 
 export function shuffle(a) {
   for (let i = a.length - 1; i > 0; i--) {
