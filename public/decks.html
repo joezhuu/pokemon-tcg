@@ -220,7 +220,7 @@
       const warn = total !== 60 ? `<span class="warn" title="This deck has ${total} cards. It needs 60.">⚠</span>` : '';
       const art = d.cover?.length === 3
         ? `<div class="fan">${d.cover.map((src) => `<img src="${esc(src)}" alt="">`).join('')}</div>`
-        : `<div class="fan">${'<img src="/img/deck-back.png" alt="">'.repeat(3)}</div>`;
+        : `<div class="fan">${'<img src="/img/card-back.jpg" alt="">'.repeat(3)}</div>`;
       const k = d.counts || {};
       return `<div class="deck mine-deck" data-key="${esc(d.key)}" style="${colors(d.types)}">
         ${warn}
