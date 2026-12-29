@@ -19,6 +19,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       if (tool(a, 'futureBooster') && tagged(a.card, 'Future')) n += 20;
       if (a.card.powerKind === 'excitedPower' && q && this.allMons(q).some((x) => isMega(x.card) && x.card.type === 'Darkness')) n += 120;
       if (q) n += 20 * this.allMons(q).filter((x) => x.card.powerKind === 'regalCheer' && this.powerOn(x)).length; // Regal Cheer (Serperior ex)
+      if (q && a.name.startsWith("Cynthia's")) n += 30 * this.allMons(q).filter((x) => x.card.powerKind === 'cheerOnToGlory' && this.powerOn(x)).length; // Cheer On to Glory
       if (a.card.type === 'Fighting' && q) n += 30 * this.allMons(q).filter((x) => x.card.powerKind === 'powerfulASalt' && this.powerOn(x)).length; // Powerful a-Salt
       if (a.card.type === 'Lightning') n += 20 * a.energy.filter((en) => en.special === 'voltaic').length; // Voltaic Lightning Energy
       return n + this.swshAttackBonus(a, q);
@@ -110,6 +111,19 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       const m = p.active;
       if (!this.modern || !m || this.current !== p) return;
       m.effects.movedActive = { expires: this.turn }; // Gale Thrust
+      // Buzzing Boost (Yanmega ex): moved up from the Bench, up to 3 basic Grass Energy from the deck onto it.
+      if (m.card.powerKind === 'buzzingBoost' && this.powerOn(m) && !p.flags['buzz' + m.id] && p.deck.some(ofType('Grass')) &&
+        (await this.yesNo(p, 'prompt.q.buzzingBoost', { c: m.card.power.name }, `${m.card.power.name}: attach up to 3 basic Grass Energy from your deck to ${m.name}?`, 1))) {
+        p.flags['buzz' + m.id] = true;
+        this.plog(p, 'log.ability', { m: m.name, pw: m.card.power.name });
+        for (let k = 0; k < 3; k++) {
+          const en = await this.pickCard(p, 'search', p.deck.filter(ofType('Grass')), 'prompt.q.searchEnergy', { c: m.card.power.name }, 'Choose a basic Grass Energy to attach.', { of: 3, none: k > 0, ai: () => 1 });
+          if (!en) break;
+          await this.hooks.onAttach?.({ p: p.idx, mon: m.id, card: en });
+          m.energy.push(this.searchDeck(p, en));
+        }
+        shuffle(p.deck);
+      }
       // Lustrous Assist (Latios): Mega Latias ex moved up from the Bench; move any Energy from the Bench to it.
       const latios = m.name === 'Mega Latias ex' && !p.flags.lustrous && p.bench.find((x) => x.card.powerKind === 'lustrousAssist' && this.powerOn(x));
       if (latios && p.bench.some((x) => x.energy.length) &&
@@ -416,6 +430,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         case 'tateLizasTraining': if (p.deck.length && once('tateliza')) T('tateLizasTraining', {}, `draw 2 cards${this.stadium?.card.name.includes('Legendary') ? '; this card goes back to your hand (a Legendary Stadium is in play)' : ''}.`); break;
         case 'fossil': if (p.bench.length < MAX_BENCH && once('fossil' + c.name)) T('fossil', {}, `put ${C(c).$card.name} onto your Bench as a ${c.hp}-HP Basic Colorless PokAcmon (it can't retreat).`); break;
         case 'energyCoin': if (deckHas(basicEnergy) && once('ecoin')) T('energyCoin', {}, 'flip 2 coins; if both are heads, attach a basic Energy from your deck to one of your PokAcmon.'); break;
+        case 'harlequin': if (once('harlequin')) T('harlequin', {}, 'both players shuffle their hands into their decks; flip: heads you draw 5 and they draw 3, tails you draw 3 and they draw 5.'); break;
         case 'fennel': if (mons.some((x) => x.damage) && once('fennel')) T('fennel', {}, 'heal 40 damage from each of your PokAcmon.'); break;
         case 'nsPlan': if (p.active && p.bench.some((x) => x.energy.length) && once('nsplan')) T('nsPlan', {}, 'move up to 2 Energy from your Benched PokAcmon to your Active PokAcmon.'); break;
         case 'aarune': if (once('aarune')) T('aarune', {}, 'take up to 3 Supporter and/or Stadium cards from your deck.'); break;
@@ -570,6 +585,13 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
           break;
         }
         case 'fennel': for (const x of this.allMons(p)) await this.heal(x, 40); break;
+        case 'harlequin': {
+          for (const q of [p, o]) this.shuffleHandIn(q);
+          const h = await this.flip('trainer', { c: C(c) }, [{ key: 'coin.o.harlequinH', params: {} }, { key: 'coin.o.harlequinT', params: {} }]);
+          this.plog(p, 'log.t.newHand', { n: this.draw(p, h ? 5 : 3) });
+          this.plog(o, 'log.t.newHand', { n: this.draw(o, h ? 3 : 5) });
+          break;
+        }
         case 'nsPlan': {
           for (let k = 0; k < 2; k++) {
             const pool = p.bench.flatMap((x) => x.energy);

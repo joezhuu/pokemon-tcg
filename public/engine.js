@@ -96,7 +96,8 @@ export class Mon {
     const grass = (e) => !e.special && e.energyType === 'Grass';
     const wg = liveGame?.modern && this.energy.some(grass) && liveGame.wildGrowthOn(this);
     const prism = 'Grass|Fire|Water|Lightning|Psychic|Fighting|Darkness|Metal|Dragon'; // Prism Energy on a Basic PokAcmon: every type, 1 at a time
-    return this.energy.flatMap((e) => Array((e.provides || 1) * (wg && grass(e) ? 2 : 1)).fill(e.special === 'prism' && this.card.stage === 0 ? prism : e.energyType));
+    const units = (e) => (e.special === 'ignition' ? (this.card.stage > 0 ? 3 : 1) : e.provides || 1); // Ignition Energy: 3 Colorless on an Evolution PokAcmon
+    return this.energy.flatMap((e) => Array(units(e) * (wg && grass(e) ? 2 : 1)).fill(e.special === 'prism' && this.card.stage === 0 ? prism : e.energyType));
   }
   // Energy as it pays for attacks (Pokémon Powers like Energy Burn can change it).
   get payTypes() {
@@ -806,6 +807,8 @@ export class Game {
       if (fx.minusDefRetreat && foe && foe.active === d) base = Math.max(0, base - fx.minusDefRetreat * this.retreatCost(foe, d)); // Shoulder Throw
       if (fx.bonusIfOppHandLE && foe && foe.hand.length <= fx.bonusIfOppHandLE.max) base += fx.bonusIfOppHandLE.n; // Cursed Slug
       if (fx.plusOwnEvolved && me) base += fx.plusOwnEvolved * this.allMons(me).filter((x) => x.card.stage > 0).length; // Evo-Lariat
+      if (fx.bonusIfNamedKOLastTurn && me && me.koTurn === this.turn - 1 && me.koNames?.some((x) => x.startsWith(fx.bonusIfNamedKOLastTurn.prefix))) base += fx.bonusIfNamedKOLastTurn.n; // Rallying Horn
+      if (fx.timesToolsAll && me) base = fx.timesToolsAll * this.allMons(me).reduce((t, x) => t + x.tools.length, 0); // Gadget Show
       if (fx.bonusIfDiscardEnergyCount && me && me.discard.filter((x) => x.kind === 'energy' && !x.special && x.energyType === fx.bonusIfDiscardEnergyCount.type).length >= fx.bonusIfDiscardEnergyCount.min) base += fx.bonusIfDiscardEnergyCount.n; // Incendiary Pillar
       if (fx.failIfDefUndamaged && !d.damage) base = 0; // Bared Fangs: nothing against an undamaged Active
       if (fx.bonusIfExtraEnergyN && a.energyTypes.length >= atk.cost.length + fx.bonusIfExtraEnergyN.extra) base += fx.bonusIfExtraEnergyN.n; // Power Press
@@ -2001,7 +2004,11 @@ export class Game {
     if (!kos.length) return;
     for (const [p, m] of kos) {
       this.log('log.ko', { m: m.name, P: PL(p) }, 'ko', p.idx);
-      if (this.current !== p) p.koTurn = this.turn; // "during your opponent's last turn" (Bruno, Gym Trainer): not overwritten by KOs on p's own turn
+      if (this.current !== p) {
+        if (p.koTurn !== this.turn) p.koNames = []; // names Knocked Out on that turn (Rallying Horn: "Ethan's")
+        p.koTurn = this.turn; // "during your opponent's last turn" (Bruno, Gym Trainer): not overwritten by KOs on p's own turn
+        if (this.koBy) p.koNames.push(m.name); // by damage from an attack
+      }
       m.prizeValue = this.modern ? this.prizeValue(p, m) : 1;
       if (this.modern) {
         await this.modernOnKO(p, m);
@@ -2063,6 +2070,11 @@ export class Game {
   async checkup(p) {
     this.phase = 'checkup';
     let any = false;
+    // Ignition Energy: discarded at the end of its owner's turn.
+    if (this.modern) for (const m of this.allMons(p)) {
+      const ig = m.energy.filter((en) => en.special === 'ignition');
+      if (ig.length) { m.energy = m.energy.filter((en) => !ig.includes(en)); p.discard.push(...ig); this.log('log.energyRemoved', { m: m.name, c: C(ig[0]) }); }
+    }
     for (const q of this.players) {
       for (const m of this.allMons(q)) {
         for (const k of Object.keys(m.effects)) if (m.effects[k].expires <= this.turn) delete m.effects[k];

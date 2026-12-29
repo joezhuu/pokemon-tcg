@@ -937,6 +937,14 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           this.log('log.counters', { n: n / 10, list: to.name }, 'dmg');
         }
       }
+      if (fx.moveEnergyToBenchN && p.bench.length && this.allMons(p).includes(a) && a.energy.length) { // Jet Cyclone: N Energy to 1 Benched PokAcmon
+        const t = await this.pickMon(p, 'sabrinaTo', p.bench, 'prompt.q.moveTo', { c: atk.name }, 'Move the Energy onto which Benched PokAcmon?', (x) => x.card.attacks.length - x.energy.length * 0.1);
+        for (let k = 0; k < fx.moveEnergyToBenchN && a.energy.length && t; k++) {
+          const en = a.energy.length === 1 ? a.energy[0] : await this.chooseEnergy(p, a, a.energy, 'prompt.q.moveFrom', `Move which Energy to ${t.name}?`);
+          t.energy.push(...a.energy.splice(a.energy.indexOf(en), 1));
+          this.log('log.energyMoved', { a: a.name, b: t.name, t: { $type: en.energyType } });
+        }
+      }
       if (fx.nextBaseFor) { a.effects.nextBase = { ...fx.nextBaseFor, from: this.turn, expires: this.turn + 2 }; this.log('log.focusBase', { m: a.name, atk: fx.nextBaseFor.atk, n: fx.nextBaseFor.n }, 'status'); } // Focus Energy
       if (fx.searchTType && p.deck.some((y) => y.ttype === fx.searchTType)) { // Procurement: an Item card from the deck
         const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.ttype === fx.searchTType), 'prompt.q.searchAny', { c: atk.name }, 'Choose a card from your deck.', { ai: () => 1 });
