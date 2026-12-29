@@ -115,6 +115,14 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
     async megaOnEvolve(p, m) {
       const k = m.card.powerKind, o = this.opp(p);
       const say = () => this.plog(p, 'log.ability', { m: m.name, pw: m.card.power.name });
+      if (k === 'castOffShell') { // Ninjask: a Shedinja from the deck onto the Bench
+        const pool = p.deck.filter((y) => y.kind === 'pokemon' && y.name === 'Shedinja');
+        if (!pool.length || p.bench.length >= MAX_BENCH) return true;
+        const x = await this.pickCard(p, 'search', pool, 'prompt.q.castOffShell', { c: m.card.power.name }, 'You may put a Shedinja from your deck onto your Bench.', { none: true, ai: () => 1 });
+        if (x) { say(); await this.benchFromDeck(p, x); }
+        shuffle(p.deck);
+        return true;
+      }
       if (k === 'energizedSteps' || k === 'punkUp') {
         const found = k === 'punkUp' ? p.deck.filter(ofType('Darkness')).slice(0, 5) : p.deck.slice(-4).filter(basicEnergy);
         const targets = k === 'punkUp' ? this.allMons(p).filter((x) => x.name.startsWith("Marnie's")) : this.allMons(p);

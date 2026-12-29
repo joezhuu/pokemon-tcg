@@ -87,7 +87,12 @@ export class Mon {
   get hpLeft() { return Math.max(0, this.maxHp - this.damage); }
   get counters() { return Math.floor(this.damage / 10); }
   // Energy units: Double Colorless Energy provides 2 Colorless.
-  get energyTypes() { return this.energy.flatMap((e) => Array(e.provides || 1).fill(e.energyType)); }
+  get energyTypes() {
+    // Wild Growth (Meganium): each basic Grass Energy provides 2 Grass (doesn't stack).
+    const grass = (e) => !e.special && e.energyType === 'Grass';
+    const wg = liveGame?.modern && this.energy.some(grass) && liveGame.wildGrowthOn(this);
+    return this.energy.flatMap((e) => Array((e.provides || 1) * (wg && grass(e) ? 2 : 1)).fill(e.energyType));
+  }
   // Energy as it pays for attacks (Pokémon Powers like Energy Burn can change it).
   get payTypes() {
     const blocked = this.status.asleep || this.status.confused || this.status.paralyzed;
@@ -233,6 +238,7 @@ export class Game {
   shuffleHandIn(p) { p.deck.push(...p.hand); p.hand = []; shuffle(p.deck); }
   searchDeck(p, card) { p.deck.splice(p.deck.indexOf(card), 1); shuffle(p.deck); return card; }
   // Take a Pokémon and everything attached out of play (to the deck, the hand or the discard pile).
+  wildGrowthOn(m) { const q = this.ownerOf(m); return !!q && this.allMons(q).some((x) => x.card.powerKind === 'wildGrowth' && this.powerOn(x)); }
   removeFromPlay(p, m) {
     if (p.active === m) p.active = null; else p.bench.splice(p.bench.indexOf(m), 1);
     return m.allCards();

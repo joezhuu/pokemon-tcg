@@ -783,6 +783,27 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       }
       if (fx.bonusIfKOLastTurn?.status && this.koLastTurn(p) && d && o.active === d && !this.effectsBlocked(d)) this.applyStatus(d, fx.bonusIfKOLastTurn.status);
       if (fx.noAttackIfBasic && d && this.allMons(o).includes(d) && d.card.stage === 0 && !this.effectsBlocked(d)) { d.effects.noAttackAll = { expires: this.turn + 1 }; this.log('log.noAttackAll', { m: d.name }, 'status'); }
+      if (fx.searchCombo) { // Traverse Time: up to N cards, any mix of PokAcmon of a type and Stadiums
+        const ok = (y) => (y.kind === 'pokemon' && y.type === fx.searchCombo.type) || (fx.searchCombo.stadium && y.ttype === 'stadium');
+        let n = 0;
+        for (let k = 0; k < fx.searchCombo.n; k++) {
+          const x = await this.pickCard(p, 'search', p.deck.filter(ok), 'prompt.q.searchAny', { c: atk.name }, 'Choose a card from your deck.', { of: fx.searchCombo.n, none: true, ai: (y) => (y.kind === 'pokemon' ? 2 + y.stage : 1) });
+          if (!x) break;
+          p.hand.push(this.searchDeck(p, x)); n++;
+        }
+        shuffle(p.deck);
+        this.plog(p, 'log.t.drewN', { n });
+      }
+      if (fx.flipShuffleOpp && this.allMons(o).length && (await this.flip('attack', { atk: atk.name }, [{ key: 'coin.o.shuffleOpp', params: {} }, { key: 'coin.o.nothing', params: {} }]))) {
+        // Reversing Gust: one of the opponent's PokAcmon and all attached cards go back into their deck.
+        const t = await this.pickMon(p, 'snipe', this.allMons(o), 'prompt.q.shuffleOpp', { c: atk.name }, "Shuffle which of the opponent's PokAcmon into their deck?", (x) => (x.card.prizes || 1) * 10 + x.energy.length * 5 + x.card.stage * 3);
+        if (t) {
+          o.deck.push(...this.removeFromPlay(o, t));
+          shuffle(o.deck);
+          this.plog(o, 'log.shuffledIn', { m: t.name });
+          await this.refillActive();
+        }
+      }
       if (fx.deltaGift) { // Delta Gift: a basic Energy from the deck for each of your PokAcmon with a Mega Rayquaza Cap
         for (const m of this.allMons(p).filter((x) => tool(x, fx.deltaGift))) {
           const en = await this.pickCard(p, 'search', p.deck.filter(basicEnergy), 'prompt.q.searchEnergy', { c: atk.name }, `Choose a basic Energy to attach to ${m.name}.`, { none: true, ai: () => 1 });
