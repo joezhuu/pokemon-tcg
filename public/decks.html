@@ -51,10 +51,14 @@
     .modal-bg:has(.builder) { align-items: stretch; padding: 0; }
     .modal:has(.builder) { width: 100vw; max-width: none; height: 100vh; max-height: none; padding: 0; border-radius: 0; overflow: hidden; }
     .builder { height: 100vh; }
-    .builder { display: grid; grid-template-columns: minmax(0, 1fr) 360px; width: 100%; background: #fff; color: #1d2a4d; }
+    .builder { display: grid; grid-template-columns: 1fr 1fr; width: 100%; background: #fff; color: #1d2a4d; }
+    .big-preview { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 40; }
+    .big-preview img { height: 90vh; max-width: 92vw; object-fit: contain; border-radius: 14px; }
+    .deck-imgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; overflow: auto; min-height: 0; flex: 1; align-content: start; }
+    .deck-imgs .pc { cursor: pointer; }
     .builder .lib { padding: 12px; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #d5dbe8; }
     .builder .lib input { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid #b8c0d4; border-radius: 8px; }
-    .lib-grid { margin-top: 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; overflow: auto; }
+    .lib-grid { margin-top: 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)); gap: 8px; overflow: auto; }
     .pc { position: relative; background: #eef1f7; border: 1px solid #d5dbe8; border-radius: 8px; padding: 4px; cursor: pointer; }
     .pc img { width: 100%; display: block; border-radius: 4px; }
     .pc .nimg { display: block; font-size: 12px; padding: 40px 4px; text-align: center; }
@@ -214,6 +218,14 @@
     const KIND_LABEL = { pokemon: 'Pokémon', trainer: 'Trainers', energy: 'Energy' };
     let pool = null;
 
+    function showBig(src) {
+      const bg = document.createElement('div');
+      bg.className = 'big-preview';
+      bg.innerHTML = `<img src="${esc(src)}" alt="">`;
+      bg.onclick = () => bg.remove();
+      document.body.appendChild(bg);
+    }
+
     async function openBuilder(deck) {
       if (!pool) pool = await (await fetch('/api/decks/pool')).json();
       const byId = new Map(pool.map((c) => [c.id, c]));
@@ -232,7 +244,7 @@
           <div class="side">
             <div class="side-head"><input id="b-name" maxlength="40" placeholder="Deck name" value="${esc(deck?.name || '')}"></div>
             <div id="b-sum" class="sum"></div>
-            <div id="b-list" class="deck-list"></div>
+            <div id="b-list" class="deck-imgs"></div>
             <div id="b-msg" class="msg"></div>
             <div class="row"><button id="b-cancel">Cancel</button><button class="primary" id="b-save">Save deck</button></div>
           </div>
@@ -260,11 +272,11 @@
             + `<div class="sum-cell total"><small>Total</small><b>${total()}/60</b></div>`;
           const rows = [...state.entries()].filter(([, n]) => n > 0).map(([id, n]) => [byId.get(id), n]).filter(([c]) => c)
             .sort((a, b) => a[0].kind.localeCompare(b[0].kind) || a[0].name.localeCompare(b[0].name));
-          document.getElementById('b-list').innerHTML = rows.map(([c, n]) => `<div class="drow">
-              <button data-minus="${esc(c.id)}">−</button><span class="dn">${n} ${esc(c.name)}</span><button data-plus="${esc(c.id)}">+</button></div>`).join('')
+          document.getElementById('b-list').innerHTML = rows.map(([c, n]) => `<div class="pc" data-remove="${esc(c.id)}" title="Click to remove one">
+              ${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : `<span class="nimg">${esc(c.name)}</span>`}
+              <span class="cnt">${n}</span></div>`).join('')
             || '<p class="empty-s">Click cards on the left to add them.</p>';
-          document.querySelectorAll('[data-minus]').forEach((b) => (b.onclick = () => change(b.dataset.minus, -1)));
-          document.querySelectorAll('[data-plus]').forEach((b) => (b.onclick = () => change(b.dataset.plus, +1)));
+          document.querySelectorAll('[data-remove]').forEach((b) => (b.onclick = () => change(b.dataset.remove, -1)));
         }
 
         function change(id, d) {
@@ -296,6 +308,13 @@
           closeModal();
           load();
         };
+        // Right-click a card for a large picture.
+        document.querySelector('.builder').addEventListener('contextmenu', (e) => {
+          const img = e.target.closest('.pc')?.querySelector('img');
+          if (!img) return;
+          e.preventDefault();
+          showBig(img.src);
+        });
         renderLib(); renderSide();
       });
     }
