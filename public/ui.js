@@ -4184,7 +4184,7 @@ $('#btn-new').onclick = () => {
   () => {
     $('#new-cancel').onclick = closeModal;
     $('#new-ok').onclick = abandonGame;
-  });
+  }, 'exit-confirm');
 };
 
 // Cancel the current game: its async turn loop goes stale, overlays close and the saved state is deleted.

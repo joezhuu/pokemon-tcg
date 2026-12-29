@@ -1923,3 +1923,5 @@ body.log-open .undo-split { visibility: hidden; }
 .your-turn-banner { position: fixed; left: 50%; top: 50%; z-index: 60; transform: translate(-50%, -50%); padding: 18px 40px; border-radius: 16px; background: rgba(8, 14, 34, .92); color: #ffd84d; font-size: 48px; font-weight: 900; box-shadow: 0 10px 30px rgba(0,0,0,.6); pointer-events: none; animation: your-turn-pop 1.4s ease-out forwards; }
 @keyframes your-turn-pop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.7); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); } 25% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .your-turn-banner { animation: none; } }
+/* The Exit this game? window is above everything else: hints, previews, stages and other windows. */
+#modal:has(.dialog.exit-confirm) { z-index: 20000 !important; }
