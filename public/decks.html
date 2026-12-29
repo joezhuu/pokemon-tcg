@@ -67,7 +67,13 @@
     .pc .cnt { position: absolute; top: 4px; right: 4px; background: #1d2a4d; color: #fff; border-radius: 10px; padding: 0 7px; font-weight: 700; font-size: 12px; }
     .builder .side { display: flex; flex-direction: column; padding: 12px; min-height: 0; }
     .side-head input { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid #b8c0d4; border-radius: 8px; font-weight: 700; }
-    .sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0; }
+    .side-head { display: flex; align-items: center; gap: 10px; }
+    .side-head input { width: 60% !important; }
+    .total-tag { margin-left: auto; font-weight: 900; font-size: 18px; white-space: nowrap; }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0; }
+    .tab { font: inherit; font-weight: 700; padding: 10px 6px; border-radius: 8px; border: 1px solid #b8c0d4; background: #eef1f7; color: #1d2a4d; cursor: pointer; }
+    .tab b { margin-left: 4px; }
+    .tab.on { background: #ffcb05; border-color: #ffcb05; }
     .sum-cell { background: #eef1f7; border-radius: 8px; padding: 6px; text-align: center; }
     .sum-cell small { display: block; color: #55607a; font-size: 11px; }
     .sum-cell b { font-size: 18px; }
@@ -244,8 +250,8 @@
             <div id="b-lib" class="lib-grid"></div>
           </div>
           <div class="side">
-            <div class="side-head"><input id="b-name" maxlength="40" placeholder="Deck name" value="${esc(deck?.name || '')}"></div>
-            <div id="b-sum" class="sum"></div>
+            <div class="side-head"><input id="b-name" maxlength="40" placeholder="Deck name" value="${esc(deck?.name || '')}"><span id="b-total" class="total-tag"></span></div>
+            <div id="b-tabs" class="tabs"></div>
             <div id="b-list" class="deck-imgs"></div>
             <div id="b-msg" class="msg"></div>
             <div class="row"><button id="b-cancel">Cancel</button><button class="primary" id="b-save">Save deck</button></div>
@@ -256,9 +262,10 @@
         const copiesOk = (c) => isBasic(c) || (state.get(c.id) || 0) < 4;
         const msg = (t, bad) => { const el = document.getElementById('b-msg'); el.className = 'msg ' + (bad ? 'bad' : ''); el.textContent = t || ''; };
 
+        let kindFilter = 'pokemon';
         function renderLib() {
           const term = q.trim().toLowerCase();
-          const hits = pool.filter((c) => !term || c.name.toLowerCase().includes(term)).slice(0, 300);
+          const hits = pool.filter((c) => c.kind === kindFilter && (!term || c.name.toLowerCase().includes(term))).slice(0, 300);
           document.getElementById('b-lib').innerHTML = hits.map((c) => `<button class="pc" data-id="${esc(c.id)}" title="${esc(c.name)}">
               ${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : `<span class="nimg">${esc(c.name)}</span>`}
               ${state.get(c.id) ? `<span class="cnt">${state.get(c.id)}</span>` : ''}</button>`).join('')
@@ -269,9 +276,14 @@
         function renderSide() {
           const counts = { pokemon: 0, trainer: 0, energy: 0 };
           for (const [id, n] of state) { const c = byId.get(id); if (c) counts[c.kind] = (counts[c.kind] || 0) + n; }
-          document.getElementById('b-sum').innerHTML = ['pokemon', 'trainer', 'energy'].map((k) =>
-            `<div class="sum-cell"><small>${KIND_LABEL[k]}</small><b>${counts[k] || 0}</b></div>`).join('')
-            + `<div class="sum-cell total"><small>Total</small><b>${total()}/60</b></div>`;
+          document.getElementById('b-total').textContent = `${total()}/60`;
+          document.getElementById('b-tabs').innerHTML = ['pokemon', 'trainer', 'energy'].map((k) =>
+            `<button class="tab ${k === kindFilter ? 'on' : ''}" data-kind="${k}">${KIND_LABEL[k]} <b>${counts[k] || 0}</b></button>`).join('');
+          document.querySelectorAll('#b-tabs .tab').forEach((b) => (b.onclick = () => {
+            kindFilter = b.dataset.kind;
+            q = ''; document.getElementById('b-q').value = '';
+            renderLib(); renderSide();
+          }));
           const rows = [...state.entries()].filter(([, n]) => n > 0).map(([id, n]) => [byId.get(id), n]).filter(([c]) => c)
             .sort((a, b) => a[0].kind.localeCompare(b[0].kind) || a[0].name.localeCompare(b[0].name));
           // Order: Basic, Stage 1, Stage 2 Pokémon (by type, then evolution line), then Item, Tool, Stadium, Supporter,
