@@ -272,7 +272,10 @@ export async function exportDeck(key) {
   const line = (c) => {
     const i = String(c.id).lastIndexOf('-');
     const set = c.set || String(c.id).slice(0, i);
-    return `${c.count} ${c.name} ${map.get(set) || set.toUpperCase()} ${String(c.id).slice(i + 1)}`;
+    const number = String(c.id).slice(i + 1);
+    // A set the match above did not cover: the set tcg.db has this card name and number in.
+    const code = map.get(set) || db.prepare("SELECT set_code FROM cards WHERE lang = 'EN' AND name = ? AND number = ? LIMIT 1").get(c.name, number)?.set_code || set.toUpperCase();
+    return `${c.count} ${c.name} ${code} ${number}`;
   };
   const block = (title, kind) => {
     const list = cards.filter((c) => c.kind === kind);
