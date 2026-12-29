@@ -122,18 +122,17 @@
     .act-btn { width: 46px; height: 46px; border-radius: 50%; border: 0; background: #fff; color: #1d2a4d; cursor: pointer; display: flex; align-items: center; justify-content: center; }
     .act-btn:hover, .act-del:hover { filter: brightness(1.1); }
     .view .view-head { display: flex; justify-content: space-between; align-items: baseline; }
-    .modal:has(.view) { width: min(1240px, 100%); background: #14161f; background-image: linear-gradient(45deg, #1b1e29 25%, transparent 25%, transparent 75%, #1b1e29 75%), linear-gradient(45deg, #1b1e29 25%, transparent 25%, transparent 75%, #1b1e29 75%); background-size: 40px 40px; background-position: 0 0, 20px 20px; color: #fff; }
+    .modal-bg:has(.view) { background: rgba(6, 10, 24, .96); }
+    .modal:has(.view) { width: fit-content; max-width: 100%; background: transparent; box-shadow: none; padding: 8px 16px; color: #fff; --vh: 90vh; }
     .modal:has(.view) .view-head h2 { color: #fff; }
     .view .view-head span { color: #b9bfd3; font-weight: 700; }
-    .view-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 10px; margin-top: 12px; }
+    .view-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 10px; margin-top: 8px; width: min(94vw, calc(8 * (90vh - 120px) / 4 / 1.375 + 70px)); }
     @media (max-width: 1000px) { .view-grid { grid-template-columns: repeat(5, 1fr); } }
     @media (max-width: 640px) { .view-grid { grid-template-columns: repeat(3, 1fr); } }
     .view-card { position: relative; }
     .view-card img { width: 100%; display: block; border-radius: 6px; aspect-ratio: 240 / 330; object-fit: cover; background: #2a2e3d; }
     .view-card .nimg { display: flex; align-items: center; justify-content: center; aspect-ratio: 240 / 330; background: #2a2e3d; border-radius: 6px; padding: 6px; text-align: center; font-size: 12px; }
     .view-card .cnt { position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%); width: 38px; height: 42px; display: flex; align-items: center; justify-content: center; background: #c8102e; color: #fff; font-weight: 800; font-size: 20px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); filter: none; }
-    .modal:has(.view) .row { margin-top: 14px; }
-    .view .view-head .bad { color: #c41e28; font-weight: 900; }
     .grid-wrap { margin-top: 12px; }
     .grid-wrap .deck-group { display: flex; align-items: baseline; gap: 10px; color: #fff; margin: 0 2px 10px; border-bottom: 1px solid rgba(255,255,255,.14); padding-bottom: 6px; }
     .grid-wrap .deck-group span { font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 19px; }
@@ -306,11 +305,10 @@
       const order = { pokemon: 0, trainer: 1, energy: 2 };
       const list = r.found.slice().sort((a, b) => (order[a.kind] ?? 1) - (order[b.kind] ?? 1) || b.count - a.count || a.name.localeCompare(b.name));
       const total = r.found.reduce((a, f) => a + f.count, 0);
-      openModal(`<div class="view"><div class="view-head"><h2>${esc(info.name)}</h2><span class="${r.problems.length ? 'bad' : ''}">${total} cards</span></div>
+      openModal(`<div class="view"><div class="view-head"><h2>${esc(info.name)}</h2></div>
         <div class="view-grid">${list.map((f) => `<div class="view-card">
           ${f.img ? `<img src="${esc(f.img)}" alt="${esc(f.name)}" loading="lazy">` : `<span class="nimg">${esc(f.name)}</span>`}
-          <span class="cnt">${f.count}</span></div>`).join('')}</div>
-        <div class="row"><button id="v-close">Close</button></div></div>`, () => { document.getElementById('v-close').onclick = closeModal; });
+          <span class="cnt">${f.count}</span></div>`).join('')}</div></div>`, undefined);
     }
 
     // ---------------- right-click menu: Edit, Delete
