@@ -237,7 +237,7 @@ export async function queueUnknown() {
   };
   for (const r of rows) { try { walk(JSON.parse(r.code), r); } catch { /* skip bad code */ } }
   const file = new URL('./effect-queue.json', import.meta.url);
-  const old = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
+  const old = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')) : {};
   const effects = [...by.values()].sort((a, b) => b.count - a.count);
   const status = !effects.length ? 'idle' : old.status === 'working' ? 'working' : 'queued';
   writeFileSync(file, JSON.stringify({ status, updated: now(), effects }, null, 1));
