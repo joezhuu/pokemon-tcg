@@ -285,10 +285,25 @@
             if (c.kind === 'energy') return [isBasic(c) ? 5 : 4, 0];
             return [6, 0];
           };
+          // Some names have prints of different types (Dreepy is Dragon or Psychic). Use the type most prints have,
+          // ties broken alphabetically, so one name stays in one group.
+          const typeOfName = new Map();
+          const typeCount = new Map();
+          for (const c of pool) {
+            if (c.kind !== 'pokemon' || !c.type) continue;
+            const m = typeCount.get(c.name) || new Map();
+            m.set(c.type, (m.get(c.type) || 0) + 1);
+            typeCount.set(c.name, m);
+          }
+          for (const [name, m] of typeCount) {
+            const best = [...m.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))[0][0];
+            typeOfName.set(name, best);
+          }
+          const groupType = (c) => typeOfName.get(c.name) || c.type || '';
           const cmpCard = (a, b) => {
             const ra = rank(a), rb = rank(b);
             return ra[0] - rb[0] || ra[1] - rb[1]
-              || (a.kind === 'pokemon' ? (a.type || '').localeCompare(b.type || '') || lineRoot(a).localeCompare(lineRoot(b)) : 0)
+              || (a.kind === 'pokemon' ? groupType(a).localeCompare(groupType(b)) || lineRoot(a).localeCompare(lineRoot(b)) : 0)
               || a.name.localeCompare(b.name);
           };
           const ordered = rows.map(([c, n]) => [c, n]).sort((x, y) => cmpCard(x[0], y[0]));
