@@ -35,6 +35,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (tool(m, 'rescueBoard')) c = m.hpLeft <= 30 ? 0 : c - 1;
       if (m.card.powerKind === 'flareFloat' && m.energyTypes.includes('Fire')) c = 0;
       if (m.card.powerKind === 'hungryHurry' && !m.energy.length) c = 0;
+      if (m.card.stage === 0 && this.allMons(p).some((x) => x.card.powerKind === 'cottonyCarrier' && this.powerOn(x))) c = 0; // Cottony Carrier
       if (m.card.powerKind === 'punkOut' && this.powerOn(m) && this.allMons(this.opp(p)).some((x) => x.card.tags?.includes('ex'))) c = 0;
       return this.megaRetreat(p, m, c);
     },
@@ -804,7 +805,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         for (let k = 0; k < fx.searchAttachBench.n; k++) {
           // Helping Hand: any basic Energy (the player chooses which).
           const en = fx.searchAttachBench.type ? p.deck.find((x) => basicEnergy(x) && x.energyType === fx.searchAttachBench.type)
-            : await this.pickCard(p, 'search', p.deck.filter(basicEnergy), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose a basic Energy to attach.', { of: fx.searchAttachBench.n, ai: () => 1 });
+            : await this.pickCard(p, 'search', p.deck.filter(fx.searchAttachBench.any ? (x) => x.kind === 'energy' : basicEnergy), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose an Energy to attach.', { of: fx.searchAttachBench.n, ai: (x) => (x.special ? 2 : 1) }); // any: "an Energy card"
           if (!en) break;
           const t = await this.pickMon(p, 'attachTo', p.bench, 'prompt.q.attachTo', { c: atk.name }, 'Attach the Energy to which Benched Pokémon?', (x) => -this.energyGap(x) * -1);
           await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: en });

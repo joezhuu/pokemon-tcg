@@ -781,6 +781,8 @@ export class Game {
       if (fx.plusOppAbility) base += fx.plusOppAbility * (foe ? this.allMons(foe).filter((x) => x.card.power?.ability).length : 0); // Punishing Needles
       if (fx.rewarm) base = fx.rewarm.n * (me ? me.discard.filter((x) => x.kind === 'energy' && !x.special && x.energyType === fx.rewarm.type).length : 0); // Rewarm
       if (fx.bugOut) base = 0;
+      if (fx.timesOppBench) base = fx.timesOppBench * (foe ? foe.bench.length : 0); // Psychic Marionette
+      if (fx.timesHandTypes) base = fx.timesHandTypes * (me ? new Set(me.hand.filter((x) => x.kind === 'pokemon').map((x) => x.type)).size : 0); // Colorful Whip: reveal them all
       if (fx.timesDefCounters) base = fx.timesDefCounters * d.counters; // Follow-Up Claw
       if (fx.timesOppEnergyAll) base = fx.timesOppEnergyAll * (foe ? this.allMons(foe).reduce((t, x) => t + x.energyTypes.length, 0) : 0); // Energy Crush
       if (fx.bonusIfStadiumName && this.stadium?.card.name.includes(fx.bonusIfStadiumName.name)) base += fx.bonusIfStadiumName.n; // Brutal Lands ("Legendary") // Bug Out: the damage comes from the reveal (modernPreDamage)
@@ -843,7 +845,7 @@ export class Game {
     if (fx.extraWater) base += Math.min(fx.extraWater, 10 * Math.max(0, this.extraWater(a, atk)));
     if (fx.doubleVs && d.card.type === fx.doubleVs) base *= 2;
     if (fx.mirrorMove) { const h = a.effects.lastHit; return h ? [h.dmg, h.dmg] : [0, 0]; }
-    if (fx.spiral || fx.lure) return [0, 0];
+    if (fx.spiral || (fx.lure && !fx.fixedBase)) return [0, 0]; // a lure with fixedBase (Drag Off, Suction Shock) hits the new Active
     if (fx.flipMulti) return [0, base * fx.flipMulti];
     if (fx.flipPerEnergy) return [0, base * a.energyTypes.length];
     if (fx.flipUntilTails) return [0, base * 4];
@@ -887,7 +889,7 @@ export class Game {
     const a = p.active, d = this.opp(p).active;
     const atk = this.attacksOf(a)[i], fx = atk.fx;
     const copied = atk.copied ? ' (copied by Psylink)' : '';
-    if (fx.lure) return `Attack ${atk.name}: ${atk.text} (no damage). Attacking ends your turn.`;
+    if (fx.lure && !fx.fixedBase) return `Attack ${atk.name}: ${atk.text} (no damage). Attacking ends your turn.`;
     const [lo, hi] = this.baseRange(a, d, atk);
     const opts = { noWR: fx.noWR, noWROnly: fx.noWROnly, noRes: fx.noRes, ignoreDef: fx.ignoreDefEffects, noWeakness: fx.noWeakness };
     const L = this.finalDamage(a, d, lo, opts), H = this.finalDamage(a, d, hi, opts);
