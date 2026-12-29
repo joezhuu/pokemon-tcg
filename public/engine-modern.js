@@ -881,6 +881,14 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         this.flipEachHits = null;
         if (hits.length) { await this.spread(a, hits.map((m) => [m, fx.flipEachOpp])); this.log('log.benchSnipe', { n: fx.flipEachOpp, list: hits.map((m) => m.name).join(', ') }, 'dmg'); }
       }
+      if (fx.oppDiscardHand && o.hand.length) { // Tighten Up: the opponent chooses which cards to discard
+        for (let k = 0; k < fx.oppDiscardHand && o.hand.length; k++) {
+          const x = await this.pickCard(o, 'discard', o.hand, 'prompt.q.discard1', { c: atk.name }, 'Your opponent made you discard: choose a card from your hand.', { unique: false, ai: (y) => (y.kind === 'energy' ? 1 : 0) });
+          if (!x) break;
+          o.discard.push(this.takeFromHand(o, x));
+          this.plog(o, 'log.randomDiscard', { c: C(x) });
+        }
+      }
       if (fx.searchNamedAll) { // Dream Calling: any number of cards with that name
         const got = p.deck.filter((y) => y.name === fx.searchNamedAll);
         for (const y of got) p.hand.push(this.searchDeck(p, y));

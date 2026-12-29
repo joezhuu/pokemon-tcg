@@ -77,6 +77,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
     // The Active Pokémon took damage from an attack: Punk Helmet and Automated Combat hit back.
     async megaOnDamaged(q, d, attacker) {
       if (!attacker || q.active !== d) return;
+      if (d.card.powerKind === 'poisonPoint' && this.powerOn(d) && this.allMons(this.opp(q)).includes(attacker)) this.applyStatus(attacker, 'poisoned'); // Poison Point
       let n = 0;
       if (tool(d, 'punkHelmet') && d.card.type === 'Darkness') n += 40;
       if (d.card.powerKind === 'automatedCombat') n += 30;

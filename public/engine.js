@@ -801,6 +801,7 @@ export class Game {
       if (fx.timesOppBench) base = fx.timesOppBench * (foe ? foe.bench.length : 0); // Psychic Marionette
       if (fx.timesHandTypes) base = fx.timesHandTypes * (me ? new Set(me.hand.filter((x) => x.kind === 'pokemon').map((x) => x.type)).size : 0); // Colorful Whip: reveal them all
       if (fx.minusDefRetreat && foe && foe.active === d) base = Math.max(0, base - fx.minusDefRetreat * this.retreatCost(foe, d)); // Shoulder Throw
+      if (fx.bonusIfOppHandLE && foe && foe.hand.length <= fx.bonusIfOppHandLE.max) base += fx.bonusIfOppHandLE.n; // Cursed Slug
       if (fx.plusOwnEvolved && me) base += fx.plusOwnEvolved * this.allMons(me).filter((x) => x.card.stage > 0).length; // Evo-Lariat
       if (fx.timesOwnPrizeTaken) base = fx.timesOwnPrizeTaken * (me ? this.prizesTaken(me) : 0); // Gobble Down: Prize cards YOU have taken
       if (fx.timesAttackInPlay && me) base = fx.timesAttackInPlay.n * this.allMons(me).filter((x) => x.card.attacks?.some((y) => y.name === fx.timesAttackInPlay.atk)).length; // Round
@@ -1688,6 +1689,8 @@ export class Game {
         let { dmg, notes } = fx.mirrorMove ? { dmg: base, notes: [] } : this.finalDamage(a, d, base, { noWR: fx.noWR, noWROnly: fx.noWROnly, noRes: fx.noRes, ignoreDef: fx.ignoreDefEffects, noWeakness: fx.noWeakness });
         if (surge > 0 && dmg > 0) dmg += 10;
         if (this.modern && dmg > 0 && !ignoreDef) dmg = await this.swshBeforeDamage(a, d, dmg, notes); // Infiltrator
+        // Sturdy (Crustle): at full HP, a Knock Out by attack damage leaves it at 10 HP instead.
+        if (this.modern && !d.damage && dmg >= d.maxHp && d.card.powerKind === 'sturdy' && this.powerOn(d)) { dmg = d.maxHp - 10; notes.push('sturdy'); }
         await this.hit(a, d, dmg, notes);
         d.damage += dmg;
         dealt = dmg;
