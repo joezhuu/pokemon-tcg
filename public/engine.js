@@ -457,7 +457,9 @@ export class Game {
             // Giovanni lets one of his Pokémon evolve on the turn it was played (even on your first turn).
             const gio = p.flags.giovanni === m.id;
             const forest = this.modern && this.stadiumIs('forestOfVitality') && m.card.type === 'Grass' && c.type === 'Grass'; // Forest of Vitality
-            if (m.name === c.evolvesFrom && (gio || (this.turn > 2 && (m.playedTurn < this.turn || forest))) && once('evo' + c.name + m.id))
+            // Stimulated Evolution (Karrablast with Shelmet in play): may evolve on the first turn or the turn it was played.
+            const stim = this.modern && m.card.powerKind === 'stimulatedEvolution' && this.powerOn(m) && mons.some((x) => x.name === 'Shelmet');
+            if (m.name === c.evolvesFrom && (gio || stim || (this.turn > 2 && (m.playedTurn < this.turn || forest))) && once('evo' + c.name + m.id))
               add('evolve', lbl('evolve', { from: m.name, s: this.slot(p, m), to: c.name }),
                 `Evolve ${m.name} (${this.slotEn(p, m)}) into ${c.name}: max HP ${m.maxHp} → ${c.hp}, keeps damage and Energy, removes Special Conditions. New attacks: ${attacksEn(c)}.`, { card: c, target: m });
           }
@@ -796,6 +798,7 @@ export class Game {
       if (fx.timesTypesEnergyAll && me) base = fx.timesTypesEnergyAll.n * this.allMons(me).reduce((t, x) => t + x.energyTypes.filter((y) => fx.timesTypesEnergyAll.types.some((ty) => isType(y, ty))).length, 0); // Storm Emerald
       if (fx.timesOppBench) base = fx.timesOppBench * (foe ? foe.bench.length : 0); // Psychic Marionette
       if (fx.timesHandTypes) base = fx.timesHandTypes * (me ? new Set(me.hand.filter((x) => x.kind === 'pokemon').map((x) => x.type)).size : 0); // Colorful Whip: reveal them all
+      if (fx.bonusIfDefCondition && d.conditions().length) base += fx.bonusIfDefCondition; // Dangerous Reaction
       if (fx.bonusIfDiscardHas && me?.discard.some((x) => x.name === fx.bonusIfDiscardHas.name)) base += fx.bonusIfDiscardHas.n; // Solar Coiling
       if (fx.timesHandNamed) base = fx.timesHandNamed.n * (me ? me.hand.filter((x) => fx.timesHandNamed.names.includes(x.name)).length : 0); // Weaponized Swords: reveal them all
       if (fx.bonusIfSelfHpLE && a.hpLeft <= fx.bonusIfSelfHpLE.max) base += fx.bonusIfSelfHpLE.n; // Retaliatory Claw
@@ -1740,7 +1743,9 @@ export class Game {
     if (heads1 === false && fx.tailsStatus) this.applyStatus(d, fx.tailsStatus); // Headlock
     if (fx.flipStatusEither) {
       const [hs, ts] = fx.flipStatusEither;
-      this.applyStatus(d, (await flip(O('status', { s: ST(hs) }), O('status', { s: ST(ts) }))) ? hs : ts);
+      // Each side may be one condition or several (Bemusing Aroma: heads Paralyzed and Poisoned, tails Confused).
+      const h = await flip(Array.isArray(hs) ? stOpt(hs) : O('status', { s: ST(hs) }), Array.isArray(ts) ? stOpt(ts) : O('status', { s: ST(ts) }));
+      for (const s of [].concat(h ? hs : ts)) this.applyStatus(d, s);
     }
     if (fx.flipStatusChoice && (await flip(O('statusChoice'), O('nothing')))) {
       const list = this.modern ? ['asleep', 'burned', 'confused', 'paralyzed', 'poisoned'] : ['asleep', 'confused', 'paralyzed', 'poisoned']; // Burned is a Special Condition in modern rules
