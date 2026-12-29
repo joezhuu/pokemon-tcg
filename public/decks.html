@@ -306,9 +306,19 @@
       const list = r.found.slice().sort((a, b) => (order[a.kind] ?? 1) - (order[b.kind] ?? 1) || b.count - a.count || a.name.localeCompare(b.name));
       const total = r.found.reduce((a, f) => a + f.count, 0);
       openModal(`<div class="view"><div class="view-head"><h2>${esc(info.name)}</h2></div>
-        <div class="view-grid">${list.map((f) => `<div class="view-card">
+        <div class="view-grid">${list.map((f) => `<div class="view-card" data-id="${esc(f.id)}">
           ${f.img ? `<img src="${esc(f.img)}" alt="${esc(f.name)}" loading="lazy">` : `<span class="nimg">${esc(f.name)}</span>`}
-          <span class="cnt">${f.count}</span></div>`).join('')}</div></div>`, undefined);
+          <span class="cnt">${f.count}</span></div>`).join('')}</div></div>`, () => {
+        // Right-click a card for a large picture.
+        document.querySelector('.view-grid').addEventListener('contextmenu', async (e) => {
+          const tile = e.target.closest('.view-card');
+          const img = tile?.querySelector('img');
+          if (!img) return;
+          e.preventDefault();
+          if (!pool) pool = await (await fetch('/api/decks/pool')).json();
+          showBig(pool.find((c) => c.id === tile.dataset.id)?.imgLarge || img.src);
+        });
+      });
     }
 
     // ---------------- right-click menu: Edit, Delete
