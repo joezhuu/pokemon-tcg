@@ -572,6 +572,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'quickSearch': if (usable(mon) && !p.flags.quickSearch && p.deck.length) A('search your deck for any card and put it into your hand. Once per turn.'); break;
             case 'restart': if (usable(mon) && p.hand.length < 3 && p.deck.length) A('draw until you have 3 cards in your hand. Once per turn.'); break;
             case 'solarTransfer': if ((p.flags.solar?.[mon.id] || 0) < 10 && this.allMons(p).length > 1 && this.allMons(p).some((x) => x.energy.some((en) => basicEnergy(en) && en.energyType === 'Grass'))) A('move a basic Grass Energy from one of your PokAcmon to another. As often as you like.'); break;
+            case 'healingLeaves': if (usable(mon) && p.active?.damage) A(`heal 20 damage from your Active ${p.active.name}. Once per turn.`); break;
             case 'metallicSignal': if (usable(mon) && p.deck.some((x) => x.kind === 'pokemon' && x.stage > 0 && x.type === 'Metal')) A('take up to 2 Evolution Metal PokAcmon from your deck. Once per turn.'); break;
             case 'gentleFin': if (usable(mon) && p.active === mon && p.bench.length < MAX_BENCH && p.discard.some((x) => isBasic(x) && x.hp <= 70)) A('put a Basic PokAcmon with 70 HP or less from your discard pile onto your Bench. Once per turn, only while Active.'); break;
             case 'skyTransport': if (usable(mon) && p.bench.length) A('switch your Active PokAcmon with one of your Benched PokAcmon. Once per turn.'); break;
@@ -688,6 +689,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           this.log('log.energyMoved', { a: from.name, b: to.name, t: { $type: 'Grass' } });
           break;
         }
+        case 'healingLeaves': await this.heal(p.active, 20); break;
         case 'metallicSignal': {
           let n = 0;
           for (let k = 0; k < 2; k++) {
@@ -904,6 +906,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         this.flipEachHits = null;
         if (hits.length) { await this.spread(a, hits.map((m) => [m, fx.flipEachOpp])); this.log('log.benchSnipe', { n: fx.flipEachOpp, list: hits.map((m) => m.name).join(', ') }, 'dmg'); }
       }
+      if (fx.healOwnBasics) for (const x of this.allMons(p).filter((y) => y.card.stage === 0)) await this.heal(x, fx.healOwnBasics); // Healing Wrapping
       if (fx.oppDiscardHand && o.hand.length) { // Tighten Up: the opponent chooses which cards to discard
         for (let k = 0; k < fx.oppDiscardHand && o.hand.length; k++) {
           const x = await this.pickCard(o, 'discard', o.hand, 'prompt.q.discard1', { c: atk.name }, 'Your opponent made you discard: choose a card from your hand.', { unique: false, ai: (y) => (y.kind === 'energy' ? 1 : 0) });

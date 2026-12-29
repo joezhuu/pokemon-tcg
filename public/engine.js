@@ -460,7 +460,7 @@ export class Game {
             const gio = p.flags.giovanni === m.id;
             const forest = this.modern && this.stadiumIs('forestOfVitality') && m.card.type === 'Grass' && c.type === 'Grass'; // Forest of Vitality
             // Stimulated Evolution (Karrablast with Shelmet in play): may evolve on the first turn or the turn it was played.
-            const stim = this.modern && m.card.powerKind === 'stimulatedEvolution' && this.powerOn(m) && mons.some((x) => x.name === 'Shelmet');
+            const stim = this.modern && m.card.powerKind === 'stimulatedEvolution' && this.powerOn(m) && mons.some((x) => x.name === (m.name === 'Shelmet' ? 'Karrablast' : 'Shelmet'));
             if (m.name === c.evolvesFrom && (gio || stim || (this.turn > 2 && (m.playedTurn < this.turn || forest))) && once('evo' + c.name + m.id))
               add('evolve', lbl('evolve', { from: m.name, s: this.slot(p, m), to: c.name }),
                 `Evolve ${m.name} (${this.slotEn(p, m)}) into ${c.name}: max HP ${m.maxHp} → ${c.hp}, keeps damage and Energy, removes Special Conditions. New attacks: ${attacksEn(c)}.`, { card: c, target: m });
@@ -804,6 +804,7 @@ export class Game {
       if (fx.minusDefRetreat && foe && foe.active === d) base = Math.max(0, base - fx.minusDefRetreat * this.retreatCost(foe, d)); // Shoulder Throw
       if (fx.bonusIfOppHandLE && foe && foe.hand.length <= fx.bonusIfOppHandLE.max) base += fx.bonusIfOppHandLE.n; // Cursed Slug
       if (fx.plusOwnEvolved && me) base += fx.plusOwnEvolved * this.allMons(me).filter((x) => x.card.stage > 0).length; // Evo-Lariat
+      if (fx.timesOppHandTrainers) base = fx.timesOppHandTrainers * (foe ? foe.hand.filter((x) => x.kind === 'trainer').length : 0); // Wondrous Cotton
       if (fx.timesOwnPrizeTaken) base = fx.timesOwnPrizeTaken * (me ? this.prizesTaken(me) : 0); // Gobble Down: Prize cards YOU have taken
       if (fx.timesAttackInPlay && me) base = fx.timesAttackInPlay.n * this.allMons(me).filter((x) => x.card.attacks?.some((y) => y.name === fx.timesAttackInPlay.atk)).length; // Round
       if (fx.timesOppDiscardItems) base = fx.timesOppDiscardItems * (foe ? foe.discard.filter((x) => x.ttype === 'item').length : 0); // Ancient Seaweed
