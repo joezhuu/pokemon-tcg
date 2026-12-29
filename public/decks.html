@@ -143,7 +143,12 @@
     .deck .actions .act-del { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: #d7262e; cursor: pointer; display: flex; align-items: center; justify-content: center; }
     .deck .actions .act-del { width: 34px; height: 34px; background: none; padding: 0; }
     .deck .actions .act-del svg { width: 34px; height: 34px; display: block; }
-    .deck .actions .act-row { position: absolute; inset: 0; display: block; }
+    .deck .actions .act-row { position: absolute; inset: 0; display: block; pointer-events: none; }
+    .deck .actions .act-row .act-btn { pointer-events: auto; }
+    .deck .actions [data-tip] { position: absolute; }
+    .deck .actions [data-tip]::after { content: attr(data-tip); position: absolute; left: 50%; top: calc(100% + 6px); transform: translateX(-50%); background: #fff; color: #1d2a4d; font-weight: 800; font-size: 13px; padding: 3px 9px; border-radius: 6px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s; }
+    .deck .actions [data-tip]:hover::after, .deck .actions [data-tip]:focus-visible::after { opacity: 1; }
+    .deck .actions .act-del[data-tip]::after { left: auto; right: 0; transform: none; }
     .deck .actions .act-btn[data-act="view"] { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
     .deck .actions .act-btn[data-act="edit"] { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); }
     .deck .actions .act-btn { width: 46px; height: 46px; border-radius: 50%; border: 0; background: #fff; color: #1d2a4d; cursor: pointer; display: flex; align-items: center; justify-content: center; }
@@ -234,10 +239,10 @@
           <div class="d-stats"><span><b>${k.pokemon || 0}</b> Pokémon</span><span><b>${k.trainer || 0}</b> Trainers</span><span><b>${k.energy || 0}</b> Energy</span></div>
         </div>
         <div class="actions">
-          <button class="act-del" title="Delete" aria-label="Delete" data-act="delete"><svg viewBox="0 0 448 448" aria-hidden="true"><circle cx="224" cy="224" r="224" fill="#f44336"/><rect x="152" y="86" width="144" height="30" rx="15" fill="#fff"/><path d="M114 136h220l-10 190a24 24 0 0 1-24 24H148a24 24 0 0 1-24-24z" fill="#fff"/><g fill="#f44336"><rect x="152" y="170" width="18" height="150" rx="9"/><rect x="215" y="170" width="18" height="150" rx="9"/><rect x="278" y="170" width="18" height="150" rx="9"/></g></svg></button>
+          <button class="act-del" data-tip="Delete" aria-label="Delete" data-act="delete"><svg viewBox="0 0 448 448" aria-hidden="true"><circle cx="224" cy="224" r="224" fill="#f44336"/><rect x="152" y="86" width="144" height="30" rx="15" fill="#fff"/><path d="M114 136h220l-10 190a24 24 0 0 1-24 24H148a24 24 0 0 1-24-24z" fill="#fff"/><g fill="#f44336"><rect x="152" y="170" width="18" height="150" rx="9"/><rect x="215" y="170" width="18" height="150" rx="9"/><rect x="278" y="170" width="18" height="150" rx="9"/></g></svg></button>
           <div class="act-row">
-            <button class="act-btn" title="View" aria-label="View" data-act="view">${EYE}</button>
-            <button class="act-btn" title="Edit" aria-label="Edit" data-act="edit">${PENCIL}</button>
+            <button class="act-btn" data-tip="View" aria-label="View" data-act="view">${EYE}</button>
+            <button class="act-btn" data-tip="Edit" aria-label="Edit" data-act="edit">${PENCIL}</button>
           </div>
         </div>
       </div>`;
@@ -248,7 +253,7 @@
       const art = `<div class="fan">${(d.featured || []).slice(0, 3).map((f) => `<img src="/${esc(f.img)}" alt="" loading="lazy">`).join('')}</div>`;
       const k = d.counts || {};
       return `<div class="deck builtin" data-key="${esc(d.key)}" style="${colors(d.types)}">
-        <div class="actions"><div class="act-row"><button class="act-btn" title="View" aria-label="View" data-act="view">${EYE}</button></div></div>
+        <div class="actions"><div class="act-row"><button class="act-btn" data-tip="View" aria-label="View" data-act="view">${EYE}</button></div></div>
         <div class="deck-art">${art}</div>
         <div class="deck-body">
           <div class="d-name">${esc(d.name)}</div>
