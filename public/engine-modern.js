@@ -908,6 +908,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         this.flipEachHits = null;
         if (hits.length) { await this.spread(a, hits.map((m) => [m, fx.flipEachOpp])); this.log('log.benchSnipe', { n: fx.flipEachOpp, list: hits.map((m) => m.name).join(', ') }, 'dmg'); }
       }
+      if (fx.statusIfAnyHeads && this.multiHeads > 0 && d && o.active === d && !this.effectsBlocked(d)) this.applyStatus(d, fx.statusIfAnyHeads); // Double Freeze
+      if (fx.scoopBench && p.bench.length) { // Happy Return: a Benched PokAcmon and its cards back to the hand
+        const t = await this.pickMon(p, 'promote', p.bench, 'prompt.q.scoopBench', { c: atk.name }, 'Put which Benched PokAcmon (and its cards) into your hand?', (x) => x.damage - x.energy.length * 5);
+        if (t) { p.hand.push(...this.removeFromPlay(p, t)); this.plog(p, 'log.toHand', { m: t.name }); }
+      }
       if (fx.healOwnBasics) for (const x of this.allMons(p).filter((y) => y.card.stage === 0)) await this.heal(x, fx.healOwnBasics); // Healing Wrapping
       if (fx.oppDiscardHand && o.hand.length) { // Tighten Up: the opponent chooses which cards to discard
         for (let k = 0; k < fx.oppDiscardHand && o.hand.length; k++) {
