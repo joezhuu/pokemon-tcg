@@ -218,7 +218,32 @@ export async function backfillRegMarks() {
     await sleep(1000);
   }
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+
+// Lists every effect sentence the code does not know yet (op "unknown") into effect-queue.json.
+// The AI job reads that file (see EFFECT-MAKER.md). Runs after every card load.
+export async function queueUnknown() {
+  const { writeFileSync, existsSync, readFileSync } = await import('node:fs');
+  const rows = db.prepare(`SELECT set_code, number, name, code FROM cards WHERE lang = 'EN' AND rules_id IS NULL AND code LIKE '%"op":"unknown"%'`).all();
+  const by = new Map();
+  const walk = (o, card) => {
+    if (Array.isArray(o)) return o.forEach((x) => walk(x, card));
+    if (!o || typeof o !== 'object') return;
+    if (o.op === 'unknown' && o.text) {
+      const e = by.get(o.text) || { text: o.text, count: 0, cards: [] };
+      e.count++; if (e.cards.length < 5) e.cards.push(`${card.set_code}-${card.number} ${card.name}`);
+      by.set(o.text, e);
+    }
+    Object.values(o).forEach((x) => walk(x, card));
+  };
+  for (const r of rows) { try { walk(JSON.parse(r.code), r); } catch { /* skip bad code */ } }
+  const file = new URL('./effect-queue.json', import.meta.url);
+  const old = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
+  const effects = [...by.values()].sort((a, b) => b.count - a.count);
+  const status = !effects.length ? 'idle' : old.status === 'working' ? 'working' : 'queued';
+  writeFileSync(file, JSON.stringify({ status, updated: now(), effects }, null, 1));
+  console.log('effect queue:', effects.length, 'unknown effects, status', status);
+}if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (process.argv[2] === '--queue') { await queueUnknown(); process.exit(0); }
   if (process.argv[2] === '--marks') { await backfillRegMarks(); process.exit(0); }
   if (process.argv[2] === '--dates') { await backfillSetDates(); process.exit(0); }
   if (process.argv[2] === '--names') { await backfillSetNames(); process.exit(0); }
@@ -234,4 +259,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
     await sleep(Number(delay));
   }
+  await queueUnknown();
 }
