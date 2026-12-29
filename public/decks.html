@@ -274,8 +274,26 @@
             + `<div class="sum-cell total"><small>Total</small><b>${total()}/60</b></div>`;
           const rows = [...state.entries()].filter(([, n]) => n > 0).map(([id, n]) => [byId.get(id), n]).filter(([c]) => c)
             .sort((a, b) => a[0].kind.localeCompare(b[0].kind) || a[0].name.localeCompare(b[0].name));
+          // Order: Basic, Stage 1, Stage 2 Pokémon (by type, then evolution line), then Item, Tool, Stadium, Supporter,
+          // Special Energy, Basic Energy. Same group: alphabetical.
+          const TRAINER_ORDER = { item: 0, tool: 1, stadium: 2, supporter: 3 };
+          const byName = new Map(pool.map((c) => [c.name, c]));
+          const lineRoot = (c) => { let n = c.name; for (let i = 0; i < 5 && byName.get(n)?.evolvesFrom; i++) n = byName.get(n).evolvesFrom; return n; };
+          const rank = (c) => {
+            if (c.kind === 'pokemon') return [Math.min(c.stage || 0, 2), 0];
+            if (c.kind === 'trainer') return [3, TRAINER_ORDER[c.ttype] ?? 9];
+            if (c.kind === 'energy') return [isBasic(c) ? 5 : 4, 0];
+            return [6, 0];
+          };
+          const cmpCard = (a, b) => {
+            const ra = rank(a), rb = rank(b);
+            return ra[0] - rb[0] || ra[1] - rb[1]
+              || (a.kind === 'pokemon' ? (a.type || '').localeCompare(b.type || '') || lineRoot(a).localeCompare(lineRoot(b)) : 0)
+              || a.name.localeCompare(b.name);
+          };
+          const ordered = rows.map(([c, n]) => [c, n]).sort((x, y) => cmpCard(x[0], y[0]));
           // One picture per copy, so 60 copies show as 60 pictures. Click one to remove a copy.
-          document.getElementById('b-list').innerHTML = rows.flatMap(([c, n]) => Array.from({ length: n }, () => `<div class="pc" data-remove="${esc(c.id)}" title="${esc(c.name)} - click to remove one">
+          document.getElementById('b-list').innerHTML = ordered.flatMap(([c, n]) => Array.from({ length: n }, () => `<div class="pc" data-remove="${esc(c.id)}" title="${esc(c.name)} - click to remove one">
               ${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : `<span class="nimg">${esc(c.name)}</span>`}</div>`)).join('')
             || '<p class="empty-s">Click cards on the left to add them.</p>';
           document.querySelectorAll('[data-remove]').forEach((b) => (b.onclick = () => change(b.dataset.remove, -1)));

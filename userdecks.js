@@ -193,7 +193,7 @@ export async function poolCards() {
     for (const x of list) {
       const c = x.card;
       if (seen.has(c.id)) continue;
-      seen.set(c.id, { id: c.id, name: c.name, kind: c.kind, set: c.set || String(c.id).slice(0, String(c.id).lastIndexOf('-')), img: c.img || null, stage: c.stage ?? null });
+      seen.set(c.id, { id: c.id, name: c.name, kind: c.kind, set: c.set || String(c.id).slice(0, String(c.id).lastIndexOf('-')), img: c.img || null, stage: c.stage ?? null, type: c.type || null, ttype: c.ttype || null, evolvesFrom: c.evolvesFrom || null });
     }
   }
   return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
