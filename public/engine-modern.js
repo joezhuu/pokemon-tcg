@@ -795,6 +795,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       }
       if (fx.bonusIfKOLastTurn?.status && this.koLastTurn(p) && d && o.active === d && !this.effectsBlocked(d)) this.applyStatus(d, fx.bonusIfKOLastTurn.status);
       if (fx.noAttackIfBasic && d && this.allMons(o).includes(d) && d.card.stage === 0 && !this.effectsBlocked(d)) { d.effects.noAttackAll = { expires: this.turn + 1 }; this.log('log.noAttackAll', { m: d.name }, 'status'); }
+      if (fx.koIfCounters && d && o.active === d && d.counters === fx.koIfCounters && !this.effectsBlocked(d)) { d.damage = Math.max(d.damage, d.maxHp); this.log('log.terminalPeriod', { m: d.name }, 'dmg'); } // Terminal Period
+      if (fx.discardFromOppHand && o.hand.length) { // Claw of Darkness: the opponent reveals their hand; discard 1 card from it
+        const x = await this.pickCard(p, 'search', o.hand, 'prompt.q.oppHandDiscard', { c: atk.name }, "Choose a card from the opponent's hand to discard.", { look: o.hand, unique: false, ai: (y) => (y.ttype === 'supporter' ? 3 : y.kind === 'pokemon' && y.stage > 0 ? 2 : 1) });
+        if (x) { o.discard.push(...o.hand.splice(o.hand.indexOf(x), 1)); this.plog(o, 'log.randomDiscard', { c: C(x) }); }
+      }
       if (fx.flipUntilTailsHandShuffle && o.hand.length) { // Horrifying Bite: a random card from the opponent's hand into their deck per heads
         let heads = 0;
         while (heads < 20 && (await this.flip('untilTails', { atk: atk.name, so: heads }, [{ key: 'coin.o.handShuffle', params: {} }, { key: 'coin.o.stop', params: {} }]))) heads++;

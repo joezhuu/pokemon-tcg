@@ -146,6 +146,7 @@ export class Game {
     let own = m.card.attacks;
     const tm = m.tools.filter((t) => !t.card.attackNeedsTag || m.card.tags?.includes(t.card.attackNeedsTag)).flatMap((t) => t.card.attacks || []);
     if (tm.length) own = [...own, ...tm.map((a) => ({ ...a, base: parseInt(a.damage, 10) || 0, fx: a.effect || a.fx || {}, tm: true }))];
+    if (m.damage > 0 && own.some((a) => a.fx?.costIfDamaged)) own = own.map((a) => (a.fx?.costIfDamaged ? { ...a, cost: a.fx.costIfDamaged } : a)); // Cutting Riposte
     if (this.modern && m.card.powerKind === 'seasonedSkill') {
       const q = this.ownerOf(m), taken = q ? this.prizesTaken(this.opp(q)) : 0;
       own = own.map((a) => {
@@ -1724,8 +1725,8 @@ export class Game {
       this.applyStatus(d, (await flip(O('status', { s: ST(hs) }), O('status', { s: ST(ts) }))) ? hs : ts);
     }
     if (fx.flipStatusChoice && (await flip(O('statusChoice'), O('nothing')))) {
-      const list = ['asleep', 'confused', 'paralyzed', 'poisoned'];
-      const id = await this.pick(p, 'status', 'prompt.gen.title', 'prompt.q.status', list.map((s) => ({ id: s, label: { key: 'st.' + s }, en: s, ai: { paralyzed: 4, asleep: 3, confused: 2, poisoned: 1 }[s] })),
+      const list = this.modern ? ['asleep', 'burned', 'confused', 'paralyzed', 'poisoned'] : ['asleep', 'confused', 'paralyzed', 'poisoned']; // Burned is a Special Condition in modern rules
+      const id = await this.pick(p, 'status', 'prompt.gen.title', 'prompt.q.status', list.map((s) => ({ id: s, label: { key: 'st.' + s }, en: s, ai: { paralyzed: 4, asleep: 3, confused: 2, poisoned: 1, burned: 1 }[s] })),
         { params: { c: atk.name }, en: 'Choose which Special Condition the Defending Pokémon gets.' });
       this.applyStatus(d, list.includes(id) ? id : 'paralyzed');
     }
