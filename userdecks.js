@@ -185,3 +185,16 @@ export async function updateDeck(key, { name, text }, user) {
     .run(name, format, standard, JSON.stringify(cards), text.trim(), key, user.id);
   return { deck: summary({ key, name, author: user.name, created: old.created, format, standard: !!standard, cards, list: text.trim() }), notes };
 }
+// The card pool the deck editor searches: every card the deck list parser knows, once each.
+export async function poolCards() {
+  const p = await loadPool();
+  const seen = new Map();
+  for (const list of p.values()) {
+    for (const x of list) {
+      const c = x.card;
+      if (seen.has(c.id)) continue;
+      seen.set(c.id, { id: c.id, name: c.name, kind: c.kind, set: c.set || String(c.id).slice(0, String(c.id).lastIndexOf('-')), img: c.img || null, stage: c.stage ?? null });
+    }
+  }
+  return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+}

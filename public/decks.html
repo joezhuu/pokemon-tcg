@@ -48,6 +48,31 @@
     .msg.bad { color: #c41e28; }
     .msg.good { color: #1f7a3a; }
     .empty { color: rgba(255,255,255,.6); }
+    .modal-bg:has(.builder) { align-items: stretch; padding: 0; }
+    .modal:has(.builder) { width: 100vw; max-width: none; height: 100vh; max-height: none; padding: 0; border-radius: 0; overflow: hidden; }
+    .builder { height: 100vh; }
+    .builder { display: grid; grid-template-columns: minmax(0, 1fr) 360px; width: 100%; background: #fff; color: #1d2a4d; }
+    .builder .lib { padding: 12px; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #d5dbe8; }
+    .builder .lib input { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid #b8c0d4; border-radius: 8px; }
+    .lib-grid { margin-top: 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; overflow: auto; }
+    .pc { position: relative; background: #eef1f7; border: 1px solid #d5dbe8; border-radius: 8px; padding: 4px; cursor: pointer; }
+    .pc img { width: 100%; display: block; border-radius: 4px; }
+    .pc .nimg { display: block; font-size: 12px; padding: 40px 4px; text-align: center; }
+    .pc .cnt { position: absolute; top: 4px; right: 4px; background: #1d2a4d; color: #fff; border-radius: 10px; padding: 0 7px; font-weight: 700; font-size: 12px; }
+    .builder .side { display: flex; flex-direction: column; padding: 12px; min-height: 0; }
+    .side-head input { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid #b8c0d4; border-radius: 8px; font-weight: 700; }
+    .sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0; }
+    .sum-cell { background: #eef1f7; border-radius: 8px; padding: 6px; text-align: center; }
+    .sum-cell small { display: block; color: #55607a; font-size: 11px; }
+    .sum-cell b { font-size: 18px; }
+    .sum-cell.total b { color: #1d2a4d; }
+    .deck-list { flex: 1; overflow: auto; min-height: 0; }
+    .drow { display: flex; align-items: center; gap: 6px; padding: 3px 0; border-bottom: 1px solid #eef1f7; }
+    .drow button { width: 26px; height: 26px; border-radius: 6px; border: 1px solid #b8c0d4; background: #fff; cursor: pointer; font-weight: 700; }
+    .drow .dn { flex: 1; font-size: 14px; }
+    .empty-s { color: #55607a; font-size: 14px; }
+    .builder .msg { min-height: 18px; }
+    @media (max-width: 720px) { .builder { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
@@ -124,11 +149,12 @@
     function openCreate() {
       openModal(`<h2>Create a Deck</h2>
         <button class="opt" id="opt-import"><b>Import</b><small>Paste a deck list from your clipboard</small></button>
-        <button class="opt" id="opt-pool" disabled><b>Create from card pool</b><small>Not built yet</small></button>
+        <button class="opt" id="opt-pool"><b>Create from card pool</b><small>Pick cards from the card library</small></button>
         <div class="row"><button id="c-close">Close</button></div>`,
       () => {
         document.getElementById('c-close').onclick = closeModal;
         document.getElementById('opt-import').onclick = () => openEditor(null);
+        document.getElementById('opt-pool').onclick = () => openBuilder(null);
       });
     }
 
@@ -178,7 +204,99 @@
 
     async function openEdit(key) {
       const deck = await (await fetch('/api/decks/' + key + '/info')).json();
-      openEditor(deck);
+      openBuilder(deck);
+    }
+
+    // ---------------- deck editor: card library on the left, the deck on the right
+    const BASIC_ENERGY = /^(Basic )?(Grass|Fire|Water|Lightning|Psychic|Fighting|Darkness|Metal|Fairy) Energy$/i;
+    const isBasic = (c) => c.kind === 'energy' && BASIC_ENERGY.test(c.name);
+    const KIND_LABEL = { pokemon: 'Pokémon', trainer: 'Trainers', energy: 'Energy' };
+    let pool = null;
+
+    async function openBuilder(deck) {
+      if (!pool) pool = await (await fetch('/api/decks/pool')).json();
+      const byId = new Map(pool.map((c) => [c.id, c]));
+      const state = new Map(); // card id -> copies
+      if (deck?.list) {
+        const r = await (await fetch('/api/decks/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: deck.list }) })).json();
+        for (const f of r.found) state.set(f.id, f.count);
+      }
+      const isEdit = !!deck;
+      let q = '';
+      openModal(`<div class="builder">
+          <div class="lib">
+            <input id="b-q" placeholder="Search card library" value="">
+            <div id="b-lib" class="lib-grid"></div>
+          </div>
+          <div class="side">
+            <div class="side-head"><input id="b-name" maxlength="40" placeholder="Deck name" value="${esc(deck?.name || '')}"></div>
+            <div id="b-sum" class="sum"></div>
+            <div id="b-list" class="deck-list"></div>
+            <div id="b-msg" class="msg"></div>
+            <div class="row"><button id="b-cancel">Cancel</button><button class="primary" id="b-save">Save deck</button></div>
+          </div>
+        </div>`,
+      () => {
+        const total = () => [...state.values()].reduce((a, b) => a + b, 0);
+        const copiesOk = (c) => isBasic(c) || (state.get(c.id) || 0) < 4;
+        const msg = (t, bad) => { const el = document.getElementById('b-msg'); el.className = 'msg ' + (bad ? 'bad' : ''); el.textContent = t || ''; };
+
+        function renderLib() {
+          const term = q.trim().toLowerCase();
+          const hits = pool.filter((c) => !term || c.name.toLowerCase().includes(term)).slice(0, 300);
+          document.getElementById('b-lib').innerHTML = hits.map((c) => `<button class="pc" data-id="${esc(c.id)}" title="${esc(c.name)}">
+              ${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : `<span class="nimg">${esc(c.name)}</span>`}
+              ${state.get(c.id) ? `<span class="cnt">${state.get(c.id)}</span>` : ''}</button>`).join('')
+            + (pool.length && !hits.length ? '<p class="empty-s">No card has that name.</p>' : '');
+          document.querySelectorAll('#b-lib .pc').forEach((b) => (b.onclick = () => add(byId.get(b.dataset.id))));
+        }
+
+        function renderSide() {
+          const counts = { pokemon: 0, trainer: 0, energy: 0 };
+          for (const [id, n] of state) { const c = byId.get(id); if (c) counts[c.kind] = (counts[c.kind] || 0) + n; }
+          document.getElementById('b-sum').innerHTML = ['pokemon', 'trainer', 'energy'].map((k) =>
+            `<div class="sum-cell"><small>${KIND_LABEL[k]}</small><b>${counts[k] || 0}</b></div>`).join('')
+            + `<div class="sum-cell total"><small>Total</small><b>${total()}/60</b></div>`;
+          const rows = [...state.entries()].filter(([, n]) => n > 0).map(([id, n]) => [byId.get(id), n]).filter(([c]) => c)
+            .sort((a, b) => a[0].kind.localeCompare(b[0].kind) || a[0].name.localeCompare(b[0].name));
+          document.getElementById('b-list').innerHTML = rows.map(([c, n]) => `<div class="drow">
+              <button data-minus="${esc(c.id)}">−</button><span class="dn">${n} ${esc(c.name)}</span><button data-plus="${esc(c.id)}">+</button></div>`).join('')
+            || '<p class="empty-s">Click cards on the left to add them.</p>';
+          document.querySelectorAll('[data-minus]').forEach((b) => (b.onclick = () => change(b.dataset.minus, -1)));
+          document.querySelectorAll('[data-plus]').forEach((b) => (b.onclick = () => change(b.dataset.plus, +1)));
+        }
+
+        function change(id, d) {
+          const c = byId.get(id);
+          const n = (state.get(id) || 0) + d;
+          if (d > 0 && (!copiesOk(c) || total() >= 60)) { msg(total() >= 60 ? 'A deck has 60 cards.' : 'At most 4 copies of a card.', true); return; }
+          if (n <= 0) state.delete(id); else state.set(id, n);
+          msg('');
+          renderLib(); renderSide();
+        }
+        const add = (c) => change(c.id, +1);
+
+        document.getElementById('b-q').oninput = (e) => { q = e.target.value; renderLib(); };
+        document.getElementById('b-cancel').onclick = closeModal;
+        document.getElementById('b-save').onclick = async () => {
+          const name = document.getElementById('b-name').value.trim();
+          if (!name) { msg('Give the deck a name.', true); return; }
+          const lines = [...state.entries()].filter(([, n]) => n > 0).map(([id, n]) => {
+            const c = byId.get(id);
+            const i = id.lastIndexOf('-');
+            return `${n} ${c.name} ${c.set || id.slice(0, i)} ${id.slice(i + 1)}`;
+          });
+          const text = lines.join('\n');
+          const res = isEdit
+            ? await fetch('/api/decks/' + deck.key, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, text }) })
+            : await fetch('/api/decks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, text }) });
+          const r = await res.json();
+          if (!res.ok) { msg([r.error, ...(r.problems || []), ...(r.missing || []).map((m) => m.count + ' ' + m.name + ' not supported')].filter(Boolean).join(' '), true); return; }
+          closeModal();
+          load();
+        };
+        renderLib(); renderSide();
+      });
     }
 
     // ---------------- delete
