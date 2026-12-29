@@ -146,12 +146,27 @@
     .ftabs { display: flex; gap: 10px; margin: 6px 0 4px; flex-wrap: wrap; }
     .ftabs .ftab { font: inherit; padding: 12px 18px; border-radius: 12px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); color: #fff; cursor: pointer; }
     .ftabs .ftab.on { background: #ffcb05; color: #1d2a4d; border-color: #ffcb05; font-weight: 800; }
+    /* Type symbols (copied from style.css) */
+.ei { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--c); border: 1.5px solid #fff; box-shadow: 0 1px 2px rgba(0,0,0,.4); vertical-align: middle; }
+.ei i { width: 11px; height: 11px; background: #fff; -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; display: block; }
+.ei-Grass { --i: url(vendor/types/grass.svg); }
+.ei-Fire { --i: url(vendor/types/fire.svg); }
+.ei-Water { --i: url(vendor/types/water.svg); }
+.ei-Lightning { --i: url(vendor/types/electric.svg); }
+.ei-Psychic { --i: url(vendor/types/psychic.svg); }
+.ei-Fighting { --i: url(vendor/types/fighting.svg); }
+.ei-Colorless { --i: url(vendor/types/normal.svg); }
+.ei-Darkness { --i: url(vendor/types/dark.svg); }
+.ei-Metal { --i: url(vendor/types/steel.svg); }
+.ei-Dragon { --i: url(vendor/types/dragon.svg); }
     /* Same tile sizes as the Play page deck chooser */
-    .deck-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+    .deck-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
     .deck-art { height: clamp(112px, 14vh, 165px); }
     .deck-body { padding: 11px 14px 13px; gap: 5px; }
     .deck .d-sub { min-height: 2.6em; font-size: 12.5px; }
-    @media (max-width: 1000px) { .deck-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 1400px) { .deck-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    @media (max-width: 1000px) { .deck-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 720px) { .deck-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 620px) { .deck-grid { grid-template-columns: 1fr; } }    /* Play page deck tiles (copied from style.css) */
 :root { --Grass: #3f9b4a; --Fire: #e5562f; --Water: #3a8ee0; --Lightning: #f2c12e; --Psychic: #9c5bc0; --Fighting: #b8642f; --Colorless: #bdb8aa; --Darkness: #3b4a5a; --Metal: #8b98a5; --Dragon: #b0912f; }
 :root {
@@ -305,7 +320,7 @@
       document.querySelectorAll('#tabs .ftab').forEach((b) => (b.onclick = () => { tab = b.dataset.tab; render(); }));
     }
 
-    const chips = (types) => (types || []).map((t) => `<span class="chip">${esc(t)}</span>`).join('');
+    const chips = (types) => (types || []).map((t) => `<span class="chip"><span class="ei ei-${esc(t)}" style="--c:var(--${esc(t)})"><i></i></span>${esc(t)}</span>`).join('');
     const colors = (types) => `--c1:var(--${esc((types || [])[0] || 'Colorless')});--c2:var(--${esc((types || [])[1] || (types || [])[0] || 'Colorless')})`;
 
     // A deck you made: your cover (3 pictures) or three card backs, last modified, and the buttons on hover.
