@@ -759,6 +759,13 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         while (heads < 20 && (await this.flip('untilTails', { atk: atk.name, so: heads }, [{ key: 'coin.o.plus', params: { n: fx.flipUntilTailsBonus } }, { key: 'coin.o.stop', params: {} }]))) heads++;
         bonus += fx.flipUntilTailsBonus * heads;
       }
+      if (fx.millTimes) { // Hammer-lanche: discard the top N cards, damage for each basic Energy of the type among them
+        const out = p.deck.splice(-Math.min(fx.millTimes.n, p.deck.length));
+        p.discard.push(...out);
+        const hit = out.filter((y) => basicEnergy(y) && y.energyType === fx.millTimes.type).length;
+        this.plog(p, 'log.milled', { n: out.length });
+        bonus += fx.millTimes.per * hit;
+      }
       if (fx.bugOut) {
         // Reveal the bottom 7: each PokAcmon with the Bug Out attack adds damage and goes back; the rest is discarded.
         const low = p.deck.splice(0, Math.min(7, p.deck.length));

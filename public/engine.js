@@ -788,7 +788,7 @@ export class Game {
       if (fx.plusOppBench) base += fx.plusOppBench * (foe ? foe.bench.length : 0);
       if (fx.plusOppAbility) base += fx.plusOppAbility * (foe ? this.allMons(foe).filter((x) => x.card.power?.ability).length : 0); // Punishing Needles
       if (fx.rewarm) base = fx.rewarm.n * (me ? me.discard.filter((x) => x.kind === 'energy' && !x.special && x.energyType === fx.rewarm.type).length : 0); // Rewarm
-      if (fx.bugOut) base = 0;
+      if (fx.bugOut || fx.millTimes) base = 0; // the damage comes from the reveal / discard (modernPreDamage)
       if (fx.timesTypesEnergyAll && me) base = fx.timesTypesEnergyAll.n * this.allMons(me).reduce((t, x) => t + x.energyTypes.filter((y) => fx.timesTypesEnergyAll.types.some((ty) => isType(y, ty))).length, 0); // Storm Emerald
       if (fx.timesOppBench) base = fx.timesOppBench * (foe ? foe.bench.length : 0); // Psychic Marionette
       if (fx.timesHandTypes) base = fx.timesHandTypes * (me ? new Set(me.hand.filter((x) => x.kind === 'pokemon').map((x) => x.type)).size : 0); // Colorful Whip: reveal them all
@@ -877,6 +877,9 @@ export class Game {
     if (this.modern && base > 0) base = Math.max(0, base + this.modernAttackBonus(a)); // Double Turbo Energy can take some off
     // Daunt: the Defending Pokémon's attacks do less damage (before Weakness and Resistance).
     if (this.modern && base > 0 && a.effects.weaken) base = Math.max(0, base - a.effects.weaken.n);
+    // Intimidating Fang: while that PokAcmon is the opponent's Active, attacks by this player's Active do 30 less.
+    const foeA = this.modern && owner && owner.active === a ? this.opp(owner).active : null;
+    if (base > 0 && foeA?.card.powerKind === 'intimidatingFang' && this.powerOn(foeA)) base = Math.max(0, base - 30);
     if (noWR) return { dmg: misty(base + (base > 0 ? 10 * a.toolCount('plusPower') : 0)), notes: ['noWR'] };
     let { d: dmg, notes } = noWROnly ? { d: base, notes: ['noWR'] } : this.damageCalc(a, d, base, { noRes, noWeakness, ignoreDef });
     if (dmg > 0) dmg += 10 * a.toolCount('plusPower');
@@ -1733,6 +1736,11 @@ export class Game {
     };
     if (fx.flipRemoveEnergy && d.energy.length && (await flip(O('removeEnergy'), O('nothing')))) await dropEnergy();
     if (fx.removeEnergy && d.energy.length) await dropEnergy();
+    if (fx.flipRemoveEnergyN && d.energy.length) { // Coiling Crush: flip N coins, an Energy for each heads
+      let heads = 0;
+      for (let k = 0; k < fx.flipRemoveEnergyN; k++) if (await this.flip('multi', { atk: atk.name, i: k + 1, n: fx.flipRemoveEnergyN, so: heads }, [O('removeEnergy'), O('nothing')])) heads++;
+      for (let k = 0; k < heads && d.energy.length; k++) await dropEnergy();
+    }
     if (fx.flipNoAttack && (await flip(O('noAttack'), O('nothing')))) { d.effects.noAttack = { target: a.id, expires: this.turn + 1 }; this.log('log.noAttack', { m: d.name, a: a.name }, 'status'); }
     if (fx.noRetreat || (fx.flipNoRetreat && (await flip(O('noRetreat'), O('nothing'))))) { d.effects.noRetreat = { expires: this.turn + 1 }; this.log('log.noRetreat', { m: d.name }, 'status'); }
     if (fx.flipNoEnergy && (await flip(O('noEnergy'), O('nothing')))) { d.effects.noEnergy = { expires: this.turn + 1 }; this.log('log.noEnergy', { m: d.name }, 'status'); }
