@@ -881,6 +881,20 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         this.flipEachHits = null;
         if (hits.length) { await this.spread(a, hits.map((m) => [m, fx.flipEachOpp])); this.log('log.benchSnipe', { n: fx.flipEachOpp, list: hits.map((m) => m.name).join(', ') }, 'dmg'); }
       }
+      if (fx.searchNamedAll) { // Dream Calling: any number of cards with that name
+        const got = p.deck.filter((y) => y.name === fx.searchNamedAll);
+        for (const y of got) p.hand.push(this.searchDeck(p, y));
+        shuffle(p.deck);
+        this.plog(p, 'log.t.drewN', { n: got.length });
+      }
+      if (fx.moveOppEnergy && this.allMons(o).length > 1 && this.allMons(o).some((x) => x.energy.length)) { // Slight Shift
+        const from = await this.pickMon(p, 'chargeFrom', this.allMons(o).filter((x) => x.energy.length), 'prompt.q.moveFrom', { c: atk.name }, "Move an Energy away from which of the opponent's PokAcmon?", (x) => (x === o.active ? 3 : 0) + x.energy.length);
+        const to = await this.pickMon(p, 'sabrinaTo', this.allMons(o).filter((x) => x !== from), 'prompt.q.moveTo', { c: atk.name }, 'Move it onto which of their PokAcmon?', (x) => (x === o.active ? -5 : 0) - x.energy.length);
+        if (from && to) {
+          const en = await this.chooseEnergy(p, from, from.energy, 'prompt.q.moveFrom', `Move which Energy from ${from.name}?`);
+          if (en) { to.energy.push(...from.energy.splice(from.energy.indexOf(en), 1)); this.log('log.energyMoved', { a: from.name, b: to.name, t: { $type: en.energyType } }); }
+        }
+      }
       if (fx.benchPerOppPrizes && o.bench.length) { // Blizzard Burst: 10 to each Benched PokAcmon per Prize card the opponent has taken
         const n = fx.benchPerOppPrizes * this.prizesTaken(o);
         if (n) { await this.spread(a, o.bench.map((x) => [x, n])); this.log('log.benchSnipe', { n, list: o.bench.map((x) => x.name).join(', ') }, 'dmg'); }
@@ -1089,7 +1103,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.tmEvolution) {
         // Up to 2 Benched Pokémon evolve straight from the deck.
         const done = new Set();
-        for (let k = 0; k < 2; k++) {
+        for (let k = 0; k < (fx.tmEvolution === true ? 2 : fx.tmEvolution); k++) { // a number: up to that many (Cellular Ascension: each Benched one)
           // Recomputed each time: the first evolution may have used the only matching card in the deck.
           const pool = p.bench.filter((x) => !done.has(x) && p.deck.some((y) => y.kind === 'pokemon' && y.evolvesFrom === x.name));
           if (!pool.length) break;
