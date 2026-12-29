@@ -571,6 +571,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'quickSearch': if (usable(mon) && !p.flags.quickSearch && p.deck.length) A('search your deck for any card and put it into your hand. Once per turn.'); break;
             case 'restart': if (usable(mon) && p.hand.length < 3 && p.deck.length) A('draw until you have 3 cards in your hand. Once per turn.'); break;
             case 'solarTransfer': if ((p.flags.solar?.[mon.id] || 0) < 10 && this.allMons(p).length > 1 && this.allMons(p).some((x) => x.energy.some((en) => basicEnergy(en) && en.energyType === 'Grass'))) A('move a basic Grass Energy from one of your PokAcmon to another. As often as you like.'); break;
+            case 'gentleFin': if (usable(mon) && p.active === mon && p.bench.length < MAX_BENCH && p.discard.some((x) => isBasic(x) && x.hp <= 70)) A('put a Basic PokAcmon with 70 HP or less from your discard pile onto your Bench. Once per turn, only while Active.'); break;
             case 'skyTransport': if (usable(mon) && p.bench.length) A('switch your Active PokAcmon with one of your Benched PokAcmon. Once per turn.'); break;
             case 'stoneArms': if (usable(mon) && handEnergy('Fighting') && this.allMons(p).some((x) => x.card.type === 'Fighting')) A('attach a basic Fighting Energy from your hand to one of your Fighting PokAcmon. Once per turn.'); break;
             case 'excitedTurbo':
@@ -673,6 +674,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           if (!from || !to) break;
           to.energy.push(...from.energy.splice(from.energy.findIndex(g), 1));
           this.log('log.energyMoved', { a: from.name, b: to.name, t: { $type: 'Grass' } });
+          break;
+        }
+        case 'gentleFin': {
+          const x = await this.pickCard(p, 'search', p.discard.filter((y) => isBasic(y) && y.hp <= 70), 'prompt.q.fromDiscard', { c: power.name }, 'Choose a Basic PokAcmon with 70 HP or less from your discard pile.', { ai: (y) => y.hp });
+          if (x) { p.bench.push(new Mon(this.pullFromDiscard(p, x), this.turn)); this.plog(p, 'log.bench', { c: C(x) }); }
           break;
         }
         case 'skyTransport': {
@@ -874,6 +880,10 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const hits = this.flipEachHits.filter((m) => o.bench.includes(m));
         this.flipEachHits = null;
         if (hits.length) { await this.spread(a, hits.map((m) => [m, fx.flipEachOpp])); this.log('log.benchSnipe', { n: fx.flipEachOpp, list: hits.map((m) => m.name).join(', ') }, 'dmg'); }
+      }
+      if (fx.benchPerOppPrizes && o.bench.length) { // Blizzard Burst: 10 to each Benched PokAcmon per Prize card the opponent has taken
+        const n = fx.benchPerOppPrizes * this.prizesTaken(o);
+        if (n) { await this.spread(a, o.bench.map((x) => [x, n])); this.log('log.benchSnipe', { n, list: o.bench.map((x) => x.name).join(', ') }, 'dmg'); }
       }
       if (fx.koIfDefCondition && d && o.active === d && d.conditions().length && !this.effectsBlocked(d)) { d.damage = Math.max(d.damage, d.maxHp); this.log('log.abyssEye', { m: d.name }, 'dmg'); } // Abyss Eye
       if (fx.dittoTransform && this.allMons(p).includes(a) && p.deck.some((y) => y.kind === 'pokemon') &&
