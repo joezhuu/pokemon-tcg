@@ -137,7 +137,6 @@
     .create-tile { align-items: center; justify-content: center; min-height: 300px; background: #3d4b6b; color: #fff; cursor: pointer; border: 0; }
     .create-tile .plus { font-size: 56px; line-height: 1; }
     .create-tile .label { margin-top: 10px; background: #fff; color: #3d4b6b; border-radius: 6px; padding: 4px 10px; font-weight: 700; font-size: 13px; }
-    .backs-fan img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transform: none; bottom: auto; left: 0; border-radius: 0; box-shadow: none; }
     .deck .warn { position: absolute; top: 8px; left: 8px; z-index: 3; color: #d7262e; font-size: 22px; line-height: 1; text-shadow: 0 0 3px #fff; }
     .deck .actions { display: none; position: absolute; inset: 0; border-radius: 18px; background: rgba(9, 18, 44, .78); z-index: 4; }
     .deck:hover .actions, .deck:focus-within .actions { display: block; }
@@ -221,7 +220,7 @@
       const warn = total !== 60 ? `<span class="warn" title="This deck has ${total} cards. It needs 60.">⚠</span>` : '';
       const art = d.cover?.length === 3
         ? `<div class="fan">${d.cover.map((src) => `<img src="${esc(src)}" alt="">`).join('')}</div>`
-        : '<div class="fan backs-fan"><img src="/img/deck-back.png" alt=""></div>';
+        : `<div class="fan">${'<img src="/img/deck-back.png" alt="">'.repeat(3)}</div>`;
       const k = d.counts || {};
       return `<div class="deck mine-deck" data-key="${esc(d.key)}" style="${colors(d.types)}">
         ${warn}
