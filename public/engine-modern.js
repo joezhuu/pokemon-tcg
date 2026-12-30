@@ -71,6 +71,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (d.card.powerKind === 'cornerstoneStance' && this.powerOn(d) && a?.card.power?.ability) { dmg = 0; notes.push('shield'); } // Cornerstone Stance
       if (d.card.powerKind === 'rockArmor' && this.powerOn(d) && d.energy.length) { dmg -= 30; notes.push('reduce'); } // Regirock (JTG): only with Energy attached
       if (d.effects.shield?.kind === 'basic' && a.card.stage === 0) { dmg = 0; notes.push('shield'); }
+      if (d.effects.shield?.kind === 'ancient' && a.card.tags?.includes('Ancient')) { dmg = 0; notes.push('shield'); } // Anachronism Repulsor
       if (d.effects.shield?.kind === 'basicNonC' && a.card.stage === 0 && a.card.type !== 'Colorless') { dmg = 0; notes.push('shield'); } // Crown Opal
       if (d.card.powerKind === 'plumeProtection' && this.powerOn(d) && this.ownerOf(d)?.bench.includes(d)) { dmg = 0; notes.push('shield'); } // Plume Protection (on the Bench)
       // Ancient Bulwark (Bastiodon on the Bench): no damage from attackers with 2 or fewer Energy attached.
@@ -1138,6 +1139,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const t = await this.pickMon(p, 'snipe', this.allMons(o), 'prompt.q.snipeAny', { c: atk.name, n }, `Choose an opponent's Pokémon to take ${n} damage.`, (x) => (x.hpLeft <= n ? 60 : 0) + (x.card.prizes ? 10 : 0) - x.hpLeft / 10);
         if (t && n) { await this.spread(a, [[t, t === o.active ? this.finalDamage(a, t, n).dmg : n]]); this.log('log.benchSnipe', { n, list: t.name }, 'dmg'); }
       }
+      if (fx.discardSelfAll && this.allMons(p).includes(a)) { p.discard.push(...this.removeFromPlay(p, a)); this.plog(p, 'log.fossilDiscarded', { m: a.name }); } // Shattering Speed
       if (fx.bothDraw) { this.plog(p, 'log.t.drewN', { n: this.draw(p, fx.bothDraw) }); this.plog(o, 'log.t.drewN', { n: this.draw(o, fx.bothDraw) }); } // Flower Shower
       if (fx.healAllTera) for (const x of this.allMons(p)) if (x.card.tera && x.damage) await this.heal(x, x.damage); // Fluorite
       if (fx.mayDraw && p.deck.length && (await this.yesNo(p, 'prompt.q.mayDraw', { c: atk.name, n: fx.mayDraw }, `Draw ${fx.mayDraw} cards?`, p.deck.length > 10 ? 1 : 0))) this.plog(p, 'log.t.drewN', { n: this.draw(p, fx.mayDraw) }); // Zircon Road
@@ -1565,6 +1567,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           a.energy.push(this.searchDeck(p, en)); n++;
         }
         this.plog(p, 'log.energiesFound', { n });
+        if (n && fx.searchAttach.poisonSelf && this.allMons(p).includes(a)) this.applyStatus(a, 'poisoned'); // Poisonous Musculature
       }
       if (fx.searchAttachBench && p.bench.length) {
         for (let k = 0; k < fx.searchAttachBench.n; k++) {

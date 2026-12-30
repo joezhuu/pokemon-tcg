@@ -868,6 +868,8 @@ export class Game {
       if (fx.timesOppSpecialEnergy && foe) base = fx.timesOppSpecialEnergy * this.allMons(foe).reduce((t, x) => t + x.energy.filter((en) => en.special).length, 0); // Diffuse Reflection
       if (fx.bonusIfMoreEnergy && a.energyTypes.length > d.energyTypes.length) base += fx.bonusIfMoreEnergy; // Devouring Mouth
       if (fx.needsOwnTool && !a.tools.length) return [0, 0]; // Reforged Axe
+      if (fx.bonusIfTypeEnergyInPlay && me && this.allMons(me).reduce((s, x) => s + x.energyTypes.filter((t) => t === fx.bonusIfTypeEnergyInPlay.type).length, 0) >= fx.bonusIfTypeEnergyInPlay.min) base += fx.bonusIfTypeEnergyInPlay.n; // Darkfall
+      if (fx.bonusIfOppTag && foe && this.allMons(foe).some((x) => x.card.tags?.includes(fx.bonusIfOppTag.tag))) base += fx.bonusIfOppTag.n; // Iron Smasher
       if (fx.bonusIfDefRetreatGE && foe && foe.active === d && this.retreatCost(foe, d) >= fx.bonusIfDefRetreatGE.min) base += fx.bonusIfDefRetreatGE.n; // Aero Chase
       if (fx.bonusIfSameEnergy && a.energyTypes.length === d.energyTypes.length) base += fx.bonusIfSameEnergy; // Precise Beak
       if (fx.bonusIfMorePrizes && me && foe && me.prizes.length > foe.prizes.length) base += fx.bonusIfMorePrizes; // Prize Count
@@ -1896,7 +1898,7 @@ export class Game {
         let { dmg, notes } = fx.mirrorMove ? { dmg: base, notes: [] } : this.finalDamage(a, d, base, { noWR: fx.noWR, noWROnly: fx.noWROnly, noRes: fx.noRes, ignoreDef: fx.ignoreDefEffects || (ignoreDef && !fx.noWR), noWeakness: fx.noWeakness });
         if (surge > 0 && dmg > 0) dmg += 10;
         if (this.modern && dmg > 0 && !ignoreDef) dmg = await this.swshBeforeDamage(a, d, dmg, notes); // Infiltrator
-        const berry = { Dragon: 'habanBerry', Metal: 'babiriBerry', Darkness: 'colburBerry', Water: 'passhoBerry', Fire: 'occaBerry' }[a.card.type]; // Haban (Dragon), Babiri (Metal), Colbur (Darkness) Berry
+        const berry = { Dragon: 'habanBerry', Metal: 'babiriBerry', Darkness: 'colburBerry', Water: 'passhoBerry', Fire: 'occaBerry', Psychic: 'payapaBerry' }[a.card.type]; // Haban (Dragon), Babiri (Metal), Colbur (Darkness) Berry
         if (this.modern && dmg > 0 && berry && d.tools.some((t) => t.card.tool === berry)) { // 60 less, then the Berry is discarded
           dmg = Math.max(0, dmg - 60); notes.push('reduce');
           const hb = d.tools.find((t) => t.card.tool === berry); d.tools.splice(d.tools.indexOf(hb), 1); this.ownerOf(d)?.discard.push(hb.card);
