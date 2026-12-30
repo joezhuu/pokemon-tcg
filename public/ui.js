@@ -2640,7 +2640,6 @@ class HumanController {
     if (this.myGame !== gameId) return stale();
     await handoff(p);
     if (this.myGame !== gameId) return stale();
-    showYourTurn();
     series = null;
     const id = ++this.n;
     return new Promise((resolve) => {
@@ -3350,6 +3349,7 @@ function gameHooks(myGame) {
     onLog: (e) => { if (myGame !== gameId) return; log(e); if (room?.role === 'host') roomSend({ t: 'log', e }); },
     onUpdate: (g) => { if (myGame !== gameId) return; render(); if (room?.role === 'host') roomSend({ t: 'state', snap: g.serialize() }); },
     pause: (ms) => sleep(ms),
+    onTurnStart: (p) => { if (myGame === gameId && game?.controllers[p.idx] instanceof HumanController) showYourTurn(); }, // once, as the turn starts (before the draw)
     onCoin: (ctx) => (myGame === gameId ? showCoin(ctx) : stale()),
     onRps: (ctx) => (myGame === gameId ? showRps(ctx) : stale()),
     onAttack: (info) => { recentHits = []; recentKOs = []; return myGame === gameId ? arenaOpen(info) : stale(); },
@@ -4309,7 +4309,7 @@ else openStart();
   new MutationObserver(sync).observe(slot, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'disabled'] });
   sync();
 })();
-// A big "Your turn" in the middle of the screen, shown as your turn starts.
+// A big "Your turn" in the middle of the screen, shown once as your turn starts (before the draw).
 function showYourTurn() {
   document.querySelector('.your-turn-banner')?.remove();
   const el = document.createElement('div');
