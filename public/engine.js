@@ -881,6 +881,7 @@ export class Game {
       if (fx.timesOwnInPlay) base = fx.timesOwnInPlay * (me ? this.allMons(me).length : 0);
       if (fx.timesAllEnergy) base = fx.timesAllEnergy * this.players.reduce((s, q) => s + this.allMons(q).reduce((t, x) => t + x.energyTypes.length, 0), 0);
       if (fx.bonusIfTool && a.tools.length) base += fx.bonusIfTool;
+      if (fx.plusLastHit && a.effects.lastHit) base += a.effects.lastHit.dmg || 0; // Juggernaut Horn: damage taken during the opponent's last turn
       if (fx.timesBenchMaxHp && me) base = fx.timesBenchMaxHp.n * me.bench.filter((x) => x.maxHp === fx.timesBenchMaxHp.hp).length; // Bouncy Circle
       if (fx.plusBenchDamaged && me) base += fx.plusBenchDamaged * me.bench.filter((x) => x.damage).length; // Horrifying Rondo
       if (fx.bonusIfSelfCounters && a.counters >= fx.bonusIfSelfCounters.min) base += fx.bonusIfSelfCounters.n;

@@ -476,6 +476,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       // stadium: 'jubilifeVillage' only borrows the bot's "ends your turn" score; megaUseStadium checks fanfare first.
       // stadium: 'jubilifeVillage' only borrows the bot's "when it can't attack" score; megaUseStadium checks academy first.
       if (s === 'communityCenter' && p.flags.supporter && this.allMons(p).some((x) => x.damage)) S('communityCenter', 'heal 10 damage from each of your Pokémon (you played a Supporter this turn). Once per turn.');
+      if (s === 'lumioseCity' && p.bench.length < MAX_BENCH && p.deck.some((x) => x.kind === 'pokemon' && x.stage === 0 && !x.fossil)) S('lumioseCity', 'put a Basic Pokémon from your deck onto your Bench. Using this ENDS YOUR TURN. Once per turn.', { stadium: 'jubilifeVillage', lumiose: true });
       if (s === 'prismTower' && p.hand.length >= 2 && p.deck.length) S('prismTower', 'discard 2 cards from your hand to draw a card. Once per turn.', { stadium: 'jubilifeVillage', prism: true });
       if (s === 'academyAtNight' && p.hand.length) S('academyAtNight', 'put a card from your hand on top of your deck. Once per turn.', { stadium: 'jubilifeVillage', academy: true });
       if (s === 'grandTree' && this.turn > 2 && this.grandTreeTargets(p).length) S('grandTree', 'evolve one of your Basic Pokémon from your deck into a Stage 1, then maybe into a Stage 2. Once per turn.');
@@ -493,6 +494,12 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
     async megaUseStadium(p, act) {
       const s = this.stadium.card;
       if (act.stadium === 'communityCenter') { for (const x of this.allMons(p)) if (x.damage) await this.heal(x, 10); return false; }
+      if (act.lumiose) { // Lumiose City: a Basic Pokémon from the deck onto the Bench, then the turn ends
+        const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'pokemon' && y.stage === 0 && !y.fossil), 'prompt.q.searchPokemon', { c: C(s) }, 'Choose a Basic Pokémon to put onto your Bench.', { ai: (y) => y.hp });
+        if (x) await this.benchFromDeck(p, x);
+        shuffle(p.deck);
+        return true;
+      }
       if (act.prism) { // Prism Tower: discard 2 cards from the hand, draw 1
         for (let k = 0; k < 2; k++) { const x = await this.pickCard(p, 'discard', p.hand, 'prompt.q.discard1', { c: C(s) }, 'Choose a card from your hand to discard.', { unique: false, ai: (y) => (y.kind === 'energy' ? 1 : 0) }); if (x) p.discard.push(this.takeFromHand(p, x)); }
         this.plog(p, 'log.t.drewN', { n: this.draw(p, 1) });
@@ -582,6 +589,9 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'accompanyingFlute': if (o.deck.length && o.bench.length < MAX_BENCH && once('flute')) T('accompanyingFlute', {}, "look at the top 5 cards of the opponent's deck and put Basic Pokémon from them onto their Bench."); break;
         case 'enhancedHammer': if (this.allMons(o).some((x) => x.energy.some((en) => en.special)) && once('ehammer')) T('enhancedHammer', {}, "discard a Special Energy from one of the opponent's Pokémon."); break;
         case 'pokeVitalA': for (const m of mons) if (m.damage && once('vital' + m.id)) T('pokeVitalA', { m: m.name }, `heal 150 damage from ${monEn(m)}.`, { target: m }); break;
+        case 'lumioseGalette': if (p.active && (p.active.damage || p.active.conditions().length) && once('galette')) T('lumioseGalette', {}, 'heal 20 damage and remove a Special Condition from your Active Pokémon.'); break;
+        case 'naveen': if (p.deck.length && once('naveen')) T('naveen', {}, 'you may discard any cards from your hand, then draw until you have 5 cards.'); break;
+        case 'tarragon': if (p.discard.some((x) => (x.kind === 'pokemon' && x.type === 'Fighting') || (basicEnergy(x) && x.energyType === 'Fighting')) && once('tarragon')) T('tarragon', {}, 'put up to 4 Fighting Pokémon and Basic Fighting Energy from your discard pile into your hand.'); break;
         case 'energySwatter': if (o.hand.length && once('swatter')) T('energySwatter', {}, "the opponent reveals their hand; put an Energy card from it on the bottom of their deck."); break;
         case 'holeDiggingShovel': if (p.deck.length && once('shovel')) T('holeDiggingShovel', {}, 'discard the top 2 cards of your deck.'); break;
         case 'jacinthe': if (mons.some((x) => x.card.type === 'Psychic' && x.damage) && once('jacinthe')) T('jacinthe', {}, 'heal 150 damage from 1 of your Psychic Pokémon.'); break;
@@ -744,6 +754,23 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'megaSignal': { const x = await take((y) => isMega(y), 'prompt.q.searchPokemon', 'Choose a Mega Evolution Pokémon ex.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
         case 'pokeVitalA': await this.heal(m, 150); break;
         case 'antheaConcordia': p.flags.antheaConcordia = true; break;
+        case 'lumioseGalette': {
+          const a = p.active;
+          await this.heal(a, 20);
+          const cond = a.conditions()[0];
+          if (cond) { delete a.status[cond]; this.log('log.cured', { m: a.name }, 'heal'); }
+          break;
+        }
+        case 'naveen': {
+          for (let k = 0; k < 60 && p.hand.length; k++) {
+            const x = await this.pickCard(p, 'discard', p.hand, 'prompt.q.discard1', { c: C(c) }, 'Discard a card from your hand (or none to stop).', { none: true, unique: false, ai: (y) => (p.hand.length > 3 && y.kind === 'energy' && p.hand.filter((z) => z.kind === 'energy').length > 2 ? 1 : -2) });
+            if (!x) break;
+            p.discard.push(this.takeFromHand(p, x));
+          }
+          L('drew', { n: this.draw(p, Math.max(0, 5 - p.hand.length)) });
+          break;
+        }
+        case 'tarragon': { const n = await fromDiscard((y) => (y.kind === 'pokemon' && y.type === 'Fighting') || (basicEnergy(y) && y.energyType === 'Fighting'), 4, 'prompt.q.fromDiscard'); L('drew', { n }); break; }
         case 'energySwatter': {
           this.plog(o, 'log.revealHand', { list: o.hand.map((x) => x.name).join(', ') || '-' });
           const x = await this.pickCard(p, 'search', o.hand.filter((y) => y.kind === 'energy'), 'prompt.q.searchAny', { c: C(c) }, "Choose an Energy card from the opponent's hand.", { look: o.hand, ai: (y) => (y.special ? 2 : 1) });

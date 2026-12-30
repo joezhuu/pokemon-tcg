@@ -84,6 +84,14 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
         const d = await this.pickCard(p, 'discard', p.hand, 'prompt.q.discard1', { c: C(c) }, 'Aurora Energy: discard another card from your hand.', { unique: false, ai: (x) => (x.kind === 'energy' ? 1 : x.kind === 'pokemon' ? 0 : -1) });
         if (d) p.discard.push(this.takeFromHand(p, d));
       }
+      if (c.special === 'telepathic' && m.card.type === 'Psychic') { // Telepathic Psychic Energy: up to 2 Basic Psychic Pokémon from the deck onto the Bench
+        for (let k = 0; k < 2 && p.bench.length < MAX_BENCH; k++) {
+          const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'pokemon' && y.stage === 0 && y.type === 'Psychic' && !y.fossil), 'prompt.q.searchPokemon', { c: C(c) }, 'Put a Basic Psychic Pokémon onto your Bench?', { none: true, ai: () => 1 });
+          if (!x) break;
+          await this.benchFromDeck(p, x);
+        }
+        shuffle(p.deck);
+      }
       await this.oldCemetery(m);
       this.naturalCure(m);
     },
