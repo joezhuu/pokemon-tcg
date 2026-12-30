@@ -1702,6 +1702,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const t = await this.pickMon(p, 'heal', hurt, 'prompt.q.healWhich', { c: atk.name, n: fx.healAny }, `Heal ${fx.healAny} damage from which Pokémon?`, (x) => x.damage);
         if (t) await this.heal(t, fx.healAny);
       }
+      if (fx.healAllBoth) for (const x of this.players.flatMap((q) => this.allMons(q))) if (x.damage) await this.heal(x, fx.healAllBoth); // Gentle Light
       if (fx.healBenchTag) { // Supportive Singing: heal 1 of your Benched Pokémon with the tag (Ancient)
         const hurt = p.bench.filter((x) => x.damage && x.card.tags?.includes(fx.healBenchTag.tag));
         const t = await this.pickMon(p, 'heal', hurt, 'prompt.q.healWhich', { c: atk.name, n: fx.healBenchTag.n }, `Heal ${fx.healBenchTag.n} damage from which Pokémon?`, (x) => x.damage);

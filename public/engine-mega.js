@@ -110,6 +110,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       if (tool(d, 'punkHelmet') && d.card.type === 'Darkness') n += 40;
       if (d.card.powerKind === 'automatedCombat') n += 30;
       if (d.card.powerKind === 'counterattackingCrest' && this.powerOn(d)) n += 50; // Mega Scrafty ex
+      if (d.card.powerKind === 'needlyArmor' && this.powerOn(d)) n += 30 * d.energyTypes.filter((t) => t === 'Grass').length; // Needly Armor (Chesnaught)
       if (tool(d, 'trHypnotizer') && d.name.startsWith("Team Rocket's")) this.applyStatus(attacker, 'asleep'); // Team Rocket's Hypnotizer
       n += 20 * d.energy.filter((en) => en.special === 'spiky').length; // Spiky Energy
       if (tool(d, 'luckyHelmet')) this.plog(q, 'log.t.drewN', { n: this.draw(q, 2) }); // Lucky Helmet
