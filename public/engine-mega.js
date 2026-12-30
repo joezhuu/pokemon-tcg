@@ -177,6 +177,11 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       const k = m.card.powerKind, o = this.opp(p);
       const say = () => this.plog(p, 'log.ability', { m: m.name, pw: m.card.power.name });
       if (k === 'sandyFlapping') { this.sandyFlapping(p, m); return true; }
+      if (k === 'greedyOrder') { // Arven's Greedent: up to 2 Arven's Sandwich from the discard pile to the hand
+        const got = p.discard.filter((y) => y.name === "Arven's Sandwich").slice(0, 2);
+        if (got.length) { for (const y of got) p.hand.push(this.pullFromDiscard(p, y)); say(); }
+        return true;
+      }
       if (k === 'castOffShell') { // Ninjask: a Shedinja from the deck onto the Bench
         const pool = p.deck.filter((y) => y.kind === 'pokemon' && y.name === 'Shedinja');
         if (!pool.length || p.bench.length >= MAX_BENCH) return true;
@@ -441,6 +446,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         case 'fossil': if (p.bench.length < MAX_BENCH && once('fossil' + c.name)) T('fossil', {}, `put ${C(c).$card.name} onto your Bench as a ${c.hp}-HP Basic Colorless PokAcmon (it can't retreat).`); break;
         case 'energyCoin': if (deckHas(basicEnergy) && once('ecoin')) T('energyCoin', {}, 'flip 2 coins; if both are heads, attach a basic Energy from your deck to one of your PokAcmon.'); break;
         case 'harlequin': if (once('harlequin')) T('harlequin', {}, 'both players shuffle their hands into their decks; flip: heads you draw 5 and they draw 3, tails you draw 3 and they draw 5.'); break;
+        case 'arvensSandwich': if (p.active?.damage && once('sandwich')) T('arvensSandwich', { m: p.active.name }, `heal ${p.active.name.startsWith("Arven's") ? 100 : 30} damage from your Active ${p.active.name}.`); break;
         case 'fennel': if (mons.some((x) => x.damage) && once('fennel')) T('fennel', {}, 'heal 40 damage from each of your PokAcmon.'); break;
         case 'nsPlan': if (p.active && p.bench.some((x) => x.energy.length) && once('nsplan')) T('nsPlan', {}, 'move up to 2 Energy from your Benched PokAcmon to your Active PokAcmon.'); break;
         case 'aarune': if (once('aarune')) T('aarune', {}, 'take up to 3 Supporter and/or Stadium cards from your deck.'); break;
@@ -595,6 +601,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
           break;
         }
         case 'fennel': for (const x of this.allMons(p)) await this.heal(x, 40); break;
+        case 'arvensSandwich': L('heal', { m: p.active.name, n: await this.heal(p.active, p.active.name.startsWith("Arven's") ? 100 : 30) }); break;
         case 'harlequin': {
           for (const q of [p, o]) this.shuffleHandIn(q);
           const h = await this.flip('trainer', { c: C(c) }, [{ key: 'coin.o.harlequinH', params: {} }, { key: 'coin.o.harlequinT', params: {} }]);

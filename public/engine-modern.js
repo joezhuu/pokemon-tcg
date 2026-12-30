@@ -583,6 +583,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'quickSearch': if (usable(mon) && !p.flags.quickSearch && p.deck.length) A('search your deck for any card and put it into your hand. Once per turn.'); break;
             case 'restart': if (usable(mon) && p.hand.length < 3 && p.deck.length) A('draw until you have 3 cards in your hand. Once per turn.'); break;
             case 'solarTransfer': if ((p.flags.solar?.[mon.id] || 0) < 10 && this.allMons(p).length > 1 && this.allMons(p).some((x) => x.energy.some((en) => basicEnergy(en) && en.energyType === 'Grass'))) A('move a basic Grass Energy from one of your PokAcmon to another. As often as you like.'); break;
+            case 'reconstitute': if (usable(mon) && p.hand.length >= 2 && p.deck.length) A('discard 2 cards from your hand to draw a card. Once per turn.', { pkind: 'weedOut', reconstitute: true }); break; // bot: weedOut's low score
             case 'championsCall': if (usable(mon) && p.deck.some((x) => x.kind === 'pokemon' && x.name.startsWith("Cynthia's"))) A("take a Cynthia's PokAcmon from your deck. Once per turn."); break;
             case 'goldenFlame': if (usable(mon) && handEnergy('Fire') && p.bench.some((x) => x.name.startsWith("Ethan's"))) A("attach up to 2 basic Fire Energy from your hand to one of your Benched Ethan's PokAcmon. Once per turn."); break;
             case 'bondedJourney': if (usable(mon) && p.deck.some((x) => x.name === "Ethan's Adventure")) A("take an Ethan's Adventure card from your deck. Once per turn."); break;
@@ -632,6 +633,14 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
     },
 
     async useAbility(p, act) {
+      if (act.reconstitute) { // Reconstitute (Team Rocket's Porygon-Z)
+        const m = act.target;
+        p.flags.powers[m.id] = true;
+        this.plog(p, 'log.ability', { m: m.name, pw: m.card.power.name });
+        for (let k = 0; k < 2; k++) { const y = await this.pickCard(p, 'discard', p.hand, 'prompt.q.discard1', { c: m.card.power.name }, 'Choose a card from your hand to discard.', { unique: false, ai: (z) => (z.kind === 'energy' ? 1 : 0) }); if (y) p.discard.push(this.takeFromHand(p, y)); }
+        this.plog(p, 'log.t.drewN', { n: this.draw(p, 1) });
+        return;
+      }
       if (act.rocketBrain) {
         const m = act.target, pw = m.card.power.name;
         const from = await this.pickMon(p, 'heal', this.allMons(p).filter((x) => x.damage && x.name.startsWith("Team Rocket's")), 'prompt.q.moveCountersFrom', { c: pw }, 'Move 1 damage counter from which Team Rocket\'s PokAcmon?', (x) => x.damage);
@@ -718,6 +727,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           if (!from || !to) break;
           to.energy.push(...from.energy.splice(from.energy.findIndex(g), 1));
           this.log('log.energyMoved', { a: from.name, b: to.name, t: { $type: 'Grass' } });
+          break;
+        }
+        case 'reconstitute': {
+          for (let k = 0; k < 2; k++) { const y = await pickHand('prompt.q.discard1', () => true, (z) => (z.kind === 'energy' ? 1 : 0)); if (y) p.discard.push(this.takeFromHand(p, y)); }
+          this.plog(p, 'log.t.drewN', { n: this.draw(p, 1) });
           break;
         }
         case 'championsCall': {
@@ -1058,6 +1072,14 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.scoopBench && p.bench.length) { // Happy Return: a Benched PokAcmon and its cards back to the hand
         const t = await this.pickMon(p, 'promote', p.bench, 'prompt.q.scoopBench', { c: atk.name }, 'Put which Benched PokAcmon (and its cards) into your hand?', (x) => x.damage - x.energy.length * 5);
         if (t) { p.hand.push(...this.removeFromPlay(p, t)); this.plog(p, 'log.toHand', { m: t.name }); }
+      }
+      if (fx.discardOwnThenOpp && p.hand.length) { // Hacking: discard a card from your hand; if you do, the opponent discards one of theirs
+        const mine = await this.pickCard(p, 'discard', p.hand, 'prompt.q.discard1', { c: atk.name }, 'Choose a card from your hand to discard.', { none: true, unique: false, ai: (y) => (y.kind === 'energy' ? 1 : 0) });
+        if (mine) {
+          p.discard.push(this.takeFromHand(p, mine));
+          const x = o.hand.length && (await this.pickCard(o, 'discard', o.hand, 'prompt.q.discard1', { c: atk.name }, 'Your opponent made you discard: choose a card from your hand.', { unique: false, ai: (y) => (y.kind === 'energy' ? 1 : 0) }));
+          if (x) { o.discard.push(this.takeFromHand(o, x)); this.plog(o, 'log.randomDiscard', { c: C(x) }); }
+        }
       }
       if (fx.randomOppHandToDeck && o.hand.length) { // Paw-cket Pilfer
         const x = o.hand.splice(Math.floor(Math.random() * o.hand.length), 1)[0];

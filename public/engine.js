@@ -84,6 +84,7 @@ export class Mon {
     if (this.card.stage === 2 && liveGame?.stadiumIs('gravityMountain')) hp -= 30;
     if (this.tools.some((t) => t.card.tool === 'bigCharm')) hp += 30;
     if (this.card.type === 'Grass') hp += 20 * this.energy.filter((en) => en.special === 'growingGrass').length; // Growing Grass Energy
+    if (this.name.startsWith("Cynthia's") && this.tools.some((t) => t.card.tool === 'cynthiasPowerWeight')) hp += 70; // Cynthia's Power Weight
     if (this.card.powerKind === 'craftsmanship' && liveGame?.powerOn(this)) hp += 40 * this.energyTypes.filter((t) => isType(t, 'Fighting')).length; // Craftsmanship
     if (this.card.powerKind === 'tyranicallyGutsy' && this.energy.some((en) => en.special) && liveGame?.powerOn(this)) hp += 150; // Tyrannically Gutsy
     return hp;
@@ -813,6 +814,7 @@ export class Game {
       if (fx.minusDefRetreat && foe && foe.active === d) base = Math.max(0, base - fx.minusDefRetreat * this.retreatCost(foe, d)); // Shoulder Throw
       if (fx.bonusIfOppHandLE && foe && foe.hand.length <= fx.bonusIfOppHandLE.max) base += fx.bonusIfOppHandLE.n; // Cursed Slug
       if (fx.plusOwnEvolved && me) base += fx.plusOwnEvolved * this.allMons(me).filter((x) => x.card.stage > 0).length; // Evo-Lariat
+      if (fx.timesDiscardSupporterHas && me) base = fx.timesDiscardSupporterHas.n * me.discard.filter((x) => x.ttype === 'supporter' && x.name.includes(fx.timesDiscardSupporterHas.has)).length; // R Command
       if (fx.timesBenchPrefixCounters && me) base = fx.timesBenchPrefixCounters.n * me.bench.filter((x) => x.name.startsWith(fx.timesBenchPrefixCounters.prefix)).reduce((t, x) => t + x.counters, 0); // Raging Curse
       if (fx.bonusIfSelfUndamaged && !a.damage) base += fx.bonusIfSelfUndamaged; // Vigorous Tackle
       if (fx.timesDefConditions) base = fx.timesDefConditions * d.conditions().length; // Hazardous Venom
@@ -1699,10 +1701,13 @@ export class Game {
     if (fx.flipMetronome && !(await flip(O('copy'), O('miss')))) return fail();
     // Metronome: copy one of the Defending Pokémon's attacks, without its Energy cost or other requirements.
     // Cross Fusion Strike: the same with the attacks of your own Benched Fusion Strike Pokémon.
-    if (fx.metronome || fx.flipMetronome || fx.copyBenchTag || fx.copyLastAttack) {
+    if (fx.metronome || fx.flipMetronome || fx.copyBenchTag || fx.copyLastAttack || fx.copyOppDeckTop) {
       const last = o.until.lastAtk; // Copycat: the attack the opponent's Pokémon used during their last turn (not a GX attack)
       const copied = last && last.turn === this.turn - 1 && !last.gx ? (last.atk ? [last.atk] : CARDS[last.id]?.attacks.filter((x) => x.name === last.name) || []) : [];
-      const list = (fx.copyLastAttack ? copied : fx.copyBenchTag ? p.bench.filter((x) => x.card.tags?.includes(fx.copyBenchTag)).flatMap((x) => this.attacksOf(x)) : this.attacksOf(o.active))
+      // Haughty Order: the attacks of the PokAcmon among the top 10 cards of the opponent's deck (then those cards are shuffled back).
+      const topMons = fx.copyOppDeckTop ? o.deck.slice(-fx.copyOppDeckTop).filter((x) => x.kind === 'pokemon') : [];
+      if (fx.copyOppDeckTop) { this.plog(o, 'log.t.sawHand', { list: o.deck.slice(-fx.copyOppDeckTop).map((x) => x.name).join(', '), c: atk.name }); shuffle(o.deck); }
+      const list = (fx.copyOppDeckTop ? topMons.flatMap((x) => x.attacks || []) : fx.copyLastAttack ? copied : fx.copyBenchTag ? p.bench.filter((x) => x.card.tags?.includes(fx.copyBenchTag)).flatMap((x) => this.attacksOf(x)) : this.attacksOf(o.active))
         .filter((x) => !x.fx.metronome && !x.fx.flipMetronome && !x.fx.copyBenchTag && !x.fx.copyLastAttack && !x.fx.gx);
       if (!list.length) return fail();
       const id = await this.pick(p, 'metronome', 'prompt.gen.title', 'prompt.q.metronome',
