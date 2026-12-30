@@ -829,6 +829,7 @@ export class Game {
       if (fx.minusDefRetreat && foe && foe.active === d) base = Math.max(0, base - fx.minusDefRetreat * this.retreatCost(foe, d)); // Shoulder Throw
       if (fx.bonusIfOppHandLE && foe && foe.hand.length <= fx.bonusIfOppHandLE.max) base += fx.bonusIfOppHandLE.n; // Cursed Slug
       if (fx.plusOwnEvolved && me) base += fx.plusOwnEvolved * this.allMons(me).filter((x) => x.card.stage > 0).length; // Evo-Lariat
+      if (fx.timesOppDiscardBasicEnergy) base = fx.timesOppDiscardBasicEnergy * (foe ? foe.discard.filter((x) => x.kind === 'energy' && !x.special).length : 0); // Back Draft
       if (fx.timesDiscardSupporterHas && me) base = fx.timesDiscardSupporterHas.n * me.discard.filter((x) => x.ttype === 'supporter' && x.name.includes(fx.timesDiscardSupporterHas.has)).length; // R Command
       if (fx.timesBenchPrefixCounters && me) base = fx.timesBenchPrefixCounters.n * me.bench.filter((x) => x.name.startsWith(fx.timesBenchPrefixCounters.prefix)).reduce((t, x) => t + x.counters, 0); // Raging Curse
       if (fx.bonusIfSelfUndamaged && !a.damage) base += fx.bonusIfSelfUndamaged; // Vigorous Tackle

@@ -583,6 +583,9 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'quickSearch': if (usable(mon) && !p.flags.quickSearch && p.deck.length) A('search your deck for any card and put it into your hand. Once per turn.'); break;
             case 'restart': if (usable(mon) && p.hand.length < 3 && p.deck.length) A('draw until you have 3 cards in your hand. Once per turn.'); break;
             case 'solarTransfer': if ((p.flags.solar?.[mon.id] || 0) < 10 && this.allMons(p).length > 1 && this.allMons(p).some((x) => x.energy.some((en) => basicEnergy(en) && en.energyType === 'Grass'))) A('move a basic Grass Energy from one of your PokAcmon to another. As often as you like.'); break;
+            case 'showtime': if (usable(mon) && p.bench.includes(mon)) A(`switch ${mon.name} with your Active PokAcmon. Once per turn, only from the Bench.`, { pkind: 'weedOut', showtime: true }); break; // bot: weedOut's low score
+            case 'seethingSpirit': if (usable(mon) && p.discard.some(basicEnergy)) A('attach a basic Energy from your discard pile to one of your PokAcmon. Once per turn.'); break;
+            case 'scaldingSteam': if (usable(mon) && p.active === mon && o.active && !o.active.status.burned && !this.abilityImmune(o.active)) A("make the opponent's Active PokAcmon Burned. Once per turn, only while Active."); break;
             case 'reconstitute': if (usable(mon) && p.hand.length >= 2 && p.deck.length) A('discard 2 cards from your hand to draw a card. Once per turn.', { pkind: 'weedOut', reconstitute: true }); break; // bot: weedOut's low score
             case 'championsCall': if (usable(mon) && p.deck.some((x) => x.kind === 'pokemon' && x.name.startsWith("Cynthia's"))) A("take a Cynthia's PokAcmon from your deck. Once per turn."); break;
             case 'goldenFlame': if (usable(mon) && handEnergy('Fire') && p.bench.some((x) => x.name.startsWith("Ethan's"))) A("attach up to 2 basic Fire Energy from your hand to one of your Benched Ethan's PokAcmon. Once per turn."); break;
@@ -633,6 +636,15 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
     },
 
     async useAbility(p, act) {
+      if (act.showtime) { // Showtime (Meowscarada): from the Bench into the Active Spot
+        const m = act.target;
+        p.flags.powers[m.id] = true;
+        this.plog(p, 'log.ability', { m: m.name, pw: m.card.power.name });
+        this.swapActive(p, m);
+        this.plog(p, 'log.t.switched', { m: p.active.name });
+        await this.becameActive(p);
+        return;
+      }
       if (act.reconstitute) { // Reconstitute (Team Rocket's Porygon-Z)
         const m = act.target;
         p.flags.powers[m.id] = true;
@@ -734,6 +746,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           this.plog(p, 'log.t.drewN', { n: this.draw(p, 1) });
           break;
         }
+        case 'seethingSpirit': await this.attachFromDiscard(p, this.allMons(p), 1, basicEnergy, power.name); break;
+        case 'scaldingSteam': this.applyStatus(o.active, 'burned'); break;
         case 'championsCall': {
           const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'pokemon' && y.name.startsWith("Cynthia's")), 'prompt.q.searchPokemon', { c: power.name }, "Choose a Cynthia's PokAcmon.", { ai: (y) => y.stage + (y.prizes || 0) });
           if (x) { p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.t.got', { c: power.name, got: C(x) }); }

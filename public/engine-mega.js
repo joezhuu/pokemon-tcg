@@ -377,12 +377,23 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         S('surfingBeach', 'switch your Active Water Pokémon with one of your Benched Water Pokémon. Once per turn.');
       if (s === 'spikemuthGym' && p.deck.some((x) => x.kind === 'pokemon' && x.name.startsWith("Marnie's"))) S('spikemuthGym', "take a Marnie's Pokémon from your deck into your hand. Once per turn.");
       // stadium: 'jubilifeVillage' only borrows the bot's "ends your turn" score; megaUseStadium checks fanfare first.
+      if (s === 'levincia' && p.discard.some(ofType('Lightning'))) S('levincia', 'put up to 2 basic Lightning Energy from your discard pile into your hand. Once per turn.');
       if (s === 'celebratoryFanfare' && this.allMons(p).some((x) => x.damage)) S('celebratoryFanfare', 'heal 10 damage from each of your PokAcmon. Using this ENDS YOUR TURN. Once per turn.', { stadium: 'jubilifeVillage', fanfare: true });
       if (s === 'jubilifeVillage') S('jubilifeVillage', 'shuffle your hand into your deck and draw 5 cards. Using this ENDS YOUR TURN.');
       this.swshStadiumActions(p, S);
     },
     async megaUseStadium(p, act) {
       const s = this.stadium.card;
+      if (act.stadium === 'levincia') { // Levincia: up to 2 basic Lightning Energy from the discard pile to the hand
+        let n = 0;
+        for (let k = 0; k < 2; k++) {
+          const x = await this.pickCard(p, 'search', p.discard.filter(ofType('Lightning')), 'prompt.q.fromDiscard', { c: C(s) }, 'Choose a basic Lightning Energy from your discard pile.', { of: 2, none: k > 0, unique: false, ai: () => 1 });
+          if (!x) break;
+          p.hand.push(this.pullFromDiscard(p, x)); n++;
+        }
+        this.plog(p, 'log.t.retrievedN', { c: C(s), n });
+        return false;
+      }
       if (act.fanfare) { // Celebratory Fanfare
         let n = 0;
         for (const x of this.allMons(p)) n += await this.heal(x, 10);
