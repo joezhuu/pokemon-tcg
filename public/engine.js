@@ -176,7 +176,7 @@ export class Game {
         own = [...own, ...prev.filter((a) => !own.some((b) => b.name === a.name))];
       }
     }
-    const tm = m.tools.filter((t) => !t.card.attackNeedsTag || m.card.tags?.includes(t.card.attackNeedsTag)).flatMap((t) => t.card.attacks || []);
+    const tm = m.tools.filter((t) => (!t.card.attackNeedsTag || m.card.tags?.includes(t.card.attackNeedsTag)) && (!t.card.attackNeedsName || m.name === t.card.attackNeedsName)).flatMap((t) => t.card.attacks || []);
     if (tm.length) own = [...own, ...tm.map((a) => ({ ...a, base: parseInt(a.damage, 10) || 0, fx: a.effect || a.fx || {}, tm: true }))];
     if (m.damage > 0 && own.some((a) => a.fx?.costIfDamaged)) own = own.map((a) => (a.fx?.costIfDamaged ? { ...a, cost: a.fx.costIfDamaged } : a)); // Cutting Riposte
     if (this.modern && m.card.powerKind === 'seasonedSkill') {

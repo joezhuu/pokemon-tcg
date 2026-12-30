@@ -582,6 +582,9 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'accompanyingFlute': if (o.deck.length && o.bench.length < MAX_BENCH && once('flute')) T('accompanyingFlute', {}, "look at the top 5 cards of the opponent's deck and put Basic Pokémon from them onto their Bench."); break;
         case 'enhancedHammer': if (this.allMons(o).some((x) => x.energy.some((en) => en.special)) && once('ehammer')) T('enhancedHammer', {}, "discard a Special Energy from one of the opponent's Pokémon."); break;
         case 'pokeVitalA': for (const m of mons) if (m.damage && once('vital' + m.id)) T('pokeVitalA', { m: m.name }, `heal 150 damage from ${monEn(m)}.`, { target: m }); break;
+        case 'energySwatter': if (o.hand.length && once('swatter')) T('energySwatter', {}, "the opponent reveals their hand; put an Energy card from it on the bottom of their deck."); break;
+        case 'holeDiggingShovel': if (p.deck.length && once('shovel')) T('holeDiggingShovel', {}, 'discard the top 2 cards of your deck.'); break;
+        case 'jacinthe': if (mons.some((x) => x.card.type === 'Psychic' && x.damage) && once('jacinthe')) T('jacinthe', {}, 'heal 150 damage from 1 of your Psychic Pokémon.'); break;
         case 'darkBell': if (p.active && o.active && (p.active.card.type !== 'Darkness' || o.active.card.type !== 'Darkness') && once('dbell')) T('darkBell', {}, 'both Active non-Darkness Pokémon are now Confused.'); break;
         case 'gladionsFinalBattle': if (others === 0 && once('gladion')) T('gladionsFinalBattle', {}, "this turn, your Pokémon without a Rule Box do 80 more damage to the opponent's Active Pokémon (only as the last card in your hand)."); break;
         case 'gwynn': if (p.hand.some((x) => x.kind === 'pokemon' && !x.ruleBox) && p.deck.length && once('gwynn')) T('gwynn', {}, 'discard up to 2 Pokémon without a Rule Box from your hand, and draw 3 cards for each.'); break;
@@ -741,6 +744,18 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'megaSignal': { const x = await take((y) => isMega(y), 'prompt.q.searchPokemon', 'Choose a Mega Evolution Pokémon ex.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
         case 'pokeVitalA': await this.heal(m, 150); break;
         case 'antheaConcordia': p.flags.antheaConcordia = true; break;
+        case 'energySwatter': {
+          this.plog(o, 'log.revealHand', { list: o.hand.map((x) => x.name).join(', ') || '-' });
+          const x = await this.pickCard(p, 'search', o.hand.filter((y) => y.kind === 'energy'), 'prompt.q.searchAny', { c: C(c) }, "Choose an Energy card from the opponent's hand.", { look: o.hand, ai: (y) => (y.special ? 2 : 1) });
+          if (x) { o.deck.unshift(...o.hand.splice(o.hand.indexOf(x), 1)); this.plog(o, 'log.toBottom', { n: 1 }); }
+          break;
+        }
+        case 'holeDiggingShovel': { const out = p.deck.splice(-Math.min(2, p.deck.length)); p.discard.push(...out); this.plog(p, 'log.milled', { n: out.length }); break; }
+        case 'jacinthe': {
+          const t = await this.pickMon(p, 'heal', this.allMons(p).filter((x) => x.card.type === 'Psychic' && x.damage), 'prompt.q.healWhich', { c: C(c), n: 150 }, 'Heal 150 damage from which Psychic Pokémon?', (x) => x.damage);
+          if (t) await this.heal(t, 150);
+          break;
+        }
         case 'darkBell': for (const x of [p.active, o.active]) if (x && x.card.type !== 'Darkness') this.applyStatus(x, 'confused'); break;
         case 'gladionsFinalBattle': p.flags.gladion = true; break;
         case 'gwynn': {
