@@ -393,6 +393,7 @@ export class Game {
     this.phase = 'main';
     p.flags = { energy: false, retreat: false, powers: {} };
     this.log('log.turn', { n: this.turn, P: PL(p) }, 'turn', p.idx);
+    await this.hooks.onTurnStart?.(p); // the screen can say "Your turn" before the card is drawn
     if (!p.deck.length) {
       this.setWinner(this.opp(p), 'reason.deckout', { P: PL(p) });
       return;
