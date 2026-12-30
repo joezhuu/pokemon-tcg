@@ -2440,6 +2440,8 @@ let pickDraw = null; // draws the marks again after the board is redrawn
 function chooseOnTable(prompt, { targets, max = 1, noneOk = false, words = [], instant = false }) {
   return new Promise((resolve) => {
     inspect(null);
+    // Draw the board first: a card taken by the last pick (Ultra Ball's first discard) leaves the hand now.
+    try { render(); } catch { /* drawn again later */ }
     const chosen = []; // option ids, in the order picked
     const handIds = (el) => (el.dataset.uids || el.dataset.card || '').split(' ').filter(Boolean);
     // Each option is one copy: a card in your hand stands for every copy with the same picture (data-uids).
@@ -2469,7 +2471,7 @@ function chooseOnTable(prompt, { targets, max = 1, noneOk = false, words = [], i
     // Only the cards you may pick stay lit in your hand; the rest are greyed out until the pick ends.
     pickCards = targets.filter((o) => o.card).map((o) => o.card);
     markPlayable();
-    const help = instant ? (prompt.title === 'ui.retreatTitle' || prompt.kind === 'promote' ? 'Click a Benched PokAcmon to make it Active.' : 'Click a PokAcmon to attach the next Energy.') : max > 1 ? `Click up to ${max}. Click again to unselect.` : 'Click one. Click again to unselect.';
+    const help = instant ? (prompt.title === 'ui.retreatTitle' || prompt.kind === 'promote' ? 'Click a Benched Pokémon to make it Active.' : targets.every((o) => o.card) ? (prompt.kind === 'discard' ? 'Click a card to discard it.' : 'Click a card to choose it.') : 'Click a Pokémon to attach the next Energy.') : max > 1 ? `Click up to ${max}. Click again to unselect.` : 'Click one. Click again to unselect.';
     clearActions('<div class="waiting">…</div>');
     document.getElementById('tp-float')?.remove();
     const panel = document.createElement('div');
@@ -2528,7 +2530,7 @@ function chooseOnTable(prompt, { targets, max = 1, noneOk = false, words = [], i
       const hit = elsFor().find((x) => x.el === el);
       if (!hit) return;
       const mine = hit.opts.map((o) => o.id);
-      // Instant mode (attach from the discard pile): one click on a PokAcmon answers the pick at once.
+      // Instant mode (attach from the discard pile): one click answers the pick at once.
       if (instant) { finish([mine[0]]); return; }
       const have = mine.filter((id) => chosen.includes(id));
       const free = mine.filter((id) => !chosen.includes(id));
