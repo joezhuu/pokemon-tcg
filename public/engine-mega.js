@@ -164,6 +164,21 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         }
         shuffle(p.deck);
       }
+      // Metal Road (Cobalion ex): moved up from the Bench, move any amount of Metal Energy from your other Pokémon to it.
+      if (m.card.powerKind === 'metalRoad' && this.powerOn(m) && !p.flags['mroad' + m.id] && p.bench.some((x) => x.energy.some((en) => en.energyType === 'Metal')) &&
+        (await this.yesNo(p, 'prompt.q.lustrousAssist', { c: m.card.power.name }, `${m.card.power.name}: move Metal Energy from your other Pokémon to ${m.name}?`, 1))) {
+        p.flags['mroad' + m.id] = true;
+        this.plog(p, 'log.ability', { m: m.name, pw: m.card.power.name });
+        for (let k = 0; k < 30; k++) {
+          const pool = p.bench.flatMap((x) => x.energy.filter((en) => en.energyType === 'Metal').map((en) => [x, en]));
+          if (!pool.length) break;
+          const en = await this.pickCard(p, 'search', pool.map((e) => e[1]), 'prompt.q.energyFromHand', { c: m.card.power.name }, 'Move which Metal Energy (or none to stop)?', { none: true, unique: false, ai: () => 1 });
+          if (!en) break;
+          const from = pool.find((e) => e[1] === en)[0];
+          m.energy.push(...from.energy.splice(from.energy.indexOf(en), 1));
+          this.log('log.energyMoved', { a: from.name, b: m.name, t: { $type: 'Metal' } });
+        }
+      }
       // Lustrous Assist (Latios): Mega Latias ex moved up from the Bench; move any Energy from the Bench to it.
       const latios = m.name === 'Mega Latias ex' && !p.flags.lustrous && p.bench.find((x) => x.card.powerKind === 'lustrousAssist' && this.powerOn(x));
       if (latios && p.bench.some((x) => x.energy.length) &&

@@ -876,6 +876,7 @@ export class Game {
       if (fx.timesOwnInPlay) base = fx.timesOwnInPlay * (me ? this.allMons(me).length : 0);
       if (fx.timesAllEnergy) base = fx.timesAllEnergy * this.players.reduce((s, q) => s + this.allMons(q).reduce((t, x) => t + x.energyTypes.length, 0), 0);
       if (fx.bonusIfTool && a.tools.length) base += fx.bonusIfTool;
+      if (fx.plusBenchDamaged && me) base += fx.plusBenchDamaged * me.bench.filter((x) => x.damage).length; // Horrifying Rondo
       if (fx.bonusIfSelfCounters && a.counters >= fx.bonusIfSelfCounters.min) base += fx.bonusIfSelfCounters.n;
       if (fx.plusBenchNamed) base += fx.plusBenchNamed.n * (me ? me.bench.filter((x) => x.name === fx.plusBenchNamed.name).length : 0);
       if (fx.plusDiscardNamed) base += fx.plusDiscardNamed.n * (me ? me.discard.filter((x) => x.name === fx.plusDiscardNamed.name).length : 0);
