@@ -596,6 +596,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'distortedFuture': if (usable(mon) && p.active === mon) A('the opponent shuffles their hand into their deck and draws 3 cards. Once per turn, only while Active.'); break;
             case 'ancientWing': if (usable(mon) && p.active === mon && this.allMons(o).some((x) => x.stack.length > 1 && !this.abilityImmune(x))) A("devolve one of the opponent's evolved PokAcmon: its top Evolution card goes to their hand. Once per turn, only while Active."); break;
             case 'healingLeaves': if (usable(mon) && p.active?.damage) A(`heal 20 damage from your Active ${p.active.name}. Once per turn.`); break;
+            case 'confectionaryGift': if (usable(mon) && this.allMons(p).some((x) => x.damage)) A('heal 30 damage from 1 of your Pokémon. Once per turn.'); break;
             case 'metallicSignal': if (usable(mon) && p.deck.some((x) => x.kind === 'pokemon' && x.stage > 0 && x.type === 'Metal')) A('take up to 2 Evolution Metal PokAcmon from your deck. Once per turn.'); break;
             case 'gentleFin': if (usable(mon) && p.active === mon && p.bench.length < MAX_BENCH && p.discard.some((x) => isBasic(x) && x.hp <= 70)) A('put a Basic PokAcmon with 70 HP or less from your discard pile onto your Bench. Once per turn, only while Active.'); break;
             case 'skyTransport': if (usable(mon) && p.bench.length) A('switch your Active PokAcmon with one of your Benched PokAcmon. Once per turn.'); break;
@@ -781,6 +782,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           break;
         }
         case 'healingLeaves': await this.heal(p.active, 20); break;
+        case 'confectionaryGift': { // Alcremie ex: heal 30 damage from 1 of your Pokémon
+          const t = await this.pickMon(p, 'heal', this.allMons(p).filter((x) => x.damage), 'prompt.q.healWhich', { c: power.name, n: 30 }, 'Heal 30 damage from which Pokémon?', (x) => x.damage);
+          if (t) await this.heal(t, 30);
+          break;
+        }
         case 'metallicSignal': {
           let n = 0;
           for (let k = 0; k < 2; k++) {
