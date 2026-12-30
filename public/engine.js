@@ -154,6 +154,13 @@ export class Game {
   stadiumIs(k) { return this.stadium?.card.stadium === k; }
   // How many Pokémon a player may have on the Bench: 5, or 8 under Area Zero Underdepths while they have a Tera Pokémon in play.
   benchMax(p) { return this.stadiumIs('areaZeroUnderdepths') && this.allMons(p).some((m) => m.card.tera) ? 8 : MAX_BENCH; }
+  // Puts the game back to a snapshot from serialize(), in place (players keep their identity), e.g. for Backtrack Badge.
+  applySnapshot(data) {
+    const g = Game.restore(data, { controllers: this.controllers, hooks: this.hooks });
+    this.players.forEach((q, i) => { for (const k of ['flags', 'until', 'koTurn', 'vstarUsed', 'gxUsed', 'deck', 'hand', 'discard', 'lost', 'prizes', 'active', 'bench']) q[k] = g.players[i][k]; });
+    this.stadium = g.stadium; this.turn = g.turn; this.phase = g.phase; this.learned = g.learned;
+    liveGame = this;
+  }
   // A player over their Bench limit (Area Zero Underdepths left play, or their last Tera Pokémon did) discards the Pokémon they choose.
   async trimBench() {
     // "The player who played this card discards first": remember who played it while it is in play.
@@ -1769,6 +1776,7 @@ export class Game {
   // Flip a coin. `outcomes` = [what heads means, what tails means], shown by the UI while the coin spins.
   async flip(why, params = {}, outcomes = []) {
     const h = coin();
+    if (this.attacking) { this.attackFlips = (this.attackFlips || 0) + 1; if (!h) this.attackTails = (this.attackTails || 0) + 1; } // Backtrack Badge counts the flips
     await this.hooks.onCoin?.({ h, why, params, heads: outcomes[0], tails: outcomes[1] });
     this.log('log.coin', { h: COIN(h) }, 'coin');
     this.learn('coin');
@@ -1781,16 +1789,32 @@ export class Game {
   }
 
   async attack(p, i) {
-    const a = p.active, d = this.opp(p).active, atk = this.attacksOf(a)[i];
+    let a = p.active, d = this.opp(p).active;
+    const atk = this.attacksOf(a)[i];
     this.plog(p, 'log.attack', { m: a.name, atk: atk.name });
     p.until.lastAtk = { turn: this.turn, id: a.card.id, name: atk.name, gx: !!atk.fx.gx, atk: { ...atk } }; // Copycat (the attack itself: a TM's isn't on the card)
     // Both Active Pokémon step into the arena for the whole attack, coin flips included.
     await this.hooks.onAttack?.({ p: p.idx, from: a.id, to: d.id, atk: atk.name, type: a.card.type });
     this.attacking = a; // spread() knows this damage comes from an attack (shields, "takes less damage from attacks")
-    const nitro = this.modern && a.card.type === 'Fire' ? a.energy.filter((en) => en.special === 'nitroFire') : [];
-    const boomerang = this.modern ? a.energy.filter((en) => en.special === 'boomerang') : [];
+    let nitro = this.modern && a.card.type === 'Fire' ? a.energy.filter((en) => en.special === 'nitroFire') : [];
+    let boomerang = this.modern ? a.energy.filter((en) => en.special === 'boomerang') : [];
     try {
+      const badge = a.card.type === 'Colorless' ? a.effTools.find((t) => t.card.tool === 'backtrackBadge') : null;
+      const snap = badge && p.until.backtrackBadge !== this.turn ? this.serialize() : null; // Backtrack Badge: once during your turn
+      this.attackFlips = 0; this.attackTails = 0;
       await this.resolveAttack(p, atk);
+      if (snap && this.attackFlips > 0 && !this.winner) {
+        const heads = this.attackFlips - this.attackTails;
+        if (await this.yesNo(p, 'prompt.q.backtrack', { m: a.name, n: this.attackFlips, h: heads }, `Backtrack Badge: ignore the ${this.attackFlips} coin flips of this attack (${heads} heads) and flip them again?`, this.attackTails >= heads ? 1 : 0)) {
+          this.applySnapshot(snap);
+          p.until.backtrackBadge = this.turn;
+          a = p.active; d = this.opp(p).active; this.attacking = a;
+          nitro = this.modern && a.card.type === 'Fire' ? a.energy.filter((en) => en.special === 'nitroFire') : [];
+          boomerang = this.modern ? a.energy.filter((en) => en.special === 'boomerang') : [];
+          this.plog(p, 'log.backtrack', { m: a.name });
+          await this.resolveAttack(p, atk);
+        }
+      }
     } finally {
       this.attacking = null;
       await this.hooks.onAttackEnd?.();

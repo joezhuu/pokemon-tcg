@@ -1277,5 +1277,28 @@ const sm = (c) => /^sm\d|^smp|^sm75|^sm35/.test(c.set || '');
   g.stadium = null;
   await g.trimBench();
   check('Area Zero leaves play: both Benches are cut to 5', me.bench.length === 5 && op.bench.length === 5);
+}{ // Backtrack Badge: after the coin flips of a [C] Pokémon's attack, once per turn, flip them all again
+  const BB = () => ({ id: 'PBL-74', name: 'Backtrack Badge', kind: 'trainer', trainer: 'tool', ttype: 'tool', tool: 'backtrackBadge', uid: uid++ });
+  let headsMode = false;
+  const realRandom = Math.random;
+  Math.random = () => (headsMode ? 0.1 : 0.9); // tails until the Badge is used
+  try {
+    const g = newGame(['swsh-charizard', 'swsh-zacian'], { answers0: [(pr) => { headsMode = true; return 'yes'; }] });
+    const [me, op] = g.players;
+    me.active = mon(g, 'Kangaskhan', { energy: ['Colorless', 'Colorless', 'Colorless', 'Colorless'] });
+    me.active.tools.push({ card: BB(), expires: 1e9 });
+    op.active = mon(g, 'Charizard ex', { pick: (c) => c.tera });
+    const hp = op.active.maxHp;
+    await attackBy(g, me, 'Comet Punch');
+    check('Backtrack Badge: four tails, flipped again as four heads = 80 damage', op.active.damage === 80 || op.active.hpLeft === hp - 80, `damage ${op.active.damage}`);
+    check('Backtrack Badge: used once this turn', me.until.backtrackBadge === g.turn);
+    check('Backtrack Badge: the Badge is still attached', me.active.tools.length === 1);
+    const g2 = newGame(['swsh-charizard', 'swsh-zacian']);
+    headsMode = false;
+    g2.players[0].active = mon(g2, 'Kangaskhan', { energy: ['Colorless', 'Colorless', 'Colorless', 'Colorless'] });
+    g2.players[1].active = mon(g2, 'Charizard ex', { pick: (c) => c.tera });
+    await attackBy(g2, g2.players[0], 'Comet Punch');
+    check('No Badge: four tails = no damage', g2.players[1].active.damage === 0, `damage ${g2.players[1].active.damage}`);
+  } finally { Math.random = realRandom; }
 }console.log(`scenario checks: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
