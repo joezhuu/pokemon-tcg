@@ -844,6 +844,7 @@ export class Game {
       if (fx.plusDiscardEnergy && me) base += fx.plusDiscardEnergy * me.discard.filter((x) => x.kind === 'energy').length; // Abyssal Flames
       if (fx.plusDiscardAncient && me) base += fx.plusDiscardAncient * me.discard.filter((x) => x.tags?.includes('Ancient') || x.tag === 'Ancient').length; // Vengeance Fletching
       if (fx.bonusIfDefTera && d.card.tera) base += fx.bonusIfDefTera; // Jewel Breaker
+      if (fx.bonusIfMorePrizes && me && foe && me.prizes.length > foe.prizes.length) base += fx.bonusIfMorePrizes; // Prize Count
       if (fx.bonusIfBenchTera && me?.bench.some((x) => x.card.tera)) base += fx.bonusIfBenchTera; // Shining Blaze
       if (fx.timesOwnBench && me) base = fx.timesOwnBench * me.bench.length; // Unified Beatdown
       if (fx.timesSelfEnergy) base = fx.timesSelfEnergy * a.energyTypes.length; // Energy Feather
@@ -2182,6 +2183,11 @@ export class Game {
         if (this.koBy) p.koNames.push(m.name); // by damage from an attack
       }
       m.prizeValue = this.modern ? this.prizeValue(p, m) : 1;
+      // Wonder Kiss (Togekiss): when the opponent's Active Pokémon is Knocked Out, heads gives 1 more Prize card (doesn't stack).
+      if (this.modern && p.active === m) {
+        const kiss = this.allMons(this.opp(p)).find((x) => x.card.powerKind === 'wonderKiss' && this.powerOn(x));
+        if (kiss && (await this.flip('power', { pw: kiss.card.power.name }, [{ key: 'coin.o.extraPrize', params: {} }, { key: 'coin.o.nothing', params: {} }]))) m.prizeValue += 1;
+      }
       if (this.modern) {
         await this.modernOnKO(p, m);
         if (m.card.prizes > 1) this.learn('multiPrize', { n: m.card.prizes });

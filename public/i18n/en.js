@@ -324,6 +324,7 @@ export const STRINGS = {
   'act.t.zinniasTrust': "Play Zinnia's Trust",
   'prompt.q.ogresMaskFrom': "{c}: which Ogerpon ex in play is swapped?",
   'log.ogresMask': '{P}: {a} was swapped with {b} from the discard pile.',
+  'coin.o.extraPrize': 'Take 1 more Prize card',
   'log.frigidFangs': "{P}: Pokémon with 2 or less Energy attached can't attack during this player's next turn.",
   'prompt.q.suddenShearing': "{c}: discard the top card of the opponent's deck?",
   'act.t.rotoStick': 'Play Roto-Stick', 'act.t.scoopUpCyclone': 'Scoop Up Cyclone: {m} to your hand', 'act.t.treasureTracker': 'Play Treasure Tracker',

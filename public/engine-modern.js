@@ -1096,6 +1096,15 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         await this.spread(a, picked.map((x) => [x, fx.benchSnipeIfDeckLE.n]));
         this.log('log.benchSnipe', { n: fx.benchSnipeIfDeckLE.n, list: names(picked) }, 'dmg');
       }
+      if (fx.returnCharge && p.active === a && p.bench.length) { // Return Charge: switch, then up to 2 Basic Energy from the hand onto this Pokémon
+        const t = await this.pickMon(p, 'promote', p.bench, 'prompt.q.switchSelf', { c: atk.name }, 'Choose which Benched Pokémon switches in.', (x) => x.hpLeft / 10 + x.energy.length * 5);
+        this.swapActive(p, t); this.plog(p, 'log.t.switched', { m: p.active.name }); await this.becameActive(p);
+        for (let k = 0; k < fx.returnCharge.n; k++) {
+          const en = await this.pickCard(p, 'discard', p.hand.filter((x) => basicEnergy(x) && x.energyType === fx.returnCharge.type), 'prompt.q.energyFromHand', { c: atk.name }, `You may attach a Basic ${fx.returnCharge.type} Energy from your hand to ${a.name}.`, { of: fx.returnCharge.n, none: true, unique: false, ai: () => 1 });
+          if (!en) break;
+          await this.attachHandCard(p, en, a);
+        }
+      }
       if (fx.frigidFangs) { o.until.frigidFangs = this.turn + 1; this.log('log.frigidFangs', { P: PL(o) }, 'status'); } // Frigid Fangs
       if (fx.statusIfDefType && d && o.active === d && d.card.type === fx.statusIfDefType.type && !this.effectsBlocked(d)) this.applyStatus(d, fx.statusIfDefType.s); // Ice Age
       if (fx.handDiscardDraw) { p.discard.push(...p.hand.splice(0)); this.plog(p, 'log.t.newHand', { n: this.draw(p, fx.handDiscardDraw) }); } // Burst Roar
@@ -1109,10 +1118,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           if (t.damage) await this.heal(t, t.damage);
         }
       }
-      if (fx.searchAttachOneMon && p.deck.some(basicEnergy)) { // Burning Charge: up to N Basic Energy from the deck onto 1 of your Pokémon
-        const t = await this.pickMon(p, 'attachTo', this.allMons(p), 'prompt.q.attachTo', { c: atk.name }, 'Attach the Energy to which Pokémon?', (x) => (x === a ? 1 : 0) + (x.card.prizes ? 1 : 0));
+      const okE = (y) => basicEnergy(y) && (!fx.searchAttachOneMon?.type || y.energyType === fx.searchAttachOneMon.type);
+      if (fx.searchAttachOneMon && p.deck.some(okE) && (!fx.searchAttachOneMon.bench || p.bench.length)) { // bench/type: Delightful Kiss // Burning Charge: up to N Basic Energy from the deck onto 1 of your Pokémon
+        const t = await this.pickMon(p, 'attachTo', fx.searchAttachOneMon.bench ? p.bench : this.allMons(p), 'prompt.q.attachTo', { c: atk.name }, 'Attach the Energy to which Pokémon?', (x) => (x === a ? 1 : 0) + (x.card.prizes ? 1 : 0));
         for (let k = 0; k < fx.searchAttachOneMon.n; k++) {
-          const en = await this.pickCard(p, 'search', p.deck.filter(basicEnergy), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose a basic Energy to attach.', { of: fx.searchAttachOneMon.n, none: true, ai: () => 1 });
+          const en = await this.pickCard(p, 'search', p.deck.filter(okE), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose a basic Energy to attach.', { of: fx.searchAttachOneMon.n, none: true, ai: () => 1 });
           if (!en) break;
           await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: en });
           t.energy.push(this.searchDeck(p, en));
