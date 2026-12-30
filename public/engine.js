@@ -559,6 +559,7 @@ export class Game {
     const blockedBy = a?.effects.noAttack;
     const modernBlock = a && (a.effects.cooldownAll || a.effects.noAttackAll ||
       (p.until.frigidFangs === this.turn && a.energy.length <= 2) || // Frigid Fangs (Walrein)
+      (a.card.powerKind === 'bornToSlack' && this.powerOn(a) && !this.allMons(this.opp(p)).some((x) => x.card.tags?.includes('ex') || x.card.tags?.includes('V'))) || // Born to Slack (Slaking ex)
       (a.card.powerKind === 'powerSaver' && this.allMons(p).filter((x) => x.name.startsWith("Team Rocket's")).length < 4) ||
       (a.card.powerKind === 'restrictedActivation' && this.powerOn(a) && p.hand.length < 10)); // Restricted Activation: 10+ cards in hand
     const debut = this.modern && a?.card.powerKind === 'debutPerformance' && this.powerOn(a); // Debut Performance: may attack on the first turn
@@ -945,7 +946,7 @@ export class Game {
         return times ? [k, k] : [base + k, base + k];
       }
       if (fx.discardHandTypeTimes) return [0, fx.discardHandTypeTimes.n * Math.min(fx.discardHandTypeTimes.max, me ? me.hand.filter((x) => x.kind === 'energy' && x.energyType === fx.discardHandTypeTimes.type).length : 0)];
-      if (fx.furyCutter) return [base, base + 110];
+      if (fx.furyCutter) return [base, base + (Array.isArray(fx.furyCutter) ? fx.furyCutter[3] : 110)];
       if (fx.eruption) return [base, base + 2 * fx.eruption];
       if (fx.bonusIfOppHandHas) return [base, base + fx.bonusIfOppHandHas.n];
       if (fx.timesOppHand) base = fx.timesOppHand * (foe ? foe.hand.length : 0);

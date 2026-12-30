@@ -604,7 +604,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
       if (fx.furyCutter) {
         let heads = 0;
         for (let k = 0; k < 3; k++) if (await this.flip('multi', { atk: atk.name, i: k + 1, n: 3, so: heads }, [{ key: 'coin.o.plus', params: { n: 0 } }, { key: 'coin.o.nothing', params: {} }])) heads++;
-        bonus += [0, 20, 60, 110][heads]; // 3 heads: 120 damage in all
+        bonus += (Array.isArray(fx.furyCutter) ? fx.furyCutter : [0, 20, 60, 110])[heads]; // 3 heads: 120 damage in all; an array gives other amounts (Zangoose SSP: 20/50/80)
       }
       if (fx.eruption) {
         let n = 0;

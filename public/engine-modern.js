@@ -1106,6 +1106,24 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           await this.attachHandCard(p, en, a);
         }
       }
+      if (fx.benchFromTop && p.deck.length && p.bench.length < MAX_BENCH) { // Cinnabar Lure: any number of Basic Pokémon from the top N onto the Bench
+        const top = p.deck.splice(-fx.benchFromTop);
+        while (p.bench.length < MAX_BENCH) {
+          const x = await this.pickCard(p, 'search', top.filter((y) => isBasic(y)), 'prompt.q.callFamily', { c: atk.name }, 'Choose a Basic Pokémon to put onto your Bench.', { look: top, none: true, unique: false, ai: (y) => y.hp });
+          if (!x) break;
+          top.splice(top.indexOf(x), 1);
+          const nm = new Mon(x, this.turn); p.bench.push(nm); this.plog(p, 'log.bench', { c: C(x) }); await this.modernBenched(p, nm);
+        }
+        p.deck.push(...top); shuffle(p.deck);
+      }
+      if (fx.benchNamed && p.bench.length < MAX_BENCH) { // Familial March: Maushold / Maushold ex from the deck straight onto the Bench
+        for (let k = 0; k < fx.benchNamed.n && p.bench.length < MAX_BENCH; k++) {
+          const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'pokemon' && fx.benchNamed.names.includes(y.name)), 'prompt.q.callFamily', { c: atk.name }, 'Choose a Pokémon to put onto your Bench.', { of: fx.benchNamed.n, none: k > 0, ai: (y) => y.hp });
+          if (!x) break;
+          await this.benchFromDeck(p, x);
+        }
+        shuffle(p.deck);
+      }
       if (fx.noWeaknessNext && this.allMons(p).includes(a)) a.effects.noWeakness = { expires: this.turn + 1 }; // Metal Defender
       if (fx.swingingSphene) { // heads: KO the opponent's Active Basic; tails: KO 1 of their Benched Basic
         const heads = await this.flip('attack', { atk: atk.name }, [{ key: 'coin.o.koActiveBasic', params: {} }, { key: 'coin.o.koBenchBasic', params: {} }]);
