@@ -187,6 +187,11 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       const k = m.card.powerKind, o = this.opp(p);
       const say = () => this.plog(p, 'log.ability', { m: m.name, pw: m.card.power.name });
       if (k === 'sandyFlapping') { this.sandyFlapping(p, m); return true; }
+      if (k === 'assembleAlloy') { // Archaludon ex: up to 2 Basic Metal Energy from the discard pile to your Metal Pokémon
+        const targets = this.allMons(p).filter((x) => x.card.type === 'Metal');
+        if (targets.length && p.discard.some(ofType('Metal'))) { say(); await this.attachFromDiscard(p, targets, 2, ofType('Metal'), m.card.power.name, { upTo: true }); }
+        return true;
+      }
       if (k === 'invitingWink') { // Lillie's Ribombee: any number of Basic Pokémon from the opponent's hand onto their Bench
         if (!o.hand.length || o.bench.length >= MAX_BENCH) return true;
         say();

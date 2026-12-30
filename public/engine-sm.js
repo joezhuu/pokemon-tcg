@@ -45,6 +45,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
     weaknessOf(d) {
       if (d.tools.some((t) => t.card.tool === 'weaknessPolicy')) return null;
       if (this.stadiumIs('altarOfTheSunne') && (d.card.type === 'Fire' || d.card.type === 'Metal')) return null;
+      if (d.effects.noWeakness?.expires >= this.turn) return null; // Metal Defender
       if (d.card.type === 'Dragon') { // Fairy Zone (Lillie's Clefairy ex): the opponent's Dragon Pokémon are weak to Psychic
         const q = this.ownerOf(d), foe = q && this.opp(q);
         if (foe && this.allMons(foe).some((x) => x.card.powerKind === 'fairyZone' && this.powerOn(x))) return 'Psychic';

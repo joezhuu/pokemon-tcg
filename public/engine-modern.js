@@ -1106,6 +1106,13 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           await this.attachHandCard(p, en, a);
         }
       }
+      if (fx.noWeaknessNext && this.allMons(p).includes(a)) a.effects.noWeakness = { expires: this.turn + 1 }; // Metal Defender
+      if (fx.swingingSphene) { // heads: KO the opponent's Active Basic; tails: KO 1 of their Benched Basic
+        const heads = await this.flip('attack', { atk: atk.name }, [{ key: 'coin.o.koActiveBasic', params: {} }, { key: 'coin.o.koBenchBasic', params: {} }]);
+        const pool = heads ? (o.active && o.active.card.stage === 0 ? [o.active] : []) : o.bench.filter((x) => x.card.stage === 0);
+        const t = await this.pickMon(p, 'snipe', pool.filter((x) => !this.effectsBlocked(x)), 'prompt.q.euclase', { c: atk.name }, "Knock Out which of the opponent's Basic Pokémon?", (x) => (x.card.prizes || 1) * 10 + x.energy.length);
+        if (t) { t.damage = Math.max(t.damage, t.maxHp); this.log('log.terminalPeriod', { m: t.name }, 'dmg'); }
+      }
       if (fx.noEnergyNext && d && o.active === d && !this.effectsBlocked(d)) { d.effects.noEnergy = { expires: this.turn + 1 }; this.log('log.noEnergy', { m: d.name }, 'status'); } // Corrosive Shards
       if (fx.screech && d && o.active === d && !this.effectsBlocked(d)) { d.effects.screech = { n: fx.screech, turn: this.turn + 2 }; this.log('log.screech', { m: d.name, n: fx.screech }, 'status'); } // Screech
       if (fx.dmgEachOppExV) { // Sonic Peridot: each of the opponent's Pokémon ex and Pokémon V (no Weakness or Resistance)

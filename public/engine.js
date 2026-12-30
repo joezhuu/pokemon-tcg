@@ -847,6 +847,9 @@ export class Game {
       if (fx.needsBenchNames && me && !fx.needsBenchNames.every((nm) => me.bench.some((x) => x.name === nm))) return [0, 0];
       if (fx.plusOppCountersAll && foe) base += fx.plusOppCountersAll * this.allMons(foe).reduce((t, x) => t + x.counters, 0); // Neurokinesis
       if (fx.bonusIfDefStatus && d.status[fx.bonusIfDefStatus.s]) base += fx.bonusIfDefStatus.n; // Mental Crush
+      if (fx.needsHandExactly != null && me && me.hand.length !== fx.needsHandExactly) return [0, 0];
+      if (fx.bonusIfOppBenchGE && foe && foe.bench.length >= fx.bonusIfOppBenchGE.min) base += fx.bonusIfOppBenchGE.n; // Deleting Slash
+      if (fx.timesSelfBasicEnergy) base = fx.timesSelfBasicEnergy * a.energy.filter((en) => !en.special).length; // Space Crash
       if (fx.bonusIfBenchType && me?.bench.some((x) => x.card.type === fx.bonusIfBenchType.type)) base += fx.bonusIfBenchType.n; // Drill Smash
       if (fx.bonusIfMorePrizes && me && foe && me.prizes.length > foe.prizes.length) base += fx.bonusIfMorePrizes; // Prize Count
       if (fx.bonusIfBenchTera && me?.bench.some((x) => x.card.tera)) base += fx.bonusIfBenchTera; // Shining Blaze
@@ -1801,6 +1804,7 @@ export class Game {
       fx = rest;
     }
     if (fx.needsBenchName && !p.bench.some((x) => x.name === fx.needsBenchName)) return fail();
+    if (fx.needsHandExactly != null && p.hand.length !== fx.needsHandExactly) return fail(); // Trio-Cheehoo
     if (fx.needsBenchNames && !fx.needsBenchNames.every((nm) => p.bench.some((x) => x.name === nm))) return fail(); // Guardian Burst (Uxie and Azelf)
     if (fx.discard) await this.discardEnergyOfType(p, a, fx.discard.type, fx.discard.n, fx.discard.strict);
     if (fx.oncePerPlay) a.used[atk.name] = true;
