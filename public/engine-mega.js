@@ -93,7 +93,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
     },
 
     // The Active Pokémon took damage from an attack: Punk Helmet and Automated Combat hit back.
-    async megaOnDamaged(q, d, attacker) {
+    async megaOnDamaged(q, d, attacker, dealt = 0) {
       if (!attacker || q.active !== d) return;
       if (d.card.powerKind === 'smogSignals' && this.powerOn(d) && q.bench.length < MAX_BENCH) { // Smog Signals: up to 2 "Koffing" PokAcmon from the deck onto the Bench
         let n = 0;
@@ -110,6 +110,8 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       if (tool(d, 'punkHelmet') && d.card.type === 'Darkness') n += 40;
       if (d.card.powerKind === 'automatedCombat') n += 30;
       if (d.card.powerKind === 'counterattackingCrest' && this.powerOn(d)) n += 50; // Mega Scrafty ex
+      const tbomb = d.tools.find((t) => t.card.tool === 'tremendousBomb'); // Tremendous Bomb: 240+ damage from a Mega Evolution Pokémon ex
+      if (tbomb && !isMega(d.card) && isMega(attacker.card) && dealt >= 240) { n += 120; d.tools.splice(d.tools.indexOf(tbomb), 1); q.discard.push(tbomb.card); this.log('log.toolOff', { m: d.name, c: C(tbomb.card) }, 'status'); }
       if (d.card.powerKind === 'needlyArmor' && this.powerOn(d)) n += 30 * d.energyTypes.filter((t) => t === 'Grass').length; // Needly Armor (Chesnaught)
       if (tool(d, 'trHypnotizer') && d.name.startsWith("Team Rocket's")) this.applyStatus(attacker, 'asleep'); // Team Rocket's Hypnotizer
       if (tool(d, 'adversityPolicy') && this.weaknessOf(d) === attacker.card.type) this.plog(q, 'log.t.drewN', { n: this.draw(q, 3) }); // Adversity Policy
@@ -578,6 +580,11 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'accompanyingFlute': if (o.deck.length && o.bench.length < MAX_BENCH && once('flute')) T('accompanyingFlute', {}, "look at the top 5 cards of the opponent's deck and put Basic Pokémon from them onto their Bench."); break;
         case 'enhancedHammer': if (this.allMons(o).some((x) => x.energy.some((en) => en.special)) && once('ehammer')) T('enhancedHammer', {}, "discard a Special Energy from one of the opponent's Pokémon."); break;
         case 'pokeVitalA': for (const m of mons) if (m.damage && once('vital' + m.id)) T('pokeVitalA', { m: m.name }, `heal 150 damage from ${monEn(m)}.`, { target: m }); break;
+        case 'darkBell': if (p.active && o.active && (p.active.card.type !== 'Darkness' || o.active.card.type !== 'Darkness') && once('dbell')) T('darkBell', {}, 'both Active non-Darkness Pokémon are now Confused.'); break;
+        case 'gladionsFinalBattle': if (others === 0 && once('gladion')) T('gladionsFinalBattle', {}, "this turn, your Pokémon without a Rule Box do 80 more damage to the opponent's Active Pokémon (only as the last card in your hand)."); break;
+        case 'gwynn': if (p.hand.some((x) => x.kind === 'pokemon' && !x.ruleBox) && p.deck.length && once('gwynn')) T('gwynn', {}, 'discard up to 2 Pokémon without a Rule Box from your hand, and draw 3 cards for each.'); break;
+        case 'mistysVitality': if (deckHas((x) => basicEnergy(x) && x.energyType === 'Water') && once('mvital')) T('mistysVitality', {}, 'attach up to 4 Basic Water Energy from your deck to 1 of your Pokémon. Your turn ends.'); break;
+        case 'rustSyndicateGrunt': if (this.koLastTurn(p) && this.allMons(o).some((x) => x.energy.length) && once('rsgrunt')) T('rustSyndicateGrunt', {}, "discard an Energy from one of the opponent's Pokémon (one of yours was Knocked Out last turn)."); break;
         case 'crushingHammer': if (this.allMons(o).some((x) => x.energy.length) && once('chammer')) T('crushingHammer', {}, "flip a coin: heads, discard an Energy from one of the opponent's Pokémon."); break;
         case 'greatHaulNet': if (p.discard.some((x) => (x.kind === 'pokemon' && x.type === 'Water') || (basicEnergy(x) && x.energyType === 'Water')) && once('haulnet')) T('greatHaulNet', {}, 'shuffle up to 3 Water Pokémon and up to 3 Basic Water Energy from your discard pile into your deck.'); break;
         case 'philippe': if (p.discard.some((x) => basicEnergy(x) && x.energyType === 'Metal') && mons.some((x) => x.card.type === 'Metal') && once('philippe')) T('philippe', {}, 'attach up to 2 Basic Metal Energy from your discard pile to 1 of your Metal Pokémon.'); break;
@@ -732,6 +739,31 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'megaSignal': { const x = await take((y) => isMega(y), 'prompt.q.searchPokemon', 'Choose a Mega Evolution Pokémon ex.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
         case 'pokeVitalA': await this.heal(m, 150); break;
         case 'antheaConcordia': p.flags.antheaConcordia = true; break;
+        case 'darkBell': for (const x of [p.active, o.active]) if (x && x.card.type !== 'Darkness') this.applyStatus(x, 'confused'); break;
+        case 'gladionsFinalBattle': p.flags.gladion = true; break;
+        case 'gwynn': {
+          let n = 0;
+          for (let k = 0; k < 2; k++) { const x = await this.pickCard(p, 'discard', p.hand.filter((y) => y.kind === 'pokemon' && !y.ruleBox), 'prompt.q.discard1', { c: C(c) }, 'Discard a Pokémon without a Rule Box (or none to stop).', { none: k > 0, unique: false, ai: () => 1 }); if (!x) break; p.discard.push(this.takeFromHand(p, x)); n++; }
+          L('drew', { n: this.draw(p, 3 * n) });
+          break;
+        }
+        case 'mistysVitality': {
+          const t = await this.pickMon(p, 'attachTo', this.allMons(p), 'prompt.q.attachTo', { c: C(c) }, 'Attach the Water Energy to which Pokémon?', (x) => (x.card.type === 'Water' ? 3 : 0) + (x === p.active ? 1 : 0));
+          for (let k = 0; k < 4 && t; k++) {
+            const en = await take((y) => basicEnergy(y) && y.energyType === 'Water', 'prompt.q.searchEnergy', 'Choose a Basic Water Energy to attach.', { none: k > 0, ai: () => 1 });
+            if (!en) break;
+            t.energy.push(this.takeFromHand(p, en)); this.plog(p, 'log.energy', { c: C(en), m: t.name });
+          }
+          shuffle(p.deck);
+          p.flags.trainerEndsTurn = true;
+          break;
+        }
+        case 'rustSyndicateGrunt': {
+          const t = await this.pickMon(p, 'snipe', this.allMons(o).filter((x) => x.energy.length), 'prompt.q.chillToy', { c: C(c) }, "Discard an Energy from which of the opponent's Pokémon?", (x) => (x === o.active ? 3 : 0) + x.energy.length);
+          const en = t && (await this.chooseEnergy(p, t, t.energy, 'prompt.q.moveFrom', `Discard which Energy from ${t.name}?`));
+          if (en) { o.discard.push(...t.energy.splice(t.energy.indexOf(en), 1)); this.log('log.energyRemoved', { m: t.name, c: C(en) }); }
+          break;
+        }
         case 'crushingHammer': {
           if (!(await this.flip('trainer', { c: C(c) }, [{ key: 'coin.o.removeEnergy', params: {} }, { key: 'coin.o.nothing', params: {} }]))) break;
           const t = await this.pickMon(p, 'snipe', this.allMons(o).filter((x) => x.energy.length), 'prompt.q.chillToy', { c: C(c) }, "Discard an Energy from which of the opponent's Pokémon?", (x) => (x === o.active ? 3 : 0) + x.energy.length);

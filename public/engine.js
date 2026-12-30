@@ -1976,7 +1976,7 @@ export class Game {
         // Mirror Shell strikes back with the same damage.
         if (dmg > 0 && d.effects.mirrorShell) { await this.hit(d, a, dmg); a.damage += dmg; this.log('log.mirrorShell', { m: d.name, n: dmg }, 'dmg'); }
         if (dmg > 0 && p.flags.koga && a.name.includes('Koga')) this.applyStatus(d, 'poisoned');
-        if (dmg > 0 && this.modern) await this.megaOnDamaged(o, d, a);
+        if (dmg > 0 && this.modern) await this.megaOnDamaged(o, d, a, dmg);
         if (dmg > 0) fled = await this.onDamaged(o, d, a);
       }
       if (!fled && !shielded && !this.effectsBlocked(d)) await this.defenderEffects(p, o, a, d, atk, fx, heads1);
