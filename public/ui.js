@@ -1500,7 +1500,7 @@ function reveal(uid) {
 
 // Deck draw: each card flies out of the deck and turns face up in a row in the middle of the board,
 // waits a moment there, then all of them fly into the hand together.
-// The board dims while the drawn cards are shown, so they stand out. The cards are the same size as in the hand.
+// The board dims while the drawn cards are shown, so they stand out. The cards are the size of the Active Pokémon.
 // Draws queue up: a second draw starts after the first one has landed.
 const pendingDraws = new Set();    // uids the engine just drew from your deck, not yet animated
 let drawChain = Promise.resolve();
@@ -1523,8 +1523,9 @@ function runDraw(cards) {
   dim.className = 'draw-dim';
   const row = document.createElement('div');
   row.className = 'draw-row';
-  const hc = $('#hand .hcard');
-  const hw = hc?.offsetWidth || 100;
+  // Shown at the size of the Active Pokémon (the empty Active Spot is that size too, during setup).
+  const ref = $('#you-active .top-card') || $('#opp-active .top-card') || $('#you-active .empty-slot');
+  const hw = ref?.offsetWidth || $('#hand .hcard')?.offsetWidth || 100;
   const w = Math.min(hw, (innerWidth * 0.9 - (cards.length - 1) * 12) / cards.length);
   row.style.setProperty('--dw', `${w}px`);
   row.innerHTML = cards.map((c) => `<div class="draw-slot"><img src="${c.img}" alt="${esc(cardName(c))}" draggable="false"></div>`).join('');
