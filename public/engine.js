@@ -371,7 +371,22 @@ export class Game {
       p.active = new Mon(this.takeFromHand(p, card), 0);
       this.update();
 
-      const rest = p.hand.filter(canStart);
+      // A player at the table benches one Basic at a time (drag it to the Bench, then Confirm); everyone else answers once.
+      const ctl = this.controllers[p.idx];
+      let oneByOne = false;
+      while (ctl.setupBenchOne && p.bench.length < MAX_BENCH) {
+        const left = p.hand.filter(canStart);
+        if (!left.length) { oneByOne = true; break; }
+        const uid = await ctl.setupBenchOne(this, p, left);
+        if (uid === undefined) break; // this player has no such screen: the single question below
+        oneByOne = true;
+        const c = left.find((x) => x.uid === uid);
+        if (!c) break;
+        p.bench.push(new Mon(this.takeFromHand(p, c), 0));
+        this.update();
+      }
+      if (oneByOne) ctl.setupBenchDone?.(this, p);
+      const rest = oneByOne ? [] : p.hand.filter(canStart);
       if (rest.length) {
         const picked = await this.controllers[p.idx].setupBench(this, p, rest);
         for (const c of rest.filter((c) => picked.includes(c.uid)).slice(0, MAX_BENCH))
