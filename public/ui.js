@@ -1018,6 +1018,8 @@ function openSettings(tab) {
 // Picking up a hand card highlights only where it can legally go (from the current list of legal moves);
 // dropping it there makes that move, exactly like clicking the move's button.
 let drag = null;
+// At the start of the game: the cards you may drag, and where they go. { cards, zones: [{ el: () => Element, drop(card) }] }
+let dragPick = null;
 
 function dropZones(card) {
   const acts = decision.actions.filter((a) => a.card && a.card.name === card.name && a.card.kind === card.kind);
@@ -1051,7 +1053,7 @@ function playZone(card) {
 function startDrag(e) {
   const { el, card } = drag;
   drag.started = true;
-  drag.zones = dropZones(card);
+  drag.zones = drag.pick ? dragPick.zones.map((z) => ({ el: z.el(), actions: [], pickZone: z })).filter((z) => z.el) : dropZones(card);
   inspect(null);
   document.body.classList.add('dragging');
   el.classList.add('drag-src');
@@ -1100,7 +1102,7 @@ function endDrag(cancel = false) {
   d.zones.forEach((z) => z.el.classList.remove('drop-ok', 'drop-hover', 'drop-weak'));
   const pz = $('#play-zone');
   const g = d.ghost;
-  const placed = !cancel && d.over && decision;
+  const placed = !cancel && d.over && (decision || d.pick);
   if (!placed) {
     // Glide back to its place in the fan.
     const home = d.el.querySelector('img').getBoundingClientRect();
@@ -1133,6 +1135,7 @@ function endDrag(cancel = false) {
   }
   d.el.classList.remove('drag-src');
   if (pz) pz.hidden = true;
+  if (d.pick) { d.over.pickZone.drop(d.card); return; }
   if (acts.length === 1) decision.pick(acts[0]);
   else chooseFromMenu(acts, d.lastX, d.lastY); // e.g. Energy Removal on a Pokémon with two Energy types
 }
@@ -1152,7 +1155,15 @@ function chooseFromMenu(actions, x, y) {
 
 document.addEventListener('pointerdown', (e) => {
   const el = e.target.closest('#hand .hcard');
-  if (!el || !decision || e.button !== 0) return;
+  if (!el || (!decision && !dragPick) || e.button !== 0) return;
+  if (!decision) { // the opening picks: only the lit cards can be dragged
+    const rep = inspectables.get('c' + el.dataset.card);
+    const card = rep && dragPick.cards.find((c) => sameCard(c, rep));
+    if (!card) return;
+    e.preventDefault();
+    drag = { el, card, pick: true, x0: e.clientX, y0: e.clientY, started: false };
+    return;
+  }
   const card = actCardFor(inspectables.get('c' + el.dataset.card));
   if (!card) return;
   e.preventDefault();
@@ -2268,6 +2279,7 @@ function markPlayable() {
     const c = inspectables.get('c' + el.dataset.card);
     const ok = pickCards ? !!c && pickCards.some((x) => sameCard(x, c)) : (!decision || !!(c && cards.some((x) => sameCard(x, c))));
     el.classList.toggle('unplayable', !myTurn || !ok);
+    el.classList.toggle('hl', myTurn && ok && (!!decision || !!pickCards || !!dragPick)); // bright border and arrow: you can play it now
   });
   document.querySelector('#end-slot .k-end')?.classList.toggle('go', !!decision && onlyEndLeft(decision.actions));
   markAbilities();
@@ -2633,6 +2645,47 @@ function chooseCounters(prompt) {
 }
 const seriesKey = (pr) => { if (!['search', 'discard'].includes(pr.kind) || !pr.options.some((o) => o.card)) return null; try { const { k, ...rest } = pr.params || {}; return `||`; } catch { return null; } };
 
+// ---------------- Opening picks: drag a lit card from your hand to the Active Spot or the Bench ----------------
+function setupBanner(text, onConfirm) {
+  let el = document.getElementById('setup-banner');
+  if (!el) { el = document.createElement('div'); el.id = 'setup-banner'; document.body.append(el); }
+  el.innerHTML = `<span>${esc(text)}</span>${onConfirm ? `<button class="primary">${esc(t('ui.confirm'))}</button>` : ''}`;
+  if (onConfirm) el.querySelector('button').onclick = onConfirm;
+  return el;
+}
+function endSetupPick() {
+  document.getElementById('setup-banner')?.remove();
+  document.querySelectorAll('.setup-zone').forEach((z) => z.classList.remove('setup-zone'));
+  dragPick = null; pickCards = null;
+  markPlayable();
+}
+function dragSetupActive(targets) {
+  return new Promise((resolve) => {
+    inspect(null);
+    setupBanner(t('ui.setupDragActive'));
+    const cards = targets.map((o) => o.card);
+    pickCards = cards;
+    $('#you-active').classList.add('setup-zone');
+    dragPick = { cards, zones: [{ el: () => $('#you-active'), drop: (card) => {
+      const id = (targets.find((o) => o.card === card) || targets[0]).id;
+      endSetupPick();
+      resolve(id);
+    } }] };
+    markPlayable();
+  });
+}
+// One Basic at a time to the Bench; Confirm ends it (the engine asks again after each card, so the table updates).
+function dragSetupBench(left) {
+  return new Promise((resolve) => {
+    inspect(null);
+    setupBanner(t('ui.setupDragBench'), () => { dragPick = null; pickCards = null; resolve(null); });
+    pickCards = left;
+    $('#you-bench').classList.add('setup-zone');
+    dragPick = { cards: left, zones: [{ el: () => $('#you-bench'), drop: (card) => { dragPick = null; resolve(card.uid); } }] };
+    markPlayable();
+  });
+}
+
 class HumanController {
   constructor(myGame) { this.myGame = myGame; this.n = 0; this.lastWinTurn = -1; }
 
@@ -2719,7 +2772,10 @@ class HumanController {
     } else counterPlan = null;
     if (prompt.kind === 'prize') return choosePrize(prompt);
     if (prompt.kind === 'rps') return chooseRps(prompt);
-    if (prompt.kind === 'setup-active' && prompt.options.every((o) => o.card) && !tableTargets(prompt, p)) return chooseActiveStage(prompt);
+    if (prompt.kind === 'setup-active' && prompt.options.every((o) => o.card)) {
+      const seat = tableTargets(prompt, p);
+      return seat ? dragSetupActive(seat) : chooseActiveStage(prompt);
+    }
     // A Pokémon on the board, or cards from your hand: pick them where they are, then Confirm.
     const onTable = tableTargets(prompt, p);
     if (onTable) {
@@ -2851,6 +2907,14 @@ class HumanController {
     if (this.myGame !== gameId) return stale();
     return callCoinStage();
   }
+
+  setupBenchOne(g, p, left) {
+    if (this.myGame !== gameId) return stale();
+    const hand = game?.players[view]?.hand || [];
+    if (p !== game?.players[view] || !left.every((c) => hand.includes(c))) return undefined; // another screen: the old window
+    return dragSetupBench(left);
+  }
+  setupBenchDone() { endSetupPick(); }
 
   setupBench(g, p, basics) {
     if (this.myGame !== gameId) return stale();
@@ -4196,6 +4260,7 @@ function abandonGame() {
   decision = null;
   undoStack = [];
   if (drag) endDrag(true);
+  endSetupPick();
   callStage?.remove();
   callStage = null;
   document.querySelectorAll('.coin-ov, .arena, .fly, .tumble, .float-dmg, .burst, .drop-menu').forEach((x) => x.remove());
