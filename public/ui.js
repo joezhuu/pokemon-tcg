@@ -1333,9 +1333,23 @@ function callCoinStage() {
   });
 }
 
+// Which Prize slot (0-5) each card lies in, by card uid, per player. Taking a Prize leaves its slot
+// empty and the other cards stay where they are; a card that joins the Prizes fills the first empty slot.
+let prizeSlots = [[], []];
+function prizeLayout(p) {
+  const by = new Map(p.prizes.map((c) => [c.uid, c]));
+  const s = (prizeSlots[p.idx] || []).map((u) => (by.has(u) ? u : null));
+  while (s.length < PRIZES) s.push(null);
+  const placed = new Set(s);
+  for (const c of p.prizes) if (!placed.has(c.uid)) { const k = s.indexOf(null); if (k < 0) break; s[k] = c.uid; }
+  prizeSlots[p.idx] = s;
+  return s.map((u) => (u == null ? null : by.get(u)));
+}
+
 function prizesHtml(p) {
-  // Each Prize card has a small number (1-6), in the order they lie: 1 2 / 3 4 / 5 6.
-  const slots = Array.from({ length: PRIZES }, (_, i) => (i < p.prizes.length ? `<div class="pz-slot">${$(p === game?.players[view] ? '#opt-showmyprizes' : '#opt-showoppprizes')?.checked && p.prizes[i]?.img ? `<img src="${p.prizes[i].img}" alt="" draggable="false">` : backImg()}<span class="pz-num">${i + 1}</span></div>` : '<div class="slot"></div>')).join('');
+  // Each Prize card has a small number (1-6) for the slot it lies in: 1 2 / 3 4 / 5 6.
+  const show = $(p === game?.players[view] ? '#opt-showmyprizes' : '#opt-showoppprizes')?.checked;
+  const slots = prizeLayout(p).map((c, i) => (c ? `<div class="pz-slot">${show && c.img ? `<img src="${c.img}" alt="" draggable="false">` : backImg()}<span class="pz-num">${i + 1}</span></div>` : '<div class="slot"></div>')).join('');
   // One column of overlapping cards; the count badge and the name sit outside, like Deck and Discard.
   return `<div class="pz-box">${slots}</div><span class="count">${p.prizes.length}</span><div class="cap">${esc(t('ui.prizes'))}</div>`;
 }
@@ -3386,6 +3400,17 @@ async function showHitSummary() {
   await sleep(1800);
   el.remove();
 }
+// The pick screen shows each Prize in the slot it has on the table, with gaps where Prizes were taken.
+// Option ids are indexes into p.prizes.
+function prizePickSlots(prompt) {
+  const opts = prompt.options;
+  const p = [game?.players[view], ...(game?.players || [])].find((q) => q && q.prizes.length === opts.length);
+  if (!p) return opts;
+  const at = new Map(p.prizes.map((c, i) => [c, opts.find((o) => o.id === String(i))]));
+  const out = prizeLayout(p).map((c) => (c ? at.get(c) || null : null));
+  while (out.length && !out.at(-1)) out.pop();
+  return out.filter(Boolean).length === opts.length ? out : opts;
+}
 async function choosePrize(prompt) {
   await showHitSummary();
   inspect(null);
@@ -3396,8 +3421,8 @@ async function choosePrize(prompt) {
   el.innerHTML = `<div class="prize-stage">
     <div class="cs-title">${icon('trophy')} <span>${esc(t('prompt.prize.title'))}</span></div>
     <div class="cs-sub">${esc(t('prompt.prize.text'))}</div>
-    <div class="pz-row pz-table" style="--n:${n}">${prompt.options.map((o, i) => `<button class="pz-card" data-id="${o.id}" style="--i:${i};--o:0" aria-label="Prize ${i + 1}">
-      <span class="pz-flip"><img class="pz-back" src="${CARD_BACK}" alt=""><img class="pz-front" alt=""></span><span class="pz-num">${i + 1}</span></button>`).join('')}</div>
+    <div class="pz-row pz-table" style="--n:${n}">${prizePickSlots(prompt).map((o, i) => (o ? `<button class="pz-card" data-id="${o.id}" style="--i:${i};--o:0" aria-label="Prize ${i + 1}">
+      <span class="pz-flip"><img class="pz-back" src="${CARD_BACK}" alt=""><img class="pz-front" alt=""></span><span class="pz-num">${i + 1}</span></button>` : '<div class="pz-gap"></div>')).join('')}</div>
     <div class="pz-caption"><b class="pz-name"></b><span class="pz-note"></span></div>
     <div class="pz-left">${esc(t('ui.prizesLeft', { n }))}</div>
   </div>`;
@@ -3680,6 +3705,7 @@ function resetTable() {
   arrivingCards.clear();
   seenHand = new Set();
   seenPrizes = [new Set(), new Set()];
+  prizeSlots = [[], []];
   seenOppHand = 0;
   decision = null;
   winState = null;
