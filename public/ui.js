@@ -2140,7 +2140,8 @@ document.addEventListener('click', (e) => {
   const box = document.createElement('div');
   box.id = 'mon-menu';
   box.className = 'mon-menu';
-  const others = decision.actions.filter((a) => a.target === mon && (a.kind === 'energy' || a.kind === 'evolve'));
+  // Energy is never attached from this box: drag it from the hand onto the Pokémon.
+  const others = decision.actions.filter((a) => a.target === mon && a.kind === 'evolve');
   moves.push(...others);
   // Attack: light row. Ability: red row. Retreat: blue-grey row. Each row shows what it does underneath.
   // Clean rows: an Ability row has a red Ability tag; an attack row has its name and damage; each row has the card's own text under it.
