@@ -357,8 +357,8 @@ export async function poolCards() {
   const basicNames = new Set();
   for (const c of seen.values()) {
     if (!(await isStandardCard(c))) continue;
-    // Basic Energy prints are the same card: show one per name.
-    if (c.kind === 'energy' && BASIC_ENERGY.test(c.name)) { if (basicNames.has(c.name)) continue; basicNames.add(c.name); }
+    // Basic Energy prints are the same card: the library shows one per name (the rest are hidden).
+    if (c.kind === 'energy' && BASIC_ENERGY.test(c.name)) { if (basicNames.has(c.name)) { standard.push({ ...c, hidden: true }); continue; } basicNames.add(c.name); } // the other prints stay out of the library but can be in an imported list
     standard.push(c);
   }
   return standard.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
