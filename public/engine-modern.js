@@ -1727,6 +1727,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const sp = x.energy.filter((en) => en.special);
         if (sp.length) { x.energy = x.energy.filter((en) => !sp.includes(en)); o.discard.push(...sp); this.log('log.discardedAll', { m: x.name, n: sp.length }, 'status'); }
       }
+      if (fx.koOppHpLE) for (const x of this.allMons(o).filter((y) => y.hpLeft <= fx.koOppHpLE && !this.effectsBlocked(y))) { x.damage = Math.max(x.damage, x.maxHp); this.log('log.terminalPeriod', { m: x.name }, 'dmg'); } // Soul Destroyer
+      if (fx.shuffleAllEnergySelf && this.allMons(p).includes(a) && a.energy.length) { const n = a.energy.length; p.deck.push(...a.energy.splice(0)); shuffle(p.deck); this.plog(p, 'log.t.shuffledBack', { c: atk.name, n }); } // Sonic Ripper
       if (fx.koExtraPrize && d && d.damage >= d.maxHp) d.extraPrize = fx.koExtraPrize; // Mysterious Signal: KO'd by this attack's damage
       if (fx.devolveOppAll) for (const x of this.allMons(o).filter((y) => y.stack.length > 1 && !this.effectsBlocked(y))) { // Miraculous Shine
         const top = x.stack.pop(); o.hand.push(top); x.status = {};

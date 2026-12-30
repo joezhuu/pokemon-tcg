@@ -2305,7 +2305,9 @@ export class Game {
         await this.modernOnKO(p, m);
         if (m.card.prizes > 1) this.learn('multiPrize', { n: m.card.prizes });
       }
-      p.discard.push(...m.allCards());
+      if (this.modern && this.koBy && this.ownerOf(this.koBy) !== p && m.card.powerKind === 'infiniteShadow' && this.powerOn(m)) { // Infinite Shadow (Gengar): it goes to the hand, the rest is discarded
+        const top = m.stack[m.stack.length - 1]; p.hand.push(top); p.discard.push(...m.allCards().filter((x) => x !== top)); this.plog(p, 'log.t.got', { c: m.card.power.name, got: C(top) });
+      } else p.discard.push(...m.allCards());
       if (p.active === m) p.active = null;
       else p.bench.splice(p.bench.indexOf(m), 1);
       this.learn('ko', { n: PRIZES });

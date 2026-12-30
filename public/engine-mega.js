@@ -33,6 +33,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       let cut = 0;
       if (d.card.powerKind === 'diamondCoat') cut += 30;
       if (tool(d, 'customVest') && !isMega(d.card) && a && isMega(a.card)) cut += 60; // Custom Vest
+      if (q && this.allMons(q).some((x) => x.card.powerKind === 'tundraWall' && this.powerOn(x)) && d.energyTypes.some((t) => typeof t === 'string' && t.includes('Water'))) cut += 50; // Tundra Wall (Aurorus): doesn't stack
       if (q && d.energyTypes.some((t) => t === 'Metal')) cut += 20 * this.allMons(q).filter((x) => x.card.powerKind === 'gearCoating' && this.powerOn(x)).length; // Gear Coating
       if (q && q.until.ironDefender >= this.turn && q !== this.current && d.card.type === 'Metal') cut += 30; // Iron Defender
       if (q && q.until.jasmine >= this.turn && q !== this.current) cut += 30; // Jasmine's Gaze
