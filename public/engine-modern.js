@@ -28,6 +28,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (m.effects.noEffects) return true;
       if (m.card.powerKind === 'flareVeil' && this.powerOn(m)) return true;
       if (m.card.powerKind === 'protectiveCover' && this.powerOn(m)) return true; // Antique Cover Fossil
+      if (m.energy.some((en) => en.special === 'mist')) return true; // Mist Energy: effects of the opponent's attacks
       const q = this.ownerOf(m);
       return !!(q && m.card.stage === 0 && isTR(m) && this.allMons(q).some((x) => x.card.powerKind === 'repellingVeil' && this.powerOn(x)));
     },

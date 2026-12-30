@@ -551,6 +551,9 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'accompanyingFlute': if (o.deck.length && o.bench.length < MAX_BENCH && once('flute')) T('accompanyingFlute', {}, "look at the top 5 cards of the opponent's deck and put Basic Pokémon from them onto their Bench."); break;
         case 'enhancedHammer': if (this.allMons(o).some((x) => x.energy.some((en) => en.special)) && once('ehammer')) T('enhancedHammer', {}, "discard a Special Energy from one of the opponent's Pokémon."); break;
         case 'pokeVitalA': for (const m of mons) if (m.damage && once('vital' + m.id)) T('pokeVitalA', { m: m.name }, `heal 150 damage from ${monEn(m)}.`, { target: m }); break;
+        case 'mortysConviction': if (others > 0 && o.bench.length && p.deck.length && once('morty')) T('mortysConviction', {}, "discard a card from your hand, then draw a card for each of the opponent's Benched Pokémon."); break;
+        case 'rebootPod': if (mons.some((x) => x.card.tags?.includes('Future')) && p.discard.some(basicEnergy) && once('reboot')) T('rebootPod', {}, 'attach a Basic Energy from your discard pile to each of your Future Pokémon.'); break;
+        case 'salvatore': if (mons.some((x) => p.deck.some((y) => y.kind === 'pokemon' && y.evolvesFrom === x.name && !y.power)) && once('salvatore')) T('salvatore', {}, 'evolve one of your Pokémon with a card from your deck that has no Abilities (even one put down this turn).'); break;
         case 'awakeningDrum': if (p.deck.length && mons.some((x) => x.card.tags?.includes('Ancient')) && once('adrum')) T('awakeningDrum', {}, 'draw a card for each of your Ancient Pokémon in play.'); break;
         case 'biancasDevotion': for (const m of mons) if (m.damage && m.hpLeft <= 30 && once('bianca' + m.id)) T('biancasDevotion', { m: m.name }, `heal all damage from ${monEn(m)}.`, { target: m }); break;
         case 'boxedOrder': if (deckHas((x) => x.ttype === 'item') && once('boxed')) T('boxedOrder', {}, 'take up to 2 Item cards from your deck. Your turn ends.'); break;
@@ -688,6 +691,26 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'lilliesDetermination': { const n = p.prizes.length === 6 ? 8 : 6; this.shuffleHandIn(p); L('drew', { n: this.draw(p, n) }); break; }
         case 'megaSignal': { const x = await take((y) => isMega(y), 'prompt.q.searchPokemon', 'Choose a Mega Evolution Pokémon ex.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
         case 'pokeVitalA': await this.heal(m, 150); break;
+        case 'mortysConviction': {
+          const x = await this.pickCard(p, 'discard', p.hand, 'prompt.q.discard1', { c: C(c) }, 'Choose a card from your hand to discard.', { unique: false, ai: (y) => (y.kind === 'energy' ? 2 : y.ttype === 'supporter' ? -2 : 0) });
+          if (x) { p.discard.push(this.takeFromHand(p, x)); L('drew', { n: this.draw(p, o.bench.length) }); }
+          break;
+        }
+        case 'rebootPod':
+          for (const t of this.allMons(p).filter((x) => x.card.tags?.includes('Future'))) {
+            const en = await this.pickCard(p, 'search', p.discard.filter(basicEnergy), 'prompt.q.attachWhichEnergy', { c: C(c) }, `Attach which Basic Energy from your discard pile to ${t.name}?`, { none: true, ai: () => 1 });
+            if (!en) continue;
+            t.energy.push(this.pullFromDiscard(p, en)); this.plog(p, 'log.energy', { c: C(en), m: t.name });
+          }
+          break;
+        case 'salvatore': {
+          const can = (x) => p.deck.some((y) => y.kind === 'pokemon' && y.evolvesFrom === x.name && !y.power);
+          const t = await this.pickMon(p, 'evolveWhich', this.allMons(p).filter(can), 'prompt.q.evolveWhich', { c: C(c) }, 'Which of your Pokémon evolves (from your deck)?', (x) => (x === p.active ? 2 : 0) + x.card.stage);
+          const x = t && (await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'pokemon' && y.evolvesFrom === t.name && !y.power), 'prompt.q.searchPokemon', { c: C(c) }, 'Choose the Pokémon to evolve into.', { ai: (y) => (y.prizes || 1) }));
+          if (x) await this.evolveMon(p, t, x, { fromDeck: true });
+          shuffle(p.deck);
+          break;
+        }
         case 'awakeningDrum': L('drew', { n: this.draw(p, this.allMons(p).filter((x) => x.card.tags?.includes('Ancient')).length) }); break;
         case 'biancasDevotion': await this.heal(m, m.damage); break;
         case 'boxedOrder': { // up to 2 Items, then the turn ends

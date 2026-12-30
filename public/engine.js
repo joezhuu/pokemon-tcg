@@ -108,8 +108,9 @@ export class Mon {
     const grass = (e) => !e.special && e.energyType === 'Grass';
     const wg = liveGame?.modern && this.energy.some(grass) && liveGame.wildGrowthOn(this);
     const prism = 'Grass|Fire|Water|Lightning|Psychic|Fighting|Darkness|Metal|Dragon'; // Prism Energy on a Basic PokAcmon: every type, 1 at a time
-    const units = (e) => (e.special === 'ignition' ? (this.card.stage > 0 ? 3 : 1) : e.provides || 1); // Ignition Energy: 3 Colorless on an Evolution PokAcmon
-    return this.energy.flatMap((e) => Array(units(e) * (wg && grass(e) ? 2 : 1)).fill((e.special === 'prism' && this.card.stage === 0) || e.special === 'legacy' ? prism : e.energyType)); // Legacy Energy: every type, 1 at a time
+    const neo = (e) => e.special === 'neoUpper' && this.card.stage === 2; // Neo Upper Energy: every type, 2 at a time, on a Stage 2
+    const units = (e) => (e.special === 'ignition' ? (this.card.stage > 0 ? 3 : 1) : neo(e) ? 2 : e.provides || 1); // Ignition Energy: 3 Colorless on an Evolution PokAcmon
+    return this.energy.flatMap((e) => Array(units(e) * (wg && grass(e) ? 2 : 1)).fill((e.special === 'prism' && this.card.stage === 0) || e.special === 'legacy' || neo(e) ? prism : e.energyType)); // Legacy Energy: every type, 1 at a time
   }
   // Energy as it pays for attacks (Pokémon Powers like Energy Burn can change it).
   get payTypes() {
@@ -2380,7 +2381,7 @@ export class Game {
       }
       const m = q.active;
       if (!m) continue;
-      if (m.status.poisoned) { const pd = typeof m.status.poisoned === 'number' ? 10 * m.status.poisoned : 10; await this.hit(null, m, pd, ['poison']); m.damage += pd; any = true; this.log('log.poison', { m: m.name, n: pd }, 'status'); }
+      if (m.status.poisoned) { const pd = (typeof m.status.poisoned === 'number' ? 10 * m.status.poisoned : 10) + (this.modern && this.stadiumIs('perilousJungle') && m.card.type !== 'Darkness' ? 20 : 0); /* Perilous Jungle: 2 more on non-Darkness */ await this.hit(null, m, pd, ['poison']); m.damage += pd; any = true; this.log('log.poison', { m: m.name, n: pd }, 'status'); }
       if (m.status.burned) {
         any = true;
         await this.hit(null, m, 20, ['burn']); m.damage += 20;
