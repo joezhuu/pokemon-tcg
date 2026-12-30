@@ -2795,6 +2795,8 @@ class HumanController {
     if (this.myGame !== gameId) return stale();
     await handoff(p);
     if (this.myGame !== gameId) return stale();
+    // Draw the board before asking: what just happened (Risky Ruins' 2 damage counters) shows behind the question.
+    try { render(); } catch { /* drawn again later */ }
     return this.choose2(g, p, prompt);
   }
 

@@ -1347,6 +1347,21 @@ const sm = (c) => /^sm\d|^smp|^sm75|^sm35/.test(c.set || '');
     check('Cyrano: the 3 picks are in the hand', [exs[0], exs[1], exs[3]].every((x) => me.hand.includes(x)));
     delete g.controllers[0].chooseMany;
   }
+}{ // Risky Ruins + Chien-Pao (Snow Sink): the 2 damage counters land first, then the Ability asks to discard the Stadium
+  let dmgAtAsk = null, nm = null;
+  const g = newGame(['swsh-charizard', 'swsh-zacian'], { answers0: [(pr) => { nm = g.players[0].bench.at(-1); dmgAtAsk = nm?.damage; return 'yes'; }] });
+  const [me] = g.players;
+  me.active = mon(g, 'Muk');
+  const rr = card('Risky Ruins');
+  g.stadium = { card: rr, owner: 1 };
+  const base = byName('Pawmi');
+  const cp = { ...base, uid: uid++, name: 'Chien-Pao', type: 'Water', stage: 0, hp: 120, power: { name: 'Snow Sink', kind: 'pumpkinPit', ability: true, text: '' }, powerKind: 'pumpkinPit' };
+  me.hand = [cp];
+  const act = g.legalActions(me).find((x) => x.kind === 'bench' && x.card === cp);
+  if (act) await g.perform(me, act);
+  const m = me.bench.find((x) => x.card === cp);
+  check('Snow Sink: Risky Ruins damage comes before the Ability', dmgAtAsk === 20 && m?.damage === 20, `at ask ${dmgAtAsk}, after ${m?.damage}`);
+  check('Snow Sink: the Stadium is discarded', !g.stadium && g.players[1].discard.includes(rr));
 }{ // Ultra Ball: one window with 2 boxes picks both discards from the hand
   const ub = Object.values(CARDS).find((x) => x.tkind === 'ultraBall');
   const g = newGame(['swsh-charizard', 'swsh-zacian']);

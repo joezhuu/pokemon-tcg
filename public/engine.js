@@ -1228,7 +1228,9 @@ export class Game {
         p.bench.push(nm);
         this.plog(p, 'log.bench', { c: C(act.card) });
         this.learn('bench');
-        if (this.modern) { this.update(); await this.onBenchAbility(p, nm); await this.modernBenched(p, nm, { fromHand: true }); }
+        // The Stadium hits first (Risky Ruins: 2 damage counters), then the Pokémon's own "put onto your Bench" Ability
+        // (Chien-Pao's Snow Sink may then discard that Stadium).
+        if (this.modern) { this.update(); await this.modernBenched(p, nm, { fromHand: true }); await this.onBenchAbility(p, nm); }
         break;
       }
       case 'evolve': {
