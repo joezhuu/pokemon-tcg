@@ -628,6 +628,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
               break;
             case 'runErrand': if (usable(mon) && !p.flags.runErrand && p.active === mon && p.deck.length) A('draw 2 cards. Once per turn, only while Active (only 1 Run Errand each turn).'); break;
             case 'deepSeaDraw': if (usable(mon) && p.deck.length) A('draw a card, then you may put a card from your hand on the bottom of your deck. Once per turn.'); break;
+            case 'torrentialHeart': if (usable(mon) && p.active === mon && mon.hpLeft > 50 && !mon.effects.boost) A('put 5 damage counters on this PokAcmon: its attacks do 120 more damage to the Active PokAcmon this turn. Once per turn.'); break; // Feraligatr (offered only while Active)
             case 'oceanicGain': if (usable(mon) && p.active === mon && mon.damage) A('heal 50 damage from this PokAcmon. Once per turn, only while Active.'); break;
             case 'happySwitch': if (usable(mon) && this.allMons(p).length > 1 && this.allMons(p).some((x) => x.energy.some(basicEnergy))) A('move a Basic Energy from one of your Pokémon to another. Once per turn.', { pkind: 'weedOut', happySwitch: true }); break; // bot: weedOut's low score
             case 'captivatingInvitation': if (usable(mon) && o.bench.length) A("flip a coin; if heads, switch in one of the opponent's Benched Pokémon, and it becomes Confused. Once per turn."); break;
@@ -931,6 +932,10 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           break;
         }
         case 'oceanicGain': await this.heal(m, 50); break;
+        case 'torrentialHeart': // Feraligatr: 5 damage counters on itself, +120 to the opponent's Active this turn
+          m.damage += 50; this.log('log.counters', { n: 5, list: m.name }, 'dmg');
+          m.effects.boost = { atk: null, n: 120, expires: this.turn + 1 };
+          break;
         case 'industriousIncisors': this.plog(p, 'log.t.drewN', { n: this.draw(p, Math.max(0, 5 - p.hand.length)) }); break;
         case 'flipTheScript': p.flags.flipScript = true; this.plog(p, 'log.t.drewN', { n: this.draw(p, 3) }); break;
         case 'reconDirective': {

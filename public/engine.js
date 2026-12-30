@@ -90,6 +90,10 @@ export class Mon {
       const q = liveGame.ownerOf(this);
       if (q && liveGame.allMons(q).some((x) => x.card.powerKind === 'vibrantDance' && liveGame.powerOn(x))) hp += 40;
     }
+    if (this.card.powerKind === 'resilientSoul' && liveGame?.modern && liveGame.powerOn(this)) { // Resilient Soul (Brambleghast): +50 HP per Prize card the opponent has taken
+      const q = liveGame.ownerOf(this);
+      if (q) hp += 50 * Math.max(0, PRIZES - liveGame.opp(q).prizes.length);
+    }
     if (this.card.powerKind === 'craftsmanship' && liveGame?.powerOn(this)) hp += 40 * this.energyTypes.filter((t) => isType(t, 'Fighting')).length; // Craftsmanship
     if (this.card.powerKind === 'tyranicallyGutsy' && this.energy.some((en) => en.special) && liveGame?.powerOn(this)) hp += 150; // Tyrannically Gutsy
     if (this.card.powerKind === 'adrenaPower' && this.energyTypes.some((t) => isType(t, 'Darkness')) && liveGame?.powerOn(this)) hp += 100; // Adrena-Power (Okidogi)
@@ -194,6 +198,10 @@ export class Game {
     }
     if (this.modern && m.card.powerKind === 'foodPrep' && this.powerOn(m)) { // Food Prep (Crabominable): 1 Colorless less per Kofu in the discard pile
       const q = this.ownerOf(m), n = q ? q.discard.filter((x) => x.name === 'Kofu').length : 0;
+      if (n) own = own.map((a) => { const cost = [...a.cost]; for (let k = 0; k < n; k++) { const i = cost.lastIndexOf('Colorless'); if (i >= 0) cost.splice(i, 1); } return { ...a, cost }; });
+    }
+    if (this.modern && m.card.powerKind === 'hustlePlay' && this.powerOn(m)) { // Hustle Play (Incineroar ex): 1 Colorless less per opponent's Benched PokAcmon
+      const q = this.ownerOf(m), n = q ? this.opp(q).bench.length : 0;
       if (n) own = own.map((a) => { const cost = [...a.cost]; for (let k = 0; k < n; k++) { const i = cost.lastIndexOf('Colorless'); if (i >= 0) cost.splice(i, 1); } return { ...a, cost }; });
     }
     if (this.modern && m.card.tera && m.tools.some((t) => t.card.tool === 'sparklingCrystal')) own = own.map((a) => { // Sparkling Crystal: 1 Energy less (any type)
@@ -2109,6 +2117,23 @@ export class Game {
         await this.spread(a, [[t, n]]);
         this.log('log.benchSnipe', { n, list: t.name }, 'dmg');
         if (fx.snipeAny.noPower && t.card.powerKind) { t.effects.noPower = { expires: this.turn + 1 }; this.log('log.noPower', { m: t.name }, 'status'); }
+      }
+    }
+    if (fx.discardHandEnergySnipe && this.modern) { // Tricolor Pump: up to N Energy cards from the hand, then that many hits on 1 of the opponent's PokAcmon
+      const sp = fx.discardHandEnergySnipe, have = p.hand.filter((y) => y.kind === 'energy');
+      const k = await this.pickNumber(p, 'drawN', Math.min(sp.max, have.length), 'prompt.q.discardHandEnergyHowMany', { c: atk.name, n: sp.n }, `How many Energy cards do you discard from your hand (+${sp.n} each)?`, (x) => x);
+      let got = 0;
+      for (let j = 0; j < k; j++) {
+        const y = await this.pickCard(p, 'discard', p.hand.filter((z) => z.kind === 'energy'), 'prompt.q.discard1', { c: atk.name }, 'Choose an Energy card to discard.', { unique: false, ai: () => 1 });
+        if (!y) break;
+        p.discard.push(this.takeFromHand(p, y)); got++;
+      }
+      const dmg0 = sp.n * got;
+      const t = got && (await this.pickMon(p, 'snipe', this.allMons(o), 'prompt.q.snipeAny', { c: atk.name, n: dmg0 }, `Choose any of the opponent's PokAcmon to take ${dmg0} damage.`, (x) => (x.hpLeft <= dmg0 ? 50 : 0) - x.hpLeft / 10));
+      if (t) {
+        const n = t === o.active ? this.finalDamage(a, t, dmg0).dmg : dmg0;
+        await this.spread(a, [[t, n]]);
+        this.log('log.benchSnipe', { n, list: t.name }, 'dmg');
       }
     }
     if (fx.spiral) {
