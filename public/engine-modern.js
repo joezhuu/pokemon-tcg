@@ -1105,6 +1105,22 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           await this.attachHandCard(p, en, a);
         }
       }
+      if (fx.countersEachOpp) { // Painful Memories: damage counters on each of the opponent's Pokémon
+        const hits = this.allMons(o).filter((x) => !this.effectsBlocked(x));
+        if (hits.length) { await this.spread(a, hits.map((x) => [x, fx.countersEachOpp * 10]), { counters: true }); this.log('log.counters', { n: fx.countersEachOpp, list: names(hits) }, 'dmg'); }
+      }
+      if (fx.benchToHp) { // Barite Jail: counters on each Benched Pokémon until it has N HP left
+        const hits = o.bench.filter((x) => x.hpLeft > fx.benchToHp && !this.effectsBlocked(x));
+        if (hits.length) { await this.spread(a, hits.map((x) => [x, x.hpLeft - fx.benchToHp]), { counters: true }); this.log('log.benchToHp', { n: fx.benchToHp, list: names(hits) }, 'dmg'); }
+      }
+      if (fx.attachHandTypeN) { // Full Heart: up to N Basic Energy of a type from the hand to your Pokémon in any way
+        for (let k = 0; k < fx.attachHandTypeN.n; k++) {
+          const en = await this.pickCard(p, 'discard', p.hand.filter((x) => basicEnergy(x) && x.energyType === fx.attachHandTypeN.type), 'prompt.q.energyFromHand', { c: atk.name }, `You may attach a Basic ${fx.attachHandTypeN.type} Energy from your hand.`, { of: fx.attachHandTypeN.n, none: true, unique: false, ai: () => 1 });
+          if (!en) break;
+          const t = await this.pickMon(p, 'attachTo', this.allMons(p), 'prompt.q.attachTo', { c: atk.name }, `Attach ${en.name} to which Pokémon?`, (x) => (x.card.attacks.some((y) => y.cost.includes(en.energyType)) ? 2 : 0) - x.energy.length * 0.3);
+          await this.attachHandCard(p, en, t);
+        }
+      }
       if (fx.frigidFangs) { o.until.frigidFangs = this.turn + 1; this.log('log.frigidFangs', { P: PL(o) }, 'status'); } // Frigid Fangs
       if (fx.statusIfDefType && d && o.active === d && d.card.type === fx.statusIfDefType.type && !this.effectsBlocked(d)) this.applyStatus(d, fx.statusIfDefType.s); // Ice Age
       if (fx.handDiscardDraw) { p.discard.push(...p.hand.splice(0)); this.plog(p, 'log.t.newHand', { n: this.draw(p, fx.handDiscardDraw) }); } // Burst Roar

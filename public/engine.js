@@ -844,6 +844,9 @@ export class Game {
       if (fx.plusDiscardEnergy && me) base += fx.plusDiscardEnergy * me.discard.filter((x) => x.kind === 'energy').length; // Abyssal Flames
       if (fx.plusDiscardAncient && me) base += fx.plusDiscardAncient * me.discard.filter((x) => x.tags?.includes('Ancient') || x.tag === 'Ancient').length; // Vengeance Fletching
       if (fx.bonusIfDefTera && d.card.tera) base += fx.bonusIfDefTera; // Jewel Breaker
+      if (fx.needsBenchNames && me && !fx.needsBenchNames.every((nm) => me.bench.some((x) => x.name === nm))) return [0, 0];
+      if (fx.plusOppCountersAll && foe) base += fx.plusOppCountersAll * this.allMons(foe).reduce((t, x) => t + x.counters, 0); // Neurokinesis
+      if (fx.bonusIfDefStatus && d.status[fx.bonusIfDefStatus.s]) base += fx.bonusIfDefStatus.n; // Mental Crush
       if (fx.bonusIfMorePrizes && me && foe && me.prizes.length > foe.prizes.length) base += fx.bonusIfMorePrizes; // Prize Count
       if (fx.bonusIfBenchTera && me?.bench.some((x) => x.card.tera)) base += fx.bonusIfBenchTera; // Shining Blaze
       if (fx.timesOwnBench && me) base = fx.timesOwnBench * me.bench.length; // Unified Beatdown
@@ -1797,6 +1800,7 @@ export class Game {
       fx = rest;
     }
     if (fx.needsBenchName && !p.bench.some((x) => x.name === fx.needsBenchName)) return fail();
+    if (fx.needsBenchNames && !fx.needsBenchNames.every((nm) => p.bench.some((x) => x.name === nm))) return fail(); // Guardian Burst (Uxie and Azelf)
     if (fx.discard) await this.discardEnergyOfType(p, a, fx.discard.type, fx.discard.n, fx.discard.strict);
     if (fx.oncePerPlay) a.used[atk.name] = true;
     if (fx.cooldown) a.effects.cooldown = { atk: atk.name, expires: this.turn + 2 };
