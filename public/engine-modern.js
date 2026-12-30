@@ -35,6 +35,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
     modernRetreat(p, m, c) {
       if (this.stadiumIs('beachCourt') && m.card.stage === 0) c--;
       if (this.stadiumIs('nsCastle') && m.name.startsWith("N's")) return 0; // N's Castle
+      if (m.energyTypes.includes('Metal') && this.allMons(p).some((x) => x.card.powerKind === 'metalBridge' && this.powerOn(x))) return 0; // Metal Bridge (Archaludon)
       if (p.active === m) c -= 2 * p.bench.filter((b) => b.card.powerKind === 'secretForestPath' && this.powerOn(b)).length; // Toedscruel (JTG)
       if (tool(m, 'rescueBoard')) c = m.hpLeft <= 30 ? 0 : c - 1;
       if (m.card.powerKind === 'flareFloat' && m.energyTypes.includes('Fire')) c = 0;

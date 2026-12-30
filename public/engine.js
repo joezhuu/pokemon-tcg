@@ -505,7 +505,8 @@ export class Game {
             const forest = this.modern && this.stadiumIs('forestOfVitality') && m.card.type === 'Grass' && c.type === 'Grass'; // Forest of Vitality
             // Stimulated Evolution (Karrablast with Shelmet in play): may evolve on the first turn or the turn it was played.
             const stim = this.modern && m.card.powerKind === 'stimulatedEvolution' && this.powerOn(m) && mons.some((x) => x.name === (m.name === 'Shelmet' ? 'Karrablast' : 'Shelmet'));
-            if (m.name === c.evolvesFrom && (gio || stim || (this.turn > 2 && (m.playedTurn < this.turn || forest))) && once('evo' + c.name + m.id))
+            const dna = this.modern && m.card.powerKind === 'rainbowDNA' && this.powerOn(m) && c.evolvesFrom === 'Eevee' && c.tags?.includes('ex'); // Rainbow DNA (Eevee ex)
+            if ((m.name === c.evolvesFrom || dna) && (gio || stim || (this.turn > 2 && (m.playedTurn < this.turn || forest))) && once('evo' + c.name + m.id))
               add('evolve', lbl('evolve', { from: m.name, s: this.slot(p, m), to: c.name }),
                 `Evolve ${m.name} (${this.slotEn(p, m)}) into ${c.name}: max HP ${m.maxHp} → ${c.hp}, keeps damage and Energy, removes Special Conditions. New attacks: ${attacksEn(c)}.`, { card: c, target: m });
           }
@@ -830,6 +831,7 @@ export class Game {
       if (fx.plusBenchNamed) base += fx.plusBenchNamed.n * (me ? me.bench.filter((x) => x.name === fx.plusBenchNamed.name).length : 0);
       if (fx.plusDiscardNamed) base += fx.plusDiscardNamed.n * (me ? me.discard.filter((x) => x.name === fx.plusDiscardNamed.name).length : 0);
       if (fx.plusDefRetreat && foe && foe.active === d) base += fx.plusDefRetreat * this.retreatCost(foe, d);
+      if (fx.plusDiscardAncient && me) base += fx.plusDiscardAncient * me.discard.filter((x) => x.tags?.includes('Ancient') || x.tag === 'Ancient').length; // Vengeance Fletching
       if (fx.timesSelfEnergy) base = fx.timesSelfEnergy * a.energyTypes.length; // Energy Feather
       if (fx.plusBothActiveEnergy) base += fx.plusBothActiveEnergy * this.players.reduce((t, q) => t + (q.active ? q.active.energyTypes.length : 0), 0); // Myriad Leaf Shower
       if (fx.timesOppEx) base = fx.timesOppEx * (foe ? this.allMons(foe).filter((x) => x.card.tags?.includes('ex')).length : 0); // Tenacious Tail
@@ -1611,6 +1613,7 @@ export class Game {
 
   applyStatus(m, s) {
     if (this.modern && this.statusImmune(m)) { this.log('log.immune', { m: m.name }, 'status'); return; }
+    if (this.modern && s === 'asleep' && m.card.powerKind === 'insomnia' && this.powerOn(m)) { this.log('log.immune', { m: m.name }, 'status'); return; } // Insomnia (Hoothoot)
     if (s === 'asleep' || s === 'paralyzed' || s === 'confused') { delete m.status.asleep; delete m.status.paralyzed; delete m.status.confused; }
     m.status[s] = s === 'poisoned' && typeof m.status.poisoned === 'number' ? m.status.poisoned : true; // Toxic / Severe Poison keep their counters
     // Remember it for Mirror Move (the victim can copy what was done to it last turn).

@@ -262,8 +262,9 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
         if (p.deck.length && (await this.yesNo(p, 'prompt.q.drawOnEvolve', { c: pw, n }, `${pw}: draw ${n} cards?`, p.deck.length > 10 ? 1 : -1))) { say(); this.plog(p, 'log.t.drewN', { n: this.draw(p, n) }); }
         return true;
       }
-      if (k === 'shadyDealings1' || k === 'shadyDealings2') {
-        const n = k === 'shadyDealings2' ? 2 : 1;
+      if (k === 'jewelSeeker' && !this.allMons(p).some((x) => x.card.tera)) return true; // Jewel Seeker (Noctowl): needs a Tera Pokémon in play
+      if (k === 'shadyDealings1' || k === 'shadyDealings2' || k === 'jewelSeeker') {
+        const n = k === 'shadyDealings1' ? 1 : 2;
         let got = 0;
         for (let i = 0; i < n; i++) {
           const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'trainer'), 'prompt.q.searchTrainer', { c: pw }, 'Choose a Trainer card from your deck.', { of: n, none: true, ai: (y) => (y.ttype === 'supporter' ? 3 : y.tkind === 'quickBall' || y.tkind === 'rareCandy' ? 2 : 1) });
