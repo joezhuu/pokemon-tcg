@@ -34,6 +34,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
 
     modernRetreat(p, m, c) {
       if (this.stadiumIs('beachCourt') && m.card.stage === 0) c--;
+      if (p.active === m) c -= 2 * p.bench.filter((b) => b.card.powerKind === 'secretForestPath' && this.powerOn(b)).length; // Toedscruel (JTG)
       if (tool(m, 'rescueBoard')) c = m.hpLeft <= 30 ? 0 : c - 1;
       if (m.card.powerKind === 'flareFloat' && m.energyTypes.includes('Fire')) c = 0;
       if (m.card.powerKind === 'hungryHurry' && !m.energy.length) c = 0;
@@ -77,6 +78,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       }
       if (tt === 'stadium' && (p.flags.stadiumPlayed || this.stadium?.card.name === c.name || p.until.noSpecialStadium === this.turn)) return; // Shadow Mist
       if ((tt === 'item' || tt === 'tool') && o.active?.card.powerKind === 'oceanicCurse' && this.powerOn(o.active)) return; // Oceanic Curse (Jellicent ex)
+      if (tt === 'item' && o.active?.card.powerKind === 'dauntingGaze' && this.powerOn(o.active)) return; // Daunting Gaze (Tyranitar JTG)
       const deckHas = (f) => p.deck.some(f);
       const bench = p.bench.length < MAX_BENCH;
       switch (c.tkind) {

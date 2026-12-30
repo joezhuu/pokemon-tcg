@@ -897,6 +897,11 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         const x = await this.pickCard(p, 'search', o.hand.filter((y) => y.ttype === 'item'), 'prompt.q.fetchHide', { c: atk.name }, "Choose an Item card from the opponent's hand to put on the bottom of their deck.", { ai: (y) => (y.tkind === 'rareCandy' || y.tkind === 'ultraBall' ? 3 : 1) });
         if (x) { o.hand.splice(o.hand.indexOf(x), 1); o.deck.unshift(x); this.log('log.fetchHide', { c: C(x), P: { $pl: o.idx } }, 'status'); }
       }
+      if (fx.fetchHideAny && o.hand.length) { // Thieving Swipe: any card from the opponent's hand to the bottom of their deck
+        this.plog(p, 'log.t.sawHand', { list: o.hand.map((x) => x.name).join(', '), c: atk.name });
+        const x = await this.pickCard(p, 'search', o.hand, 'prompt.q.fetchHideAny', { c: atk.name }, "Choose a card from the opponent's hand to put on the bottom of their deck.", { look: o.hand, unique: false, ai: (y) => (y.ttype === 'supporter' ? 3 : y.kind === 'pokemon' && y.stage > 0 ? 2 : 1) });
+        if (x) { o.hand.splice(o.hand.indexOf(x), 1); o.deck.unshift(x); this.log('log.fetchHide', { c: C(x), P: { $pl: o.idx } }, 'status'); }
+      }
       if (fx.lockout) { a.effects.cooldownAll = { expires: this.turn + 2 }; this.log('log.cooldownAll', { m: a.name }, 'status'); }
       if (fx.healBenchType) {
         const hurt = p.bench.filter((x) => x.damage && x.card.type === fx.healBenchType.type);
