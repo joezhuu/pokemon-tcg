@@ -112,6 +112,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       if (d.card.powerKind === 'counterattackingCrest' && this.powerOn(d)) n += 50; // Mega Scrafty ex
       if (d.card.powerKind === 'needlyArmor' && this.powerOn(d)) n += 30 * d.energyTypes.filter((t) => t === 'Grass').length; // Needly Armor (Chesnaught)
       if (tool(d, 'trHypnotizer') && d.name.startsWith("Team Rocket's")) this.applyStatus(attacker, 'asleep'); // Team Rocket's Hypnotizer
+      if (tool(d, 'adversityPolicy') && this.weaknessOf(d) === attacker.card.type) this.plog(q, 'log.t.drewN', { n: this.draw(q, 3) }); // Adversity Policy
       n += 20 * d.energy.filter((en) => en.special === 'spiky').length; // Spiky Energy
       if (tool(d, 'luckyHelmet')) this.plog(q, 'log.t.drewN', { n: this.draw(q, 2) }); // Lucky Helmet
       const ao = this.ownerOf(attacker);
@@ -571,6 +572,8 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'accompanyingFlute': if (o.deck.length && o.bench.length < MAX_BENCH && once('flute')) T('accompanyingFlute', {}, "look at the top 5 cards of the opponent's deck and put Basic Pokémon from them onto their Bench."); break;
         case 'enhancedHammer': if (this.allMons(o).some((x) => x.energy.some((en) => en.special)) && once('ehammer')) T('enhancedHammer', {}, "discard a Special Energy from one of the opponent's Pokémon."); break;
         case 'pokeVitalA': for (const m of mons) if (m.damage && once('vital' + m.id)) T('pokeVitalA', { m: m.name }, `heal 150 damage from ${monEn(m)}.`, { target: m }); break;
+        case 'azsTranquility': if (p.bench.length && once('azt')) T('azsTranquility', {}, 'switch your Active Pokémon with a Benched one; a Pokémon ex moved to the Bench heals 80.'); break;
+        case 'emma': if (p.deck.length && once('emma')) T('emma', {}, "the opponent reveals their hand; draw a card for each Pokémon there."); break;
         case 'antheaConcordia': if (["N's Darmanitan", "N's Zoroark ex", "N's Vanilluxe", "N's Klinklang", "N's Reshiram", "N's Zekrom"].every((nm) => mons.some((x) => x.name === nm)) && once('anthea')) T('antheaConcordia', {}, "this turn, a Knock Out of the opponent's Active by your N's Pokémon's attack takes 3 more Prize cards."); break;
         case 'canari': if (others > 0 && deckHas((x) => x.kind === 'pokemon' && x.type === 'Lightning') && once('canari')) T('canari', {}, 'discard a card from your hand, then take up to 4 Lightning Pokémon from your deck.'); break;
         case 'urbain': if (p.deck.length && once('urbain')) T('urbain', {}, 'draw 3 cards.'); break;
@@ -717,6 +720,21 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'megaSignal': { const x = await take((y) => isMega(y), 'prompt.q.searchPokemon', 'Choose a Mega Evolution Pokémon ex.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
         case 'pokeVitalA': await this.heal(m, 150); break;
         case 'antheaConcordia': p.flags.antheaConcordia = true; break;
+        case 'azsTranquility': {
+          const old = p.active;
+          const t = await this.pickMon(p, 'promote', p.bench, 'prompt.q.switchSelf', { c: C(c) }, 'Choose which Benched Pokémon becomes Active.', (x) => x.hpLeft / 10 + x.energy.length * 5);
+          this.swapActive(p, t);
+          L('switch', { m: p.active.name });
+          await this.becameActive(p);
+          if (old.card.tags?.includes('ex') && old.damage) await this.heal(old, 80);
+          break;
+        }
+        case 'emma': {
+          const n = o.hand.filter((x) => x.kind === 'pokemon').length;
+          this.plog(o, 'log.revealHand', { list: o.hand.map((x) => x.name).join(', ') || '-' });
+          L('drew', { n: this.draw(p, n) });
+          break;
+        }
         case 'canari': {
           const x = await this.pickCard(p, 'discard', p.hand, 'prompt.q.discard1', { c: C(c) }, 'Choose a card from your hand to discard.', { unique: false, ai: (y) => (y.kind === 'energy' ? 2 : y.ttype === 'supporter' ? -2 : 0) });
           if (!x) break;

@@ -110,7 +110,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             T('tool', { m: m.name }, `attach the Pokémon Tool ${c.name} to ${monEn(m)}: ${c.text}`, { target: m });
           }
           break;
-        case 'stadium': if (once('std' + c.name)) T('stadium', {}, `put this Stadium into play: ${c.text}`); break;
+        case 'stadium': if (c.stadium === 'angeFloette' && !this.stadiumIs('prismTower')) break; // Ange Floette: only by discarding a Prism Tower in play
+          if (once('std' + c.name)) T('stadium', {}, `put this Stadium into play: ${c.text}`); break;
         case 'potion30': for (const m of mons) if (m.damage && once('p30' + m.id)) T('potion30', { m: m.name }, `heal 30 damage from ${monEn(m)}.`, { target: m }); break;
         case 'energyRetrievalM': if (p.discard.some(basicEnergy) && once('erm')) T('energyRetrievalM', {}, 'put up to 2 basic Energy cards from your discard pile into your hand.'); break;
         case 'energySwitch':
@@ -1701,6 +1702,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const hurt = this.allMons(p).filter((x) => x.damage);
         const t = await this.pickMon(p, 'heal', hurt, 'prompt.q.healWhich', { c: atk.name, n: fx.healAny }, `Heal ${fx.healAny} damage from which Pokémon?`, (x) => x.damage);
         if (t) await this.heal(t, fx.healAny);
+      }
+      if (fx.discardOppToolsSpecial) for (const x of this.allMons(o).filter((y) => !this.effectsBlocked(y))) { // Corrosive Liquid
+        if (x.tools.length) { o.discard.push(...x.tools.splice(0).map((t) => t.card)); this.log('log.toolsDiscarded', { m: x.name }, 'status'); }
+        const sp = x.energy.filter((en) => en.special);
+        if (sp.length) { x.energy = x.energy.filter((en) => !sp.includes(en)); o.discard.push(...sp); this.log('log.discardedAll', { m: x.name, n: sp.length }, 'status'); }
       }
       if (fx.healAllBoth) for (const x of this.players.flatMap((q) => this.allMons(q))) if (x.damage) await this.heal(x, fx.healAllBoth); // Gentle Light
       if (fx.healBenchTag) { // Supportive Singing: heal 1 of your Benched Pokémon with the tag (Ancient)

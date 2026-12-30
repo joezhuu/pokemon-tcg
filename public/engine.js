@@ -84,6 +84,7 @@ export class Mon {
     if (this.card.stage === 2 && liveGame?.stadiumIs('gravityMountain')) hp -= 30;
     if (this.tools.some((t) => t.card.tool === 'bigCharm')) hp += 30;
     if (this.tools.some((t) => t.card.tool === 'herosCape')) hp += 100; // Hero's Cape
+    if (this.name === 'Mega Floette ex' && liveGame?.stadiumIs('angeFloette')) hp += 150; // Ange Floette
     if (liveGame?.modern && this.card.stage === 0 && liveGame.stadiumIs('livelyStadium')) hp += 30; // Lively Stadium
     if (this.card.type === 'Grass') hp += 20 * this.energy.filter((en) => en.special === 'growingGrass').length; // Growing Grass Energy
     if (this.name.startsWith("Cynthia's") && this.tools.some((t) => t.card.tool === 'cynthiasPowerWeight')) hp += 70; // Cynthia's Power Weight
@@ -1954,6 +1955,7 @@ export class Game {
         if (this.modern && dmg > 0 && d.card.powerKind === 'adrenaPheromone' && this.powerOn(d) && d.energyTypes.some((t) => isType(t, 'Darkness'))) { // Adrena-Pheromone (Fezandipiti)
           if (await this.flip('power', { pw: d.card.power.name }, [{ key: 'coin.o.preventDamage', params: {} }, { key: 'coin.o.nothing', params: {} }])) { dmg = 0; notes.push('shield'); }
         }
+        if (this.modern && dmg > 0 && d.card.powerKind === 'smoothCoat' && this.powerOn(d) && (await this.flip('power', { pw: d.card.power.name }, [{ key: 'coin.o.preventDamage', params: {} }, { key: 'coin.o.nothing', params: {} }]))) { dmg = 0; notes.push('shield'); } // Smooth Coat (Cinccino ex)
         // Sturdy (Crustle): at full HP, a Knock Out by attack damage leaves it at 10 HP instead.
         if (this.modern && !d.damage && dmg >= d.maxHp && d.card.powerKind === 'sturdy' && this.powerOn(d)) { dmg = d.maxHp - 10; notes.push('sturdy'); }
         else if (this.modern && dmg >= d.hpLeft && d.hpLeft > 10 && d.card.powerKind === 'tenaciousBody' && this.powerOn(d) && (await this.flip('power', { pw: d.card.power.name }, [{ key: 'coin.o.preventDamage', params: {} }, { key: 'coin.o.nothing', params: {} }]))) { dmg = d.hpLeft - 10; notes.push('sturdy'); } // Tenacious Body (Mega Hawlucha ex)
