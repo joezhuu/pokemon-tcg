@@ -2279,7 +2279,7 @@ function markPlayable() {
     const c = inspectables.get('c' + el.dataset.card);
     const ok = pickCards ? !!c && pickCards.some((x) => sameCard(x, c)) : (!decision || !!(c && cards.some((x) => sameCard(x, c))));
     el.classList.toggle('unplayable', !myTurn || !ok);
-    el.classList.toggle('hl', myTurn && ok && (!!decision || !!pickCards || !!dragPick)); // bright border and arrow: you can play it now
+    el.classList.toggle('can-play', myTurn && ok && (!!decision || !!pickCards || !!dragPick)); // bright border and arrow: you can play it now
   });
   document.querySelector('#end-slot .k-end')?.classList.toggle('go', !!decision && onlyEndLeft(decision.actions));
   markAbilities();
