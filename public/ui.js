@@ -2109,6 +2109,24 @@ document.addEventListener('contextmenu', (e) => {
 });
 // Left click on your own Pokémon during play: a small menu of what it can do now (attacks, ability, retreat).
 // Right click still opens the info panel.
+// The bar colour of the big card's move box: the Pokémon's type.
+const TYPE_TINT = { Grass: '#2f9a45', Fire: '#d2462b', Water: '#2b7fd0', Lightning: '#c99a00', Psychic: '#8a4db3', Fighting: '#b0602a',
+  Darkness: '#34454f', Metal: '#6f7c8a', Dragon: '#8c7420', Fairy: '#cf5394', Colorless: '#7d828c' };
+// The damage an attack will do right now to the opponent's Active (bonuses, Weakness, Resistance, effects): "180", or "30-60" with coin flips.
+function calcDamage(p, i, atk) {
+  try {
+    const a = p.active, d = game.opp(p).active, fx = atk.fx || {};
+    if (!d || (!atk.base && !atk.damage)) return '';
+    // The attack does nothing (Cosmic Beam with no Lunatone, Trio-Cheehoo, Guardian Burst).
+    if (fx.needsBenchName && !p.bench.some((x) => x.name === fx.needsBenchName)) return '0';
+    if (fx.needsHandExactly != null && p.hand.length !== fx.needsHandExactly) return '0';
+    if (fx.needsBenchNames && !fx.needsBenchNames.every((nm) => p.bench.some((x) => x.name === nm))) return '0';
+    const [lo, hi] = game.baseRange(a, d, atk);
+    const opts = { noWR: fx.noWR, noWROnly: fx.noWROnly, noRes: fx.noRes, ignoreDef: fx.ignoreDefEffects, noWeakness: fx.noWeakness };
+    const L = game.finalDamage(a, d, lo, opts).dmg, H = game.finalDamage(a, d, hi, opts).dmg;
+    return L === H ? String(L) : `${L}-${H}`;
+  } catch { return atk.damage || ''; }
+}
 function monMoves(mon) {
   if (!decision || !mon) return [];
   const isActive = mon === decision.p.active;
@@ -2133,6 +2151,8 @@ document.addEventListener('click', (e) => {
   if (!el || !decision || e.target.closest('#preview') || document.getElementById('tp-float') || !$('#modal').hidden) return;
   const mon = monById(Number(el.dataset.mon));
   const moves = monMoves(mon).sort((x, y) => ({ power: 0, attack: 1, retreat: 2 }[x.kind] ?? 3) - ({ power: 0, attack: 1, retreat: 2 }[y.kind] ?? 3));
+  // Nothing to use (no Ability, attack or Retreat): a left click opens nothing.
+  if (!moves.length) return;
   e.preventDefault();
   // A small box beside the Pokémon, to its right. A click anywhere else closes it.
   // The card opens big in the middle of the screen with its moves beside it. A click outside closes it.
@@ -2143,31 +2163,36 @@ document.addEventListener('click', (e) => {
   // Energy is never attached from this box: drag it from the hand onto the Pokémon.
   const others = decision.actions.filter((a) => a.target === mon && a.kind === 'evolve');
   moves.push(...others);
-  // Attack: light row. Ability: red row. Retreat: blue-grey row. Each row shows what it does underneath.
-  // Clean rows: an Ability row has a red Ability tag; an attack row has its name and damage; each row has the card's own text under it.
-  box.innerHTML = moves.map((a, i) => {
-    if (a.kind === 'retreat') {
-      let rc = null;
-      try { rc = game.retreatCost(decision.p, decision.p.active); } catch { rc = null; }
-      const cost = rc ? costText(Array(rc).fill('Colorless')) : '';
-      return `<button class="mm-row mm-retreat" data-i="${i}"><span class="mm-head"><b>Retreat</b><span class="mm-cost">${cost}</span></span></button>`;
-    }
+  // The card opens big with a box over its lower half, like Pokémon TCG Live: each Ability and attack is a coloured
+  // bar you click; the attack shows the damage it will really do now (Weakness, Resistance, bonuses), not the printed number.
+  const tint = TYPE_TINT[mon.card.type] || TYPE_TINT.Colorless;
+  const card = mon.card;
+  const rows = moves.map((a, i) => {
+    if (a.kind === 'retreat') return '';
     if (a.kind === 'attack') {
-      // Attacks from an attached Tool come after the card's own: attacksOf lists both, in the same order as the action index.
-      const atk = (game.attacksOf?.(decision.p.active) || [])[a.index] || decision.p.active?.card?.attacks?.[a.index] || {};
-      return `<button class="mm-row" data-i="${i}"><span class="mm-head"><span><b>${esc(atk.name || '')}</b> <span class="mm-cost">${costText(atk.cost || [])}</span></span><span class="mm-dmg">${esc(atk.damage || '')}</span></span>${atk.text ? `<small>${esc(atk.text)}</small>` : ''}</button>`;
+      const atk = (game.attacksOf?.(decision.p.active) || [])[a.index] || card.attacks?.[a.index] || {};
+      const dmg = calcDamage(decision.p, a.index, atk);
+      return `<button class="mz-row" data-i="${i}"><span class="mz-bar"><span class="mz-name"><b>${esc(atk.name || '')}</b>${costText(atk.cost || [])}</span>${dmg ? `<span class="mz-dmg">${esc(dmg)}</span>` : ''}</span>${atk.text ? `<span class="mz-text">${esc(atk.text)}</span>` : ''}</button>`;
     }
     if (a.kind === 'power') {
       const pw = a.target?.card?.power || {};
-      return `<button class="mm-row" data-i="${i}"><span class="mm-head"><span class="mm-pill">Ability</span><b>${esc(pw.name || '')}</b></span>${pw.text ? `<small>${esc(pw.text)}</small>` : ''}</button>`;
+      return `<button class="mz-row" data-i="${i}"><span class="mz-bar"><span class="mz-name"><b>${esc(pw.name || '')}</b><span class="mz-pill">Ability</span></span></span>${pw.text ? `<span class="mz-text">${esc(pw.text)}</span>` : ''}</button>`;
     }
-    return `<button class="mm-row" data-i="${i}"><span class="mm-head"><b>${esc(t(a.label.key, a.label.params))}</b></span></button>`;
+    return `<button class="mz-row" data-i="${i}"><span class="mz-bar"><span class="mz-name"><b>${esc(t(a.label.key, a.label.params))}</b></span></span></button>`;
   }).join('');
+  const ri = moves.findIndex((a) => a.kind === 'retreat');
+  let rcost = '';
+  if (ri >= 0) { try { const n = game.retreatCost(decision.p, decision.p.active); rcost = n ? costText(Array(n).fill('Colorless')) : '<i class="mz-free">Free</i>'; } catch { rcost = ''; } }
+  const wr = `<span class="mz-wr"><span>weakness ${card.weakness ? `${energyIcon(card.weakness)} <b>×2</b>` : '—'}</span><span>resistance ${card.resistance ? `${energyIcon(card.resistance)} <b>-30</b>` : '—'}</span></span>`;
+  const foot = `<div class="mz-foot">${wr}${ri >= 0 ? `<button class="mz-retreat" data-i="${ri}"><b>Retreat</b>${rcost}</button>` : ''}</div>`;
+  box.className = 'mon-menu mz-panel';
+  box.style.setProperty('--tint', tint);
+  box.innerHTML = rows + foot;
   const big = mon.card.imgLarge || mon.card.img;
   const zoom = document.createElement('div');
   zoom.id = 'mon-zoom';
   zoom.innerHTML = `<div class="mz-card"><img src="${big}" alt="${esc(mon.name)}">${mon.energy.length ? `<div class="en-row big">${enIcons(mon.energy)}</div>` : ''}</div>`;
-  zoom.append(box);
+  zoom.querySelector('.mz-card').append(box);
   document.body.append(zoom);
   zoom.addEventListener('click', (ev) => { if (!ev.target.closest('.mz-card, #mon-menu')) closeZoom(); });
   document.addEventListener('keydown', function esc1(ev) { if (ev.key === 'Escape') { closeZoom(); document.removeEventListener('keydown', esc1); } });
