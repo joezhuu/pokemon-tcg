@@ -1156,6 +1156,7 @@ export class Game {
         const c = act.card, m = act.target;
         if (this.modern) await this.swshAttached(p, c, m);
         if (c.special === 'potion') await this.heal(m, 10);
+        if (c.special === 'enriching') this.plog(p, 'log.t.drewN', { n: this.draw(p, 4) }); // Enriching Energy: attached from the hand, draw 4
         if (c.special === 'fullHeal' && m.conditions().length) { m.status = {}; this.log('log.cured', { m: m.name }, 'heal'); }
         if (this.modern && this.statusImmune(m) && m.conditions().length) { m.status = {}; this.log('log.cured', { m: m.name }, 'heal'); } // Bubbly Water Energy
         if (c.special) this.learn('specialEnergy');

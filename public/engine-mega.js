@@ -234,9 +234,10 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         this.plog(p, 'log.energiesFound', { n: found.length });
         return true;
       }
-      if (k === 'heaveHoCatcher') {
-        if (!o.bench.length) return true;
-        const t = await this.pickMonOrNone(p, 'lure', o.bench, 'prompt.lure.text', {}, "You may pull one of the opponent's Benched Pokémon into the Active Spot.", (x) => -x.hpLeft / 10 + (x.card.prizes ? 40 : 0) + 5);
+      if (k === 'heaveHoCatcher' || k === 'glitteringStar') { // Glittering Star Pattern (Ledian): only a Pokémon with 90 HP or less left
+        const pool = k === 'glitteringStar' ? o.bench.filter((x) => x.hpLeft <= 90) : o.bench;
+        if (!pool.length) return true;
+        const t = await this.pickMonOrNone(p, 'lure', pool, 'prompt.lure.text', {}, "You may pull one of the opponent's Benched Pokémon into the Active Spot.", (x) => -x.hpLeft / 10 + (x.card.prizes ? 40 : 0) + 5);
         if (!t) return true;
         say();
         this.swapActive(o, t);
@@ -469,6 +470,8 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'fightingGong': if (deckHas((x) => ofType('Fighting')(x) || (isBasic(x) && x.type === 'Fighting')) && once('gong')) T('fightingGong', {}, 'take a basic Fighting Energy or a Basic Fighting Pokémon from your deck.'); break;
         case 'lilliesDetermination': if (once('lillie')) T('lilliesDetermination', {}, `shuffle your hand into your deck and draw ${p.prizes.length === 6 ? 8 : 6} cards.`); break;
         case 'megaSignal': if (deckHas((x) => isMega(x)) && once('msig')) T('megaSignal', {}, 'take a Mega Evolution Pokémon ex from your deck.'); break;
+        case 'preciousTrolley': if (p.bench.length < MAX_BENCH && deckHas(isBasic) && once('trolley')) T('preciousTrolley', {}, 'put any number of Basic Pokémon from your deck onto your Bench.'); break;
+        case 'teraOrb': if (deckHas((x) => x.kind === 'pokemon' && x.tera) && once('teraorb')) T('teraOrb', {}, 'take a Tera Pokémon from your deck.'); break;
         case 'energySearchPro': if (deckHas(basicEnergy) && once('espro')) T('energySearchPro', {}, 'take Basic Energy cards of different types from your deck.'); break;
         case 'jasminesGaze': if (!(p.until.jasmine >= this.turn + 1) && once('jasmine')) T('jasminesGaze', {}, "all of your Pokémon take 30 less damage from attacks during the opponent's next turn."); break;
         case 'lisiasAppeal': if (o.bench.some((x) => x.card.stage === 0) && once('lisia')) T('lisiasAppeal', {}, "switch in one of the opponent's Benched Basic Pokémon; it becomes Confused."); break;
@@ -593,6 +596,16 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'fightingGong': { const x = await take((y) => ofType('Fighting')(y) || (isBasic(y) && y.type === 'Fighting'), 'prompt.q.searchAny', 'Choose a basic Fighting Energy or Basic Fighting Pokémon.', { ai: (y) => (y.kind === 'pokemon' ? 2 : 1) }); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
         case 'lilliesDetermination': { const n = p.prizes.length === 6 ? 8 : 6; this.shuffleHandIn(p); L('drew', { n: this.draw(p, n) }); break; }
         case 'megaSignal': { const x = await take((y) => isMega(y), 'prompt.q.searchPokemon', 'Choose a Mega Evolution Pokémon ex.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
+        case 'preciousTrolley': {
+          while (p.bench.length < MAX_BENCH) {
+            const x = await this.pickCard(p, 'search', p.deck.filter(isBasic), 'prompt.q.callFamily', { c: C(c) }, 'Choose a Basic Pokémon to put onto your Bench.', { none: true, ai: (y) => y.hp + (y.prizes ? 50 : 0) });
+            if (!x) break;
+            await this.benchFromDeck(p, x);
+          }
+          shuffle(p.deck);
+          break;
+        }
+        case 'teraOrb': { const x = await take((y) => y.kind === 'pokemon' && y.tera, 'prompt.q.searchPokemon', 'Choose a Tera Pokémon.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
         case 'energySearchPro': {
           const used = [];
           for (;;) {

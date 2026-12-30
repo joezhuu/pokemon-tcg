@@ -624,6 +624,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'runErrand': if (usable(mon) && !p.flags.runErrand && p.active === mon && p.deck.length) A('draw 2 cards. Once per turn, only while Active (only 1 Run Errand each turn).'); break;
             case 'deepSeaDraw': if (usable(mon) && p.deck.length) A('draw a card, then you may put a card from your hand on the bottom of your deck. Once per turn.'); break;
             case 'oceanicGain': if (usable(mon) && p.active === mon && mon.damage) A('heal 50 damage from this PokAcmon. Once per turn, only while Active.'); break;
+            case 'selectiveSlime': if (usable(mon) && o.active) A("flip a coin; if heads, make the opponent's Active Pokémon Burned, Confused or Poisoned (your choice). Once per turn."); break;
             case 'subjugatingChains': if (usable(mon) && !p.flags.chains && p.bench.some((x) => x.card.type === 'Darkness' && x.name !== 'Pecharunt ex')) A('switch a Benched Darkness Pokémon (not Pecharunt ex) into the Active Spot; it becomes Poisoned.', { pkind: 'weedOut', chains: true }); break; // bot: weedOut's low score
             case 'runAwayDraw': if (usable(mon) && p.deck.length && (mon !== p.active || p.bench.length)) A('draw 3 cards, then shuffle this Pokémon and its cards into your deck.'); break;
             case 'fanCall': if (usable(mon) && this.turn <= 2 && !p.flags.fanCall && p.deck.some((x) => x.kind === 'pokemon' && x.type === 'Colorless' && x.hp <= 100)) A('take up to 3 Colorless Pokémon with 100 HP or less from your deck (first turn only).'); break;
@@ -746,6 +747,14 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'infernoFandango': await attachFromHand('Fire', this.allMons(p)); p.flags.powers[m.id] = false; break;
         case 'electricStreamer': await attachFromHand('Lightning', this.allMons(p).filter((x) => x.name.startsWith("Iono's"))); p.flags.powers[m.id] = false; break;
         case 'flashingDraw': { const en = m.energy.find((y) => basicEnergy(y) && y.energyType === 'Lightning'); p.discard.push(...m.energy.splice(m.energy.indexOf(en), 1)); this.plog(p, 'log.t.drewN', { n: this.draw(p, Math.max(0, 6 - p.hand.length)) }); break; }
+        case 'selectiveSlime': { // Cradily: heads, a Special Condition of your choice on the opponent's Active Pokémon
+          if (!(await this.flip('power', { pw: power.name }, [{ key: 'coin.o.slime', params: {} }, { key: 'coin.o.nothing', params: {} }]))) break;
+          const has = o.active.status;
+          const opts = ['burned', 'confused', 'poisoned'];
+          const id = await this.pick(p, 'status', 'prompt.gen.title', 'prompt.q.selectiveSlime', opts.map((s) => ({ id: s, label: { key: 'st.' + s }, en: s, ai: has[s] ? 0 : s === 'confused' && (has.asleep || has.paralyzed) ? 0 : s === 'poisoned' ? 3 : s === 'burned' ? 2 : 1 })), { params: { c: power.name }, en: 'Which Special Condition?' });
+          if (!this.abilityImmune(o.active)) this.applyStatus(o.active, id || 'poisoned');
+          break;
+        }
         case 'runAwayDraw': { // Dudunsparce: draw 3, then this Pokémon and its cards go into the deck
           const n = this.draw(p, 3);
           this.plog(p, 'log.t.drewN', { n });
@@ -1106,6 +1115,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           await this.attachHandCard(p, en, a);
         }
       }
+      if (fx.healAllTera) for (const x of this.allMons(p)) if (x.card.tera && x.damage) await this.heal(x, x.damage); // Fluorite
       if (fx.mayDraw && p.deck.length && (await this.yesNo(p, 'prompt.q.mayDraw', { c: atk.name, n: fx.mayDraw }, `Draw ${fx.mayDraw} cards?`, p.deck.length > 10 ? 1 : 0))) this.plog(p, 'log.t.drewN', { n: this.draw(p, fx.mayDraw) }); // Zircon Road
       if (fx.prismCharge && this.allMons(p).some((x) => x.card.tera)) { // Prism Charge: up to 3 Basic Energy of different types onto your Tera Pokémon
         const used = [];
