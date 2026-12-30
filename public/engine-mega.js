@@ -21,6 +21,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       if (q) n += 20 * this.allMons(q).filter((x) => x.card.powerKind === 'regalCheer' && this.powerOn(x)).length; // Regal Cheer (Serperior ex)
       if (q && a.name.startsWith("Cynthia's")) n += 30 * this.allMons(q).filter((x) => x.card.powerKind === 'cheerOnToGlory' && this.powerOn(x)).length; // Cheer On to Glory
       if (a.card.type === 'Fighting' && q) n += 30 * this.allMons(q).filter((x) => x.card.powerKind === 'powerfulASalt' && this.powerOn(x)).length; // Powerful a-Salt
+      if (q && a.name.startsWith("Hop's") && this.allMons(q).some((x) => x.card.powerKind === 'extraHelpings' && this.powerOn(x))) n += 30; // Extra Helpings (Hop's Snorlax): doesn't stack
       if (a.card.type === 'Lightning') n += 20 * a.energy.filter((en) => en.special === 'voltaic').length; // Voltaic Lightning Energy
       return n + this.swshAttackBonus(a, q);
     },
