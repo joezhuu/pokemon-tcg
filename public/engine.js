@@ -188,6 +188,10 @@ export class Game {
       const q = this.ownerOf(m), fa = q && this.opp(q).active;
       if (fa?.card.powerKind === 'primalRoot' && this.powerOn(fa)) own = own.map((a) => ({ ...a, cost: [...a.cost, 'Colorless'] }));
     }
+    if (this.modern && m.card.powerKind === 'plasmaBane' && this.powerOn(m)) { // Plasma Bane (Kyurem): Trifrost for 1 Colorless if the opponent's discard pile has a "Colress" card
+      const q = this.ownerOf(m);
+      if (q && this.opp(q).discard.some((x) => x.name.includes('Colress'))) own = own.map((a) => (a.name === 'Trifrost' ? { ...a, cost: ['Colorless'] } : a));
+    }
     if (this.modern && m.card.powerKind === 'foodPrep' && this.powerOn(m)) { // Food Prep (Crabominable): 1 Colorless less per Kofu in the discard pile
       const q = this.ownerOf(m), n = q ? q.discard.filter((x) => x.name === 'Kofu').length : 0;
       if (n) own = own.map((a) => { const cost = [...a.cost]; for (let k = 0; k < n; k++) { const i = cost.lastIndexOf('Colorless'); if (i >= 0) cost.splice(i, 1); } return { ...a, cost }; });

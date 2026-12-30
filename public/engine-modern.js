@@ -67,6 +67,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (d.card.powerKind === 'bouffer30' && this.powerOn(d)) { dmg -= 30; notes.push('reduce'); } // Bouffalant ex (WHT)
       if (d.card.powerKind === 'thicketBody' && this.powerOn(d)) { dmg -= 30; notes.push('reduce'); }
       if (d.effects.screech?.turn === this.turn && dmg > 0) dmg += d.effects.screech.n; // Screech: 50 more damage this turn
+      if (this.stadiumIs('neutralizationZone') && !d.card.ruleBox && (a?.card.tags?.includes('ex') || a?.card.tags?.includes('V'))) { dmg = 0; notes.push('shield'); } // Neutralization Zone
       if (d.card.powerKind === 'safeguard' && this.powerOn(d) && a?.card.tags?.includes('ex')) { dmg = 0; notes.push('shield'); } // Safeguard (Sylveon PRE)
       if (d.card.powerKind === 'cornerstoneStance' && this.powerOn(d) && a?.card.power?.ability) { dmg = 0; notes.push('shield'); } // Cornerstone Stance
       if (d.card.powerKind === 'rockArmor' && this.powerOn(d) && d.energy.length) { dmg -= 30; notes.push('reduce'); } // Regirock (JTG): only with Energy attached
@@ -93,6 +94,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if ((tt === 'item' || tt === 'tool') && o.active?.card.powerKind === 'oceanicCurse' && this.powerOn(o.active)) return; // Oceanic Curse (Jellicent ex)
       if (tt === 'item' && o.active?.card.powerKind === 'dauntingGaze' && this.powerOn(o.active)) return; // Daunting Gaze (Tyranitar JTG)
       if (tt === 'item' && p.until.noItems === this.turn) return; // Itchy Pollen
+      if (c.aceSpec && this.allMons(o).some((x) => x.card.powerKind === 'aceNullifier' && x.tools.length && this.powerOn(x))) return; // ACE Nullifier (Genesect)
       const deckHas = (f) => p.deck.some(f);
       const bench = p.bench.length < MAX_BENCH;
       switch (c.tkind) {
