@@ -110,7 +110,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (tt === 'supporter' && p.until.noSupporter === this.turn) return; // Scream (Scream Tail ex)
       if (c.aceSpec && this.allMons(o).some((x) => x.card.powerKind === 'aceNullifier' && x.tools.length && this.powerOn(x))) return; // ACE Nullifier (Genesect)
       const deckHas = (f) => p.deck.some(f);
-      const bench = p.bench.length < MAX_BENCH;
+      const bench = p.bench.length < this.benchMax(p);
       switch (c.tkind) {
         case 'tool':
           for (const m of mons) if (m.tools.length < (m.name.includes('Rotom') && mons.some((x) => x.card.powerKind === 'multiAdapter' && this.powerOn(x)) ? 2 : 1) && once('tool' + c.name + m.id)) { // Multi Adapter (Rotom ex): Rotom Pokémon may have 2 Tools
@@ -175,7 +175,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
     async playModernTrainer(p, o, c, act, L) {
       const m = act.target;
       const hide = (x) => (this.secret(p, C(x)));
-      const pokeAi = (x) => (x.stage > 0 && this.allMons(p).some((y) => y.name === x.evolvesFrom) ? 10 : 0) + (x.prizes ? 6 : 0) + (x.stage === 0 && p.bench.length < MAX_BENCH ? 3 : 0);
+      const pokeAi = (x) => (x.stage > 0 && this.allMons(p).some((y) => y.name === x.evolvesFrom) ? 10 : 0) + (x.prizes ? 6 : 0) + (x.stage === 0 && p.bench.length < this.benchMax(p) ? 3 : 0);
       const toHand = (x) => { p.hand.push(this.searchDeck(p, x)); };
       const benchFromDeck = (x) => this.benchFromDeck(p, x);
       if (c.ttype === 'supporter') {
@@ -225,14 +225,14 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'buddyPoffin': {
           // A player's screen picks both at once (up to 2, any copies); bots pick one at a time below.
           const ok = (y) => isBasic(y) && y.hp <= 70;
-          const room = Math.min(2, MAX_BENCH - p.bench.length);
+          const room = Math.min(2, this.benchMax(p) - p.bench.length);
           const ctl = this.controllers[p.idx];
           if (ctl.chooseMany && room > 0 && p.deck.some(ok)) {
             const ids = await ctl.chooseMany(this, p, { kind: 'search', title: 'prompt.gen.title', text: 'prompt.q.callFamily', params: { c: C(c) },
               cards: p.deck.filter(ok), max: room, show: [...p.deck] });
             for (const id of ids.slice(0, room)) {
               const x = p.deck.find((y) => String(y.uid) === id && ok(y));
-              if (x && p.bench.length < MAX_BENCH) await benchFromDeck(x);
+              if (x && p.bench.length < this.benchMax(p)) await benchFromDeck(x);
             }
             shuffle(p.deck);
             break;
@@ -240,7 +240,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         }
         // falls through to the one-at-a-time picks
         case 'buddyPoffinBot':
-          for (let k = 0; k < 2 && p.bench.length < MAX_BENCH; k++) {
+          for (let k = 0; k < 2 && p.bench.length < this.benchMax(p); k++) {
             const x = await this.pickCard(p, 'search', p.deck.filter((y) => isBasic(y) && y.hp <= 70), 'prompt.q.callFamily', { c: C(c) }, 'Choose a Basic Pokémon (70 HP or less) to put onto your Bench.', { of: 2, none: true, ai: pokeAi });
             if (!x) break;
             await benchFromDeck(x);
@@ -609,7 +609,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           switch (kind) {
             case 'rumblingEngine': if (usable(mon) && handEnergy() && p.hand.length - 1 < 6 && p.deck.length) A('discard an Energy card from your hand, then draw until you have 6 cards. Once per turn.'); break;
             case 'energyCarnival': if (usable(mon) && handEnergy()) A('attach a basic Energy from your hand to one of your Pokémon. Once per turn.'); break;
-            case 'tandemUnit': if (usable(mon) && p.bench.length < MAX_BENCH && p.deck.some((x) => isBasic(x) && x.type === 'Lightning')) A('put up to 2 Basic Lightning Pokémon from your deck onto your Bench. Once per turn.'); break;
+            case 'tandemUnit': if (usable(mon) && p.bench.length < this.benchMax(p) && p.deck.some((x) => isBasic(x) && x.type === 'Lightning')) A('put up to 2 Basic Lightning Pokémon from your deck onto your Bench. Once per turn.'); break;
             case 'psychicEmbrace': if (p.discard.some((x) => basicEnergy(x) && x.energyType === 'Psychic') && this.allMons(p).some((x) => x.card.type === 'Psychic' && x.hpLeft > 20)) A('attach a basic Psychic Energy from your discard pile to one of your Psychic Pokémon and put 2 damage counters on it. As often as you like.'); break;
             case 'chargingUp': if (usable(mon) && p.discard.some(basicEnergy)) A('attach a basic Energy from your discard pile to this Pokémon. Once per turn.'); break;
             case 'electricStreamer': if (handEnergy('Lightning') && this.allMons(p).some((x) => x.name.startsWith("Iono's"))) A("attach a basic Lightning Energy from your hand to one of your Iono's PokAcmon. As often as you like."); break; // Iono's Bellibolt ex
@@ -626,14 +626,14 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'championsCall': if (usable(mon) && p.deck.some((x) => x.kind === 'pokemon' && x.name.startsWith("Cynthia's"))) A("take a Cynthia's PokAcmon from your deck. Once per turn."); break;
             case 'goldenFlame': if (usable(mon) && handEnergy('Fire') && p.bench.some((x) => x.name.startsWith("Ethan's"))) A("attach up to 2 basic Fire Energy from your hand to one of your Benched Ethan's PokAcmon. Once per turn."); break;
             case 'bondedJourney': if (usable(mon) && p.deck.some((x) => x.name === "Ethan's Adventure")) A("take an Ethan's Adventure card from your deck. Once per turn."); break;
-            case 'lookForPrey': if (usable(mon) && o.hand.length && o.bench.length < MAX_BENCH) A("look at the opponent's hand and put a Basic PokAcmon with 70 HP or less from it onto their Bench. Once per turn."); break;
+            case 'lookForPrey': if (usable(mon) && o.hand.length && o.bench.length < this.benchMax(o)) A("look at the opponent's hand and put a Basic PokAcmon with 70 HP or less from it onto their Bench. Once per turn."); break;
             case 'distortedFuture': if (usable(mon) && p.active === mon) A('the opponent shuffles their hand into their deck and draws 3 cards. Once per turn, only while Active.'); break;
             case 'ancientWing': if (usable(mon) && p.active === mon && this.allMons(o).some((x) => x.stack.length > 1 && !this.abilityImmune(x))) A("devolve one of the opponent's evolved PokAcmon: its top Evolution card goes to their hand. Once per turn, only while Active."); break;
             case 'healingLeaves': if (usable(mon) && p.active?.damage) A(`heal 20 damage from your Active ${p.active.name}. Once per turn.`); break;
             case 'mammothHauler': if (usable(mon) && p.deck.some((x) => x.kind === 'pokemon')) A('search your deck for a Pokémon and put it into your hand. Once per turn.'); break;
             case 'confectionaryGift': if (usable(mon) && this.allMons(p).some((x) => x.damage)) A('heal 30 damage from 1 of your Pokémon. Once per turn.'); break;
             case 'metallicSignal': if (usable(mon) && p.deck.some((x) => x.kind === 'pokemon' && x.stage > 0 && x.type === 'Metal')) A('take up to 2 Evolution Metal PokAcmon from your deck. Once per turn.'); break;
-            case 'gentleFin': if (usable(mon) && p.active === mon && p.bench.length < MAX_BENCH && p.discard.some((x) => isBasic(x) && x.hp <= 70)) A('put a Basic PokAcmon with 70 HP or less from your discard pile onto your Bench. Once per turn, only while Active.'); break;
+            case 'gentleFin': if (usable(mon) && p.active === mon && p.bench.length < this.benchMax(p) && p.discard.some((x) => isBasic(x) && x.hp <= 70)) A('put a Basic PokAcmon with 70 HP or less from your discard pile onto your Bench. Once per turn, only while Active.'); break;
             case 'skyTransport': if (usable(mon) && p.bench.length) A('switch your Active PokAcmon with one of your Benched PokAcmon. Once per turn.'); break;
             case 'stoneArms': if (usable(mon) && handEnergy('Fighting') && this.allMons(p).some((x) => x.card.type === 'Fighting')) A('attach a basic Fighting Energy from your hand to one of your Fighting PokAcmon. Once per turn.'); break;
             case 'excitedTurbo':
@@ -688,7 +688,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       // Excited Dive: used from the hand (with a Colorless Mega Evolution PokAcmon ex in play), it puts this PokAcmon onto the Bench.
       const seen = new Set();
       for (const c of p.hand)
-        if (c.powerKind === 'excitedDive' && !seen.has(c.name) && seen.add(c.name) && p.bench.length < MAX_BENCH && !p.flags['dive' + c.uid] &&
+        if (c.powerKind === 'excitedDive' && !seen.has(c.name) && seen.add(c.name) && p.bench.length < this.benchMax(p) && !p.flags['dive' + c.uid] &&
           this.allMons(p).some((x) => x.card.tags?.includes('Mega') && x.card.type === 'Colorless'))
           add('power', lbl('ability', { m: c.name, pw: c.power.name }), `Ability ${c.power.name} of ${c.name} (in your hand): put it onto your Bench. Once per turn.`, { card: c, pkind: 'excitedDive' });
     },
@@ -838,7 +838,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'tealDance': await attachFromHand('Grass', [m]); this.plog(p, 'log.t.drewN', { n: this.draw(p, 1) }); break; // Teal Mask Ogerpon ex
         case 'clairvoyantSense': await attachFromHand('Psychic', p.bench); this.plog(p, 'log.t.drewN', { n: this.draw(p, 2) }); break;
         case 'tandemUnit':
-          for (let k = 0; k < 2 && p.bench.length < MAX_BENCH; k++) {
+          for (let k = 0; k < 2 && p.bench.length < this.benchMax(p); k++) {
             const x = await this.pickCard(p, 'search', p.deck.filter((y) => isBasic(y) && y.type === 'Lightning'), 'prompt.q.callFamily', { c: power.name }, 'Choose a Basic Lightning Pokémon to put onto your Bench.', { of: 2, none: true, ai: (y) => y.hp });
             if (!x) break;
             p.bench.push(new Mon(this.searchDeck(p, x), this.turn));
@@ -1044,7 +1044,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       const s = this.stadium?.card;
       if (!s || p.flags.stadiumUsed) return;
       const S = (key, detail, extra = {}) => add('stadium', lbl('s.' + key, { c: C(s) }), `Stadium ${s.name}: ${detail}`, { stadium: key, ...extra });
-      if (s.stadium === 'artazon' && p.bench.length < MAX_BENCH && p.deck.some((x) => isBasic(x) && !ruleBox(x))) S('artazon', 'put a Basic Pokémon without a Rule Box from your deck onto your Bench. Once per turn.');
+      if (s.stadium === 'artazon' && p.bench.length < this.benchMax(p) && p.deck.some((x) => isBasic(x) && !ruleBox(x))) S('artazon', 'put a Basic Pokémon without a Rule Box from your deck onto your Bench. Once per turn.');
       if (s.stadium === 'trFactory' && p.flags.trSupporter && p.deck.length) S('trFactory', "draw 2 cards (you played a Team Rocket's Supporter this turn). Once per turn.");
       this.megaStadiumActions(p, S);
     },
@@ -1334,9 +1334,9 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         }
         shuffle(p.deck);
       }
-      if (fx.benchFromTop && p.deck.length && p.bench.length < MAX_BENCH) { // Cinnabar Lure: any number of Basic Pokémon from the top N onto the Bench
+      if (fx.benchFromTop && p.deck.length && p.bench.length < this.benchMax(p)) { // Cinnabar Lure: any number of Basic Pokémon from the top N onto the Bench
         const top = p.deck.splice(-fx.benchFromTop);
-        while (p.bench.length < MAX_BENCH) {
+        while (p.bench.length < this.benchMax(p)) {
           const x = await this.pickCard(p, 'search', top.filter((y) => isBasic(y)), 'prompt.q.callFamily', { c: atk.name }, 'Choose a Basic Pokémon to put onto your Bench.', { look: top, none: true, unique: false, ai: (y) => y.hp });
           if (!x) break;
           top.splice(top.indexOf(x), 1);
@@ -1344,8 +1344,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         }
         p.deck.push(...top); shuffle(p.deck);
       }
-      if (fx.benchNamed && p.bench.length < MAX_BENCH) { // Familial March: Maushold / Maushold ex from the deck straight onto the Bench
-        for (let k = 0; k < fx.benchNamed.n && p.bench.length < MAX_BENCH; k++) {
+      if (fx.benchNamed && p.bench.length < this.benchMax(p)) { // Familial March: Maushold / Maushold ex from the deck straight onto the Bench
+        for (let k = 0; k < fx.benchNamed.n && p.bench.length < this.benchMax(p); k++) {
           const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'pokemon' && fx.benchNamed.names.includes(y.name)), 'prompt.q.callFamily', { c: atk.name }, 'Choose a Pokémon to put onto your Bench.', { of: fx.benchNamed.n, none: k > 0, ai: (y) => y.hp });
           if (!x) break;
           await this.benchFromDeck(p, x);
@@ -1721,8 +1721,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       }
       if (fx.noAttackDef && d && this.allMons(o).includes(d) && !this.effectsBlocked(d)) { d.effects.noAttackAll = { expires: this.turn + 1 }; this.log('log.noAttackAll', { m: d.name }, 'status'); }
       if (fx.shieldEffects) { a.effects.noEffects = { expires: this.turn + 1 }; this.log('log.noEffectsOn', { m: a.name }, 'status'); }
-      if (fx.callAny && p.bench.length < MAX_BENCH) {
-        for (let k = 0; k < fx.callAny.n && p.bench.length < MAX_BENCH; k++) {
+      if (fx.callAny && p.bench.length < this.benchMax(p)) {
+        for (let k = 0; k < fx.callAny.n && p.bench.length < this.benchMax(p); k++) {
           const ok = (y) => isBasic(y) && (!fx.callAny.prefix || y.name.startsWith(fx.callAny.prefix)) && (!fx.callAny.tag || y.tags?.includes(fx.callAny.tag)) && (!fx.callAny.type || y.type === fx.callAny.type); // type: Geo Gate (Psychic) // Summoning Sign: Steven's Pokémon only; Keep Calling: Rapid Strike
           const x = await this.pickCard(p, 'search', p.deck.filter(ok), 'prompt.q.callFamily', { c: atk.name }, 'Choose a Basic Pokémon to put onto your Bench.', { of: fx.callAny.n, none: true, ai: (y) => y.hp + (y.prizes ? 50 : 0) });
           if (!x) break;
@@ -1743,7 +1743,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       }
       if (fx.topBenchAny) { // Trick Portal: look at the top N, put any number of Basic Pokémon from them onto the Bench
         const top = p.deck.slice(-fx.topBenchAny);
-        for (let k = 0; k < top.length && p.bench.length < MAX_BENCH; k++) {
+        for (let k = 0; k < top.length && p.bench.length < this.benchMax(p); k++) {
           const x = await this.pickCard(p, 'search', top.filter((y) => y.kind === 'pokemon' && y.stage === 0 && !y.fossil && p.deck.includes(y)), 'prompt.q.searchPokemon', { c: atk.name }, 'Put a Basic Pokémon onto your Bench (or none to stop)?', { look: top, none: true, ai: () => 1 });
           if (!x) break;
           await this.benchFromDeck(p, x);

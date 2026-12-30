@@ -70,6 +70,7 @@ header nav { display: flex; gap: 8px; align-items: center; }
 .active-zone { flex: none; width: var(--active-w); display: flex; justify-content: center; }
 .bench { flex: none; display: flex; gap: 8px; padding: 6px; border: 2px dashed var(--mat-line); border-radius: 12px; align-items: flex-start; }
 .mat.opp .bench { align-items: flex-end; }
+.bench.wide { zoom: .66; } /* eight Bench slots (Area Zero Underdepths) */
 .empty-slot { flex: none; width: var(--card-w); height: calc(var(--card-w) * 1.396); border: 2px dashed var(--mat-line); border-radius: 8px; display: grid; place-items: center; font-size: 10px; opacity: .7; text-align: center; padding: 4px; }
 .active-zone .empty-slot { width: var(--active-w); height: calc(var(--active-w) * 1.396); font-size: 12px; }
 

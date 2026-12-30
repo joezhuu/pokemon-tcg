@@ -41,7 +41,7 @@ export function installSwsh(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
     },
 
     async playSwshTrainer(p, o, c, act, L) {
-      const pokeAi = (x) => (x.stage > 0 && this.allMons(p).some((y) => y.name === x.evolvesFrom) ? 10 : 0) + (x.prizes ? 6 : 0) + (x.stage === 0 && p.bench.length < MAX_BENCH ? 3 : 0);
+      const pokeAi = (x) => (x.stage > 0 && this.allMons(p).some((y) => y.name === x.evolvesFrom) ? 10 : 0) + (x.prizes ? 6 : 0) + (x.stage === 0 && p.bench.length < this.benchMax(p) ? 3 : 0);
       const take = async (ok, text, en, { none = false, ai = pokeAi } = {}) => {
         const x = await this.pickCard(p, 'search', p.deck.filter(ok), text, { c: C(c) }, en, { none, ai });
         if (x) p.hand.push(p.deck.splice(p.deck.indexOf(x), 1)[0]);

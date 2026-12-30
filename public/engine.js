@@ -152,6 +152,25 @@ export class Game {
   opp(p) { return this.players[1 - p.idx]; }
   ownerOf(m) { return this.players.find((q) => this.allMons(q).includes(m)); }
   stadiumIs(k) { return this.stadium?.card.stadium === k; }
+  // How many Pokémon a player may have on the Bench: 5, or 8 under Area Zero Underdepths while they have a Tera Pokémon in play.
+  benchMax(p) { return this.stadiumIs('areaZeroUnderdepths') && this.allMons(p).some((m) => m.card.tera) ? 8 : MAX_BENCH; }
+  // A player over their Bench limit (Area Zero Underdepths left play, or their last Tera Pokémon did) discards the Pokémon they choose.
+  async trimBench() {
+    // "The player who played this card discards first": remember who played it while it is in play.
+    if (this.stadiumIs('areaZeroUnderdepths')) this.azOwner = this.stadium.owner;
+    const order = this.azOwner != null ? [this.players[this.azOwner], this.opp(this.players[this.azOwner])] : this.players;
+    for (const p of order) {
+      while (p.bench.length > this.benchMax(p) && !this.winner) {
+        const keep = this.benchMax(p), over = p.bench.length - keep;
+        const m = await this.pickMon(p, 'discardBench', p.bench, 'prompt.q.trimBench', { n: over, k: keep },
+          `Your Bench is over the limit of ${keep}. Discard a Benched Pokémon (${over} to go).`,
+          (x) => 20 - x.card.hp / 20 - x.energy.length * 3 - x.stack.length * 4);
+        p.discard.push(...this.removeFromPlay(p, m));
+        this.plog(p, 'log.benchTrim', { m: m.name });
+      }
+    }
+    if (!this.stadiumIs('areaZeroUnderdepths')) this.azOwner = null;
+  }
 
   // Is this Pokémon's Pokémon Power working right now? Most stop while Asleep, Confused or Paralyzed,
   // a Stare stops them for a turn, and Muk's Toxic Gas switches off every other Power.
@@ -384,12 +403,12 @@ export class Game {
         this.hooks.onCheckpoint?.(this);
         const actions = this.legalActions(p);
         const act = await this.controllers[p.idx].chooseAction(this, p, actions);
-        const ended = await this.perform(p, act);
+        const ended = await this.perform(p, act); await this.trimBench();
         this.update();
         if (ended) break;
       }
       if (this.winner) break;
-      await this.checkup(p);
+      await this.checkup(p); await this.trimBench();
       this.current = this.opp(p);
     }
     this.hooks.onGameOver?.(this);
@@ -443,7 +462,7 @@ export class Game {
       // A player at the table benches one Basic at a time (drag it to the Bench, then Confirm); everyone else answers once.
       const ctl = this.controllers[p.idx];
       let oneByOne = false;
-      while (ctl.setupBenchOne && p.bench.length < MAX_BENCH) {
+      while (ctl.setupBenchOne && p.bench.length < this.benchMax(p)) {
         const left = p.hand.filter(canStart);
         if (!left.length) { oneByOne = true; break; }
         const uid = await ctl.setupBenchOne(this, p, left);
@@ -545,8 +564,8 @@ export class Game {
       if (c.kind === 'pokemon') {
         // Potent Glare (the opponent's Active Team Rocket's Arbok): no PokAcmon with an Ability from the hand, except Team Rocket's.
         if (this.modern && c.power?.ability && !c.name.startsWith("Team Rocket's") && this.opp(p).active?.card.powerKind === 'potentGlare' && this.powerOn(this.opp(p).active)) continue;
-        if (c.stage === 0 && p.bench.length < MAX_BENCH && once('bench' + c.name))
-          add('bench', lbl('bench', { c: C(c) }), `Play the Basic Pokémon ${c.name} (${c.hp} HP) from your hand onto your Bench (${p.bench.length}/${MAX_BENCH} used).`, { card: c });
+        if (c.stage === 0 && p.bench.length < this.benchMax(p) && once('bench' + c.name))
+          add('bench', lbl('bench', { c: C(c) }), `Play the Basic Pokémon ${c.name} (${c.hp} HP) from your hand onto your Bench (${p.bench.length}/${this.benchMax(p)} used).`, { card: c });
         if (c.stage > 0)
           for (const m of mons) {
             // Giovanni lets one of his Pokémon evolve on the turn it was played (even on your first turn).
@@ -618,7 +637,7 @@ export class Game {
         if (fx.needsType && !a.energyTypes.includes(fx.needsType)) return;
         if (fx.needsCounters && a.counters < fx.needsCounters) return;
         if (fx.needsEqualEnergy && a.energy.length !== d.energy.length) return;
-        if ((fx.callFamily || fx.callFriend) && p.bench.length >= MAX_BENCH) return;
+        if ((fx.callFamily || fx.callFriend) && p.bench.length >= this.benchMax(p)) return;
         if ((fx.shuffleSelf || fx.fadeOut || fx.selfToHandAll) && !p.bench.length) return;
         if (fx.needsDefTera && !d.card.tera) return;
         if (fx.gx && p.gxUsed) return; // only 1 GX attack per game
@@ -779,7 +798,7 @@ export class Game {
         if (p.deck.length && once('erika')) T('erika', {}, 'you may draw up to 3 cards, then the opponent may draw up to 3 cards.');
         break;
       case 'ltSurge':
-        if (p.bench.length < MAX_BENCH && p.hand.some(isBasic) && once('surge'))
+        if (p.bench.length < this.benchMax(p) && p.hand.some(isBasic) && once('surge'))
           T('ltSurge', {}, `put a Basic Pokémon from your hand into play as your new Active Pokémon; your Active ${p.active.name} moves to the Bench.`);
         break;
       case 'misty':
@@ -790,7 +809,7 @@ export class Game {
         if (mons.some((m) => m.damage) && once('brock')) T('brock', {}, 'remove 1 damage counter (10 damage) from each of your damaged Pokémon.');
         break;
       case 'erikasPerfume':
-        if (o.bench.length < MAX_BENCH && once('perf')) T('erikasPerfume', {}, `look at the opponent's hand (${o.hand.length} cards) and put any of its Basic Pokémon onto their Bench.`);
+        if (o.bench.length < this.benchMax(o) && once('perf')) T('erikasPerfume', {}, `look at the opponent's hand (${o.hand.length} cards) and put any of its Basic Pokémon onto their Bench.`);
         break;
       case 'mistysWrath':
         if (p.deck.length && once('wrath')) T('mistysWrath', {}, 'look at the top 7 cards of your deck, put 2 of them into your hand and discard the rest.');
@@ -822,7 +841,7 @@ export class Game {
         break;
       }
       case 'maxRevive':
-        if (p.bench.length < MAX_BENCH && p.discard.some(isBasic) && p.hand.filter((x) => x.kind === 'energy').length >= 2 && once('rev'))
+        if (p.bench.length < this.benchMax(p) && p.discard.some(isBasic) && p.hand.filter((x) => x.kind === 'energy').length >= 2 && once('rev'))
           T('maxRevive', {}, `discard 2 Energy cards from your hand to put a Basic Pokémon from your discard pile onto your Bench (${uniqueByName(p.discard.filter(isBasic)).map((x) => x.name).join(', ')}).`);
         break;
       case 'psychicControl':
@@ -1399,7 +1418,7 @@ export class Game {
   async playTrainer2(p, o, c, m, act, L) {
     const hide = (x) => (this.secret(p, C(x))); // what the opponent searched stays hidden from you
     const isPoke = (x) => x.kind === 'pokemon';
-    const pokeAi = (x) => (x.stage > 0 && this.allMons(p).some((y) => y.name === x.evolvesFrom) ? 10 : 0) + (x.stage === 0 && p.bench.length < MAX_BENCH ? 4 : 0);
+    const pokeAi = (x) => (x.stage > 0 && this.allMons(p).some((y) => y.name === x.evolvesFrom) ? 10 : 0) + (x.stage === 0 && p.bench.length < this.benchMax(p) ? 4 : 0);
     const discardLoop = async (kind, text) => {
       const out = [];
       for (let k = 0; k < 60 && p.hand.length; k++) {
@@ -1508,7 +1527,7 @@ export class Game {
         break;
       case 'erikasPerfume': {
         this.plog(p, 'log.t.sawHand', { list: o.hand.map((x) => x.name).join(', ') || '—', c: C(c) });
-        for (let k = 0; k < MAX_BENCH && o.bench.length < MAX_BENCH; k++) {
+        for (let k = 0; k < this.benchMax(o) && o.bench.length < this.benchMax(o); k++) {
           const b = await this.pickCard(p, 'perfume', o.hand.filter(isBasic), 'prompt.q.perfume', { c: C(c) }, "Choose a Basic Pokémon from the opponent's hand to put onto their Bench, or nothing to stop.", { none: true, unique: false, ai: (x) => 60 - x.hp });
           if (!b) break;
           o.bench.push(new Mon(this.takeFromHand(o, b), this.turn));
@@ -2214,7 +2233,7 @@ export class Game {
     if (fx.handReset) { this.shuffleHandIn(p); this.plog(p, 'log.t.newHand', { n: this.draw(p, fx.handReset) }); }
     if (fx.handResetOppHand) { const n = this.opp(p).hand.length; this.shuffleHandIn(p); this.plog(p, 'log.t.newHand', { n: this.draw(p, n) }); } // Mimic: draw 1 for each card in the opponent's hand
     const family = fx.callFamily || fx.callFriend;
-    if (family && p.bench.length < MAX_BENCH && (!family.flip || (await flip(O('search'), O('nothing'))))) {
+    if (family && p.bench.length < this.benchMax(p) && (!family.flip || (await flip(O('search'), O('nothing'))))) {
       const ok = fx.callFamily ? (x) => isBasic(x) && family.names.includes(x.name) : (x) => isBasic(x) && x.name.includes(family.who);
       const got = await this.pickCard(p, 'search', p.deck.filter(ok), 'prompt.q.callFamily', { c: atk.name }, 'Choose a Basic Pokémon from your deck to put onto your Bench.', { ai: (x) => x.hp, none: !!fx.callFriend });
       if (got) { p.bench.push(new Mon(this.searchDeck(p, got), this.turn)); this.plog(p, 'log.bench', { c: C(got) }); }

@@ -107,7 +107,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
         case 'slushRush': if (usable(mon) && p.deck.length) A('draw a card. Once per turn.'); break;
         case 'weedOut': if (usable(mon) && p.bench.length > 3) A(`keep 3 of your Benched Pokémon and discard the other ${p.bench.length - 3}. Once per turn.`); break;
         case 'precognitiveAura': if (usable(mon) && p.deck.length && this.allMons(p).some((x) => x.name === 'Garchomp')) A('take any card from your deck (you have Garchomp in play). Once per turn.'); break;
-        case 'darkInvitation': if (usable(mon) && o.bench.length < MAX_BENCH && o.hand.length) A("look at the opponent's hand: put a Basic Pokémon from it onto their Bench with 3 damage counters. Once per turn."); break;
+        case 'darkInvitation': if (usable(mon) && o.bench.length < this.benchMax(o) && o.hand.length) A("look at the opponent's hand: put a Basic Pokémon from it onto their Bench with 3 damage counters. Once per turn."); break;
         case 'psychicRecharge': if (usable(mon) && p.bench.length && p.discard.some((x) => x.kind === 'energy' && x.energyType === 'Psychic')) A('attach a Psychic Energy from your discard pile to one of your Benched Pokémon. Once per turn.'); break;
         case 'powerDraw': if (usable(mon) && p.hand.length && p.deck.length) A('discard a card from your hand to draw 3 cards. Once per turn.'); break;
         case 'smoothOver': if (usable(mon) && p.deck.length) A('search your deck for a card and put it on top of your deck. Once per turn.'); break;
@@ -305,7 +305,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
 
     // ---------------- Stadiums ----------------
     smStadiumActions(p, S) {
-      if (this.stadium?.card.stadium === 'brookletHill' && p.bench.length < MAX_BENCH && p.deck.some((x) => isBasic(x) && (x.type === 'Water' || x.type === 'Fighting')))
+      if (this.stadium?.card.stadium === 'brookletHill' && p.bench.length < this.benchMax(p) && p.deck.some((x) => isBasic(x) && (x.type === 'Water' || x.type === 'Fighting')))
         S('brookletHill', 'put a Basic Water or Fighting Pokémon from your deck onto your Bench. Once per turn.');
     },
     async smUseStadium(p, act) {
@@ -708,9 +708,9 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
         await this.spread(a, all.map((x) => [x, fx.countersAll]), { counters: true });
         this.log('log.countersEach', { n: fx.countersAll / 10 }, 'dmg');
       }
-      if (fx.benchFromDiscard && p.bench.length < MAX_BENCH) { // a number: 1 Basic; { n, type }: King's Order (up to 3 Basic Water)
+      if (fx.benchFromDiscard && p.bench.length < this.benchMax(p)) { // a number: 1 Basic; { n, type }: King's Order (up to 3 Basic Water)
         const bfd = typeof fx.benchFromDiscard === 'object' ? fx.benchFromDiscard : { n: 1 };
-        for (let k = 0; k < bfd.n && p.bench.length < MAX_BENCH; k++) {
+        for (let k = 0; k < bfd.n && p.bench.length < this.benchMax(p); k++) {
           const x = await this.pickCard(p, 'search', p.discard.filter((y) => isBasic(y) && (!bfd.type || y.type === bfd.type)), 'prompt.q.fromDiscard', { c: atk.name }, 'Choose a Basic Pokémon from your discard pile to put onto your Bench.', { of: bfd.n, none: k > 0 || bfd.n > 1, unique: false, ai: (y) => y.hp });
           if (!x) break;
           const nm = new Mon(this.pullFromDiscard(p, x), this.turn); p.bench.push(nm); this.plog(p, 'log.bench', { c: C(x) });

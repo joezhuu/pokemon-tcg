@@ -85,7 +85,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
         if (d) p.discard.push(this.takeFromHand(p, d));
       }
       if (c.special === 'telepathic' && m.card.type === 'Psychic') { // Telepathic Psychic Energy: up to 2 Basic Psychic Pokémon from the deck onto the Bench
-        for (let k = 0; k < 2 && p.bench.length < MAX_BENCH; k++) {
+        for (let k = 0; k < 2 && p.bench.length < this.benchMax(p); k++) {
           const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'pokemon' && y.stage === 0 && y.type === 'Psychic' && !y.fossil), 'prompt.q.searchPokemon', { c: C(c) }, 'Put a Basic Psychic Pokémon onto your Bench?', { none: true, ai: () => 1 });
           if (!x) break;
           await this.benchFromDeck(p, x);
@@ -372,7 +372,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
 
     // ---------------- Trainer cards ----------------
     swshVTrainerActions(p, o, c, once, T) {
-      const mons = this.allMons(p), others = p.hand.length - 1, deckHas = (f) => p.deck.some(f), bench = p.bench.length < MAX_BENCH;
+      const mons = this.allMons(p), others = p.hand.length - 1, deckHas = (f) => p.deck.some(f), bench = p.bench.length < this.benchMax(p);
       const firstTurn = this.turn === (this.first === p ? 1 : 2);
       switch (c.tkind) {
         case 'barry': if (p.deck.length && once('barry')) T('barry', {}, 'draw 3 cards.'); break;
@@ -405,7 +405,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
         case 'hisuianHeavyBall': if (once('heavy')) T('hisuianHeavyBall', {}, 'look at your Prize cards; you may swap a Basic Pokémon among them for this card.'); break;
         case 'powerTablet': if (mons.some((x) => tag(x.card, 'Fusion Strike')) && once('tablet')) T('powerTablet', {}, 'your Fusion Strike Pokémon do 30 more damage to the Defending Pokémon this turn.'); break;
         case 'urnOfVitality': if (p.discard.some((x) => x.special === 'singleStrike') && once('urn')) T('urnOfVitality', {}, 'shuffle up to 2 Single Strike Energy from your discard pile into your deck.'); break;
-        case 'echoingHorn': if (o.bench.length < MAX_BENCH && o.discard.some(isBasic) && once('horn')) T('echoingHorn', {}, "put a Basic Pokémon from the opponent's discard pile onto their Bench."); break;
+        case 'echoingHorn': if (o.bench.length < this.benchMax(o) && o.discard.some(isBasic) && once('horn')) T('echoingHorn', {}, "put a Basic Pokémon from the opponent's discard pile onto their Bench."); break;
         case 'fanOfWaves': if (this.allMons(o).some((x) => x.energy.some((en) => en.special)) && once('fan')) T('fanOfWaves', {}, "put a Special Energy attached to one of the opponent's Pokémon on the bottom of their deck."); break;
         case 'toolScrapper': if (this.players.some((q) => this.allMons(q).some((x) => x.tools.length)) && once('scrap')) T('toolScrapper', {}, 'discard up to 2 Pokémon Tools attached to any Pokémon.'); break;
         case 'greatCatcher':
@@ -420,7 +420,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
     },
 
     async playSwshVTrainer(p, o, c, act, L) {
-      const pokeAi = (x) => (x.stage > 0 && this.allMons(p).some((y) => y.name === x.evolvesFrom) ? 10 : 0) + (x.prizes ? 6 : 0) + (x.stage === 0 && p.bench.length < MAX_BENCH ? 3 : 0);
+      const pokeAi = (x) => (x.stage > 0 && this.allMons(p).some((y) => y.name === x.evolvesFrom) ? 10 : 0) + (x.prizes ? 6 : 0) + (x.stage === 0 && p.bench.length < this.benchMax(p) ? 3 : 0);
       const take = async (ok, text, en, { none = false, ai = pokeAi } = {}) => {
         const x = await this.pickCard(p, 'search', p.deck.filter(ok), text, { c: C(c) }, en, { none, ai });
         if (x) p.hand.push(p.deck.splice(p.deck.indexOf(x), 1)[0]);
@@ -435,7 +435,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
       const newHand = (q, n) => { this.shuffleHandIn(q); this.plog(q, 'log.t.newHand', { n: this.draw(q, n) }); };
       const benchBasics = async (max) => {
         let n = 0;
-        for (let k = 0; k < max && p.bench.length < MAX_BENCH; k++) {
+        for (let k = 0; k < max && p.bench.length < this.benchMax(p); k++) {
           const x = await this.pickCard(p, 'search', p.deck.filter(isBasic), 'prompt.q.callFamily', { c: C(c) }, 'Choose a Basic Pokémon to put onto your Bench.', { of: max, none: true, ai: (y) => y.hp + (y.prizes ? 30 : 0) });
           if (!x) break;
           await this.benchFromDeck(p, x); n++;

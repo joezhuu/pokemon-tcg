@@ -1247,5 +1247,35 @@ const sm = (c) => /^sm\d|^smp|^sm75|^sm35/.test(c.set || '');
   check('Jamming Tower: a Tool can still be discarded', me.active.tools.length === 1);
   me.active.tools.push({ card: card('Bravery Charm'), expires: 1e9 });  g.stadium = null;
   check('Jamming Tower gone: Tools work again', me.active.maxHp === hp + 50 && me.active.tools.length === 2);
+}{ // Area Zero Underdepths: 8 Bench slots for a player with a Tera Pokémon in play; trimmed to 5 when that stops
+  const AZ = () => ({ id: 'PRE-94', name: 'Area Zero Underdepths', kind: 'trainer', trainer: 'stadium', ttype: 'stadium', stadium: 'areaZeroUnderdepths', uid: uid++ });
+  const g = newGame(['swsh-charizard', 'swsh-zacian']);
+  const [me, op] = g.players;
+  me.active = mon(g, 'Charizard ex', { pick: (c) => c.tera });
+  op.active = mon(g, 'Pawmi');
+  me.bench = Array.from({ length: 5 }, () => mon(g, 'Pawmi')); op.bench = Array.from({ length: 5 }, () => mon(g, 'Pawmi'));
+  check('Area Zero: limit is 5 without it', g.benchMax(me) === 5 && g.benchMax(op) === 5);
+  g.stadium = { card: AZ(), owner: 0 };
+  check('Area Zero: 8 for the player with a Tera Pokémon', g.benchMax(me) === 8);
+  check('Area Zero: still 5 for the player without one', g.benchMax(op) === 5);
+  me.hand = [card('Pawmi')]; op.hand = [card('Pawmi')];
+  check('Area Zero: a 6th Basic can be benched with a Tera Pokémon', g.legalActions(me).some((a) => a.kind === 'bench'));
+  g.current = op;
+  check('Area Zero: the other player cannot bench a 6th', !g.legalActions(op).some((a) => a.kind === 'bench'));
+  g.current = me;
+  me.bench.push(mon(g, 'Pawmi'), mon(g, 'Pawmi')); // 7 on the Bench
+  await g.trimBench();
+  check('Area Zero: 7 Benched is fine while the Tera Pokémon stays', me.bench.length === 7);
+  me.active = mon(g, 'Pawmi'); // the last Tera Pokémon leaves play
+  const before = me.discard.length;
+  await g.trimBench();
+  check('Area Zero: no Tera Pokémon left, the Bench is cut to 5', me.bench.length === 5 && me.discard.length > before);
+  me.active = mon(g, 'Charizard ex', { pick: (c) => c.tera }); op.active = mon(g, 'Dragapult ex', { pick: (c) => c.tera });
+  me.bench.push(mon(g, 'Pawmi'), mon(g, 'Pawmi')); op.bench.push(mon(g, 'Pawmi'), mon(g, 'Pawmi'), mon(g, 'Pawmi'));
+  await g.trimBench();
+  check('Area Zero: both players may keep 7 and 8', me.bench.length === 7 && op.bench.length === 8);
+  g.stadium = null;
+  await g.trimBench();
+  check('Area Zero leaves play: both Benches are cut to 5', me.bench.length === 5 && op.bench.length === 5);
 }console.log(`scenario checks: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1530,7 +1530,9 @@ function render() {
     put($(`#${key}-prizes`), prizesHtml(p));
     put($(`#${key}-piles`), pilesHtml(p));
     put($(`#${key}-active`), p.active ? monTile(p.active, { active: true, owner: p }) : `<div class="empty-slot">${esc(t('ui.activeSpot'))}</div>`);
-    const empty = Array.from({ length: 5 - p.bench.length }, () => `<div class="empty-slot">${esc(t('ui.bench'))}</div>`).join('');
+    const cap = game.benchMax(p); // 5, or 8 under Area Zero Underdepths
+    $(`#${key}-bench`).classList.toggle('wide', cap > 5);
+    const empty = Array.from({ length: Math.max(0, cap - p.bench.length) }, () => `<div class="empty-slot">${esc(t('ui.bench'))}</div>`).join('');
     put($(`#${key}-bench`), p.bench.map((m) => monTile(m, { owner: p })).join('') + empty);
   }
   // the opponent's hand: card backs held upside down along the top edge, fanned like a real hand seen from across the table.

@@ -353,7 +353,7 @@ export const STRINGS = {
   'act.t.dragonElixir': 'Dragon Elixir: heal {m}', 'act.t.drasna': 'Play Drasna', 'act.t.duskBall': 'Play Dusk Ball',
   'prompt.q.deductionBottom': '{c}: shuffle these cards onto the bottom of your deck?', 'prompt.q.deductionOrder': '{c}: which card is number {k} from the top?',
   'act.t.brilliantBlender': 'Play Brilliant Blender', 'act.t.callBell': 'Play Call Bell', 'act.t.chillTeaserToy': 'Play Chill Teaser Toy',
-  'prompt.q.blender': '{c}: which card from your deck do you discard?', 'prompt.q.chillToy': "{c}: take an Energy from which of the opponent's Pokémon?",
+  'prompt.q.trimBench': 'Your Bench is over the limit of {k}. Discard a Benched Pokémon ({n} to go).', 'log.benchTrim': '{m} was discarded from the Bench.', 'prompt.q.blender': '{c}: which card from your deck do you discard?', 'prompt.q.chillToy': "{c}: take an Energy from which of the opponent's Pokémon?",
   'prompt.q.mayDraw': '{c}: draw {n} cards?',
   'coin.o.koActiveBasic': "Knock Out the opponent's Active Basic Pokémon", 'coin.o.koBenchBasic': "Knock Out one of the opponent's Benched Basic Pokémon",
   'log.screech': "{m} takes {n} more damage from attacks during the attacker's next turn.",
