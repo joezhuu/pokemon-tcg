@@ -643,6 +643,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'runErrand': if (usable(mon) && !p.flags.runErrand && p.active === mon && p.deck.length) A('draw 2 cards. Once per turn, only while Active (only 1 Run Errand each turn).'); break;
             case 'deepSeaDraw': if (usable(mon) && p.deck.length) A('draw a card, then you may put a card from your hand on the bottom of your deck. Once per turn.'); break;
             case 'torrentialHeart': if (usable(mon) && p.active === mon && mon.hpLeft > 50 && !mon.effects.boost) A('put 5 damage counters on this Pokémon: its attacks do 120 more damage to the Active Pokémon this turn. Once per turn.'); break; // Feraligatr (offered only while Active)
+            case 'aerialDraw': if (usable(mon) && p.deck.length) A('draw a card. Once per turn.'); break; // Toucannon
+            case 'callABuddy': if (usable(mon) && !p.hand.length && p.deck.some((x) => x.ttype === 'supporter')) A('take a Supporter card from your deck (your hand is empty). Once per turn.'); break; // Silvally
             case 'washOut': if (p.active && p.bench.some((x) => x.energy.some((en) => en.energyType === 'Water'))) A('move a Water Energy from one of your Benched Pokémon to your Active Pokémon. As often as you like.'); break; // Dewgong
             case 'bubbleGathering': if (this.allMons(p).some((x) => x !== mon && x.energy.length)) A('move an Energy from one of your other Pokémon to this Pokémon. As often as you like.'); break; // Azumarill ex
             case 'destructiveHeadbutting': if (usable(mon) && p.active === mon && o.active?.energy.length && !this.abilityImmune(o.active)) A("flip a coin: heads, discard an Energy from the opponent's Active Pokémon. Once per turn, only while Active."); break; // Rampardos ex
@@ -965,6 +967,13 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           break;
         }
         case 'oceanicGain': await this.heal(m, 50); break;
+        case 'aerialDraw': this.plog(p, 'log.t.drewN', { n: this.draw(p, 1) }); break;
+        case 'callABuddy': {
+          const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.ttype === 'supporter'), 'prompt.q.searchAny', { c: power.name }, 'Choose a Supporter card from your deck.', { ai: () => 1 });
+          if (x) { p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.t.got', { c: power.name, got: C(x) }); }
+          shuffle(p.deck);
+          break;
+        }
         case 'washOut': { // Dewgong: a Water Energy from a Benched Pokémon to the Active, as often as you like
           p.flags.powers[m.id] = false;
           const from = await this.pickMon(p, 'discardFrom', p.bench.filter((x) => x.energy.some((en) => en.energyType === 'Water')), 'prompt.q.moveFrom', { c: power.name }, 'Move a Water Energy from which Benched Pokémon?', (x) => x.energy.length);
