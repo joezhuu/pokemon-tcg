@@ -1805,6 +1805,7 @@ export class Game {
       if (fromAttack && (m.effects.shield?.kind === 'all' || (this.modern && this.smBarrier(src, m)))) { this.log('log.barrier', { m: m.name }, 'status'); continue; }
       if (fromAttack && this.modern && !counters && n > 0 && q.bench.includes(m)) n = this.modernDefense(src, m, n, []);
       if (this.modern && !counters && m.card.tera && q?.bench.includes(m)) { this.log('log.tera', { m: m.name }, 'status'); continue; }
+      if (this.modern && !counters && fromAttack && q.bench.includes(m) && m.card.type === 'Darkness' && m.energy.some((en) => en.special === 'shadowyDarkness')) { this.log('log.barrier', { m: m.name }, 'status'); continue; } // Shadowy Darkness Energy
       if (this.modern && counters && this.stadiumIs('battleCage') && src && q && this.ownerOf(src) !== q && q.bench.includes(m)) { this.log('log.barrier', { m: m.name }, 'status'); continue; } // Battle Cage
       if (this.modern && !counters && src && q && this.ownerOf(src) !== q && !(await this.swshBenchShield(q, m, src, n))) continue; // Wave Veil, Infiltrator
       const guard = !counters && q && q.bench.includes(m) && n >= 10 &&
