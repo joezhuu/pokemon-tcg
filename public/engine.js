@@ -558,6 +558,7 @@ export class Game {
     const d = o.active;
     const blockedBy = a?.effects.noAttack;
     const modernBlock = a && (a.effects.cooldownAll || a.effects.noAttackAll ||
+      (p.until.frigidFangs === this.turn && a.energy.length <= 2) || // Frigid Fangs (Walrein)
       (a.card.powerKind === 'powerSaver' && this.allMons(p).filter((x) => x.name.startsWith("Team Rocket's")).length < 4) ||
       (a.card.powerKind === 'restrictedActivation' && this.powerOn(a) && p.hand.length < 10)); // Restricted Activation: 10+ cards in hand
     const debut = this.modern && a?.card.powerKind === 'debutPerformance' && this.powerOn(a); // Debut Performance: may attack on the first turn

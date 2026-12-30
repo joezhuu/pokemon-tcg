@@ -1096,6 +1096,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         await this.spread(a, picked.map((x) => [x, fx.benchSnipeIfDeckLE.n]));
         this.log('log.benchSnipe', { n: fx.benchSnipeIfDeckLE.n, list: names(picked) }, 'dmg');
       }
+      if (fx.frigidFangs) { o.until.frigidFangs = this.turn + 1; this.log('log.frigidFangs', { P: PL(o) }, 'status'); } // Frigid Fangs
+      if (fx.statusIfDefType && d && o.active === d && d.card.type === fx.statusIfDefType.type && !this.effectsBlocked(d)) this.applyStatus(d, fx.statusIfDefType.s); // Ice Age
       if (fx.handDiscardDraw) { p.discard.push(...p.hand.splice(0)); this.plog(p, 'log.t.newHand', { n: this.draw(p, fx.handDiscardDraw) }); } // Burst Roar
       if (fx.oppNoItems) { o.until.noItems = this.turn + 1; this.log('log.noItems', { P: PL(o) }, 'status'); } // Itchy Pollen
       if (fx.healBenchEach) for (const x of p.bench) if (x.damage) await this.heal(x, fx.healBenchEach); // Moss Agate

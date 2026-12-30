@@ -38,6 +38,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
       if (d.effects.mischief?.expires >= this.turn && a?.card.tags?.includes('ex')) return true; // Acerola's Mischief
       if (d.card.powerKind === 'soSubmerged' && this.powerOn(d) && this.ownerOf(d)?.bench.includes(d)) return true; // So Submerged (on the Bench)
       if (d.card.powerKind === 'mightyShell' && this.powerOn(d) && a?.energy.some((en) => en.special)) return true; // Mighty Shell (Carracosta)
+      if (d.card.powerKind === 'sparklingScales' && this.powerOn(d) && a?.card.tera && this.ownerOf(a) !== this.ownerOf(d)) return true; // Sparkling Scales (Milotic ex)
       return d.card.powerKind === 'luminousBarrier' && this.powerOn(d) && isGXorEX(a.card);
     },
     // The Weakness that applies: Perplexing Eyes changes it, Weakness Policy and Altar of the Sunne remove it.
