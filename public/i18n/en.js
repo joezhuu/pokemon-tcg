@@ -305,6 +305,10 @@ export const STRINGS = {
   'reason.deckout': '{P}: no cards left to draw at the start of the turn.',
   'reason.both': 'Both players met a losing condition at the same time.',
   'reason.prizes': '{P}: took every Prize card.',
+  'reason.victorySymbol': '{P}: used Victory Symbol with exactly 1 Prize card left.',
+  'log.shuffledFromHand': '{P}: shuffled {n} cards from the hand into the deck.',
+  'prompt.q.shuffleFromHand': '{c}: which card from your hand goes back into your deck?',
+  'prompt.q.invitingWink': "{c}: which Basic Pokémon from the opponent's hand goes onto their Bench?",
   'reason.noPokemon': '{L}: no Pokémon left in play.',
 
   // ---- Rule notes ----

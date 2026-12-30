@@ -177,6 +177,19 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       const k = m.card.powerKind, o = this.opp(p);
       const say = () => this.plog(p, 'log.ability', { m: m.name, pw: m.card.power.name });
       if (k === 'sandyFlapping') { this.sandyFlapping(p, m); return true; }
+      if (k === 'invitingWink') { // Lillie's Ribombee: any number of Basic Pokémon from the opponent's hand onto their Bench
+        if (!o.hand.length || o.bench.length >= MAX_BENCH) return true;
+        say();
+        this.plog(p, 'log.t.sawHand', { list: o.hand.map((x) => x.name).join(', ') || '-', c: m.card.power.name });
+        while (o.bench.length < MAX_BENCH) {
+          const pool = o.hand.filter((y) => y.kind === 'pokemon' && y.stage === 0 && !y.fossil);
+          if (!pool.length) break;
+          const x = await this.pickCard(p, 'search', pool, 'prompt.q.invitingWink', { c: m.card.power.name }, "Choose a Basic Pokémon from the opponent's hand to put onto their Bench.", { none: true, look: o.hand, unique: false, ai: (y) => 100 - y.hp });
+          if (!x) break;
+          o.hand.splice(o.hand.indexOf(x), 1); o.bench.push(new Mon(x, this.turn)); this.plog(o, 'log.bench', { c: C(x) });
+        }
+        return true;
+      }
       if (k === 'greedyOrder') { // Arven's Greedent: up to 2 Arven's Sandwich from the discard pile to the hand
         const got = p.discard.filter((y) => y.name === "Arven's Sandwich").slice(0, 2);
         if (got.length) { for (const y of got) p.hand.push(this.pullFromDiscard(p, y)); say(); }

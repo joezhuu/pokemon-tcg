@@ -991,6 +991,18 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
     async modernAfter(p, o, a, d, atk, fx, dealt) {
       const names = (l) => l.map((x) => x.name).join(', ');
       if (fx.cureSelf && a.conditions().length) { a.status = {}; this.log('log.cured', { m: a.name }, 'heal'); }
+      if (fx.winIfOnePrize && p.prizes.length === 1) return this.setWinner(p, 'reason.victorySymbol', { P: PL(p) }); // Victory Symbol
+      if (fx.oppShuffleFromHand && o.hand.length) { // Cursed Words: the opponent chooses cards from their hand and shuffles them into their deck
+        const val = (y) => (y.kind === 'energy' ? -1 : y.kind === 'pokemon' && y.stage > 0 ? -2 : y.ttype === 'supporter' ? -4 : -3);
+        let n = 0;
+        for (let k = 0; k < fx.oppShuffleFromHand && o.hand.length; k++) {
+          const x = await this.pickCard(o, 'search', o.hand, 'prompt.q.shuffleFromHand', { c: atk.name }, 'Choose a card from your hand to shuffle into your deck.', { unique: false, ai: val });
+          if (!x) break;
+          o.deck.push(...o.hand.splice(o.hand.indexOf(x), 1)); n++;
+        }
+        shuffle(o.deck);
+        this.plog(o, 'log.shuffledFromHand', { n });
+      }
       if (fx.tailsCooldown && !(await this.flip('attack', { atk: atk.name }, [{ key: 'coin.o.nothing', params: {} }, { key: 'coin.o.cooldown', params: {} }]))) {
         a.effects.cooldownAll = { expires: this.turn + 2 };
         this.log('log.cooldownAll', { m: a.name }, 'status');

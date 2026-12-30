@@ -818,6 +818,7 @@ export class Game {
       if (a.effects.boost && atk.damage && (!a.effects.boost.atk || a.effects.boost.atk === atk.name)) base += a.effects.boost.n; // Hone Claws, Work Up (attacks that do damage)
       if (fx.bonusIfEqualBench && me && me.bench.length === foe.bench.length) base += fx.bonusIfEqualBench;
       if (fx.bonusIfBenchName && me?.bench.some((x) => x.name === fx.bonusIfBenchName.name)) base += fx.bonusIfBenchName.n;
+      if (fx.bonusIfBenchNames && me && fx.bonusIfBenchNames.names.every((nm) => me.bench.some((x) => x.name === nm))) base += fx.bonusIfBenchNames.n; // Conjoined Beams (Beldum and Metang)
       if (fx.bonusIfHealedThisTurn && a.effects.healedNow) base += fx.bonusIfHealedThisTurn;
       if (fx.bonusIfEvolvedThisTurn && a.effects.evolvedNow) base += fx.bonusIfEvolvedThisTurn;
       if (fx.bonusIfMovedToActive && a.effects.movedActive) base += fx.bonusIfMovedToActive;
@@ -2028,6 +2029,7 @@ export class Game {
     if (fx.draw) this.plog(p, 'log.t.drewN', { n: this.draw(p, fx.draw) });
     if (fx.flipDraw && (await flip(O('draw', { n: fx.flipDraw }), O('nothing')))) this.plog(p, 'log.t.drewN', { n: this.draw(p, fx.flipDraw) });
     if (fx.handReset) { this.shuffleHandIn(p); this.plog(p, 'log.t.newHand', { n: this.draw(p, fx.handReset) }); }
+    if (fx.handResetOppHand) { const n = this.opp(p).hand.length; this.shuffleHandIn(p); this.plog(p, 'log.t.newHand', { n: this.draw(p, n) }); } // Mimic: draw 1 for each card in the opponent's hand
     const family = fx.callFamily || fx.callFriend;
     if (family && p.bench.length < MAX_BENCH && (!family.flip || (await flip(O('search'), O('nothing'))))) {
       const ok = fx.callFamily ? (x) => isBasic(x) && family.names.includes(x.name) : (x) => isBasic(x) && x.name.includes(family.who);
