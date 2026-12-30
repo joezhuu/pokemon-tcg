@@ -634,6 +634,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'torrentialHeart': if (usable(mon) && p.active === mon && mon.hpLeft > 50 && !mon.effects.boost) A('put 5 damage counters on this Pokémon: its attacks do 120 more damage to the Active Pokémon this turn. Once per turn.'); break; // Feraligatr (offered only while Active)
             case 'bubbleGathering': if (this.allMons(p).some((x) => x !== mon && x.energy.length)) A('move an Energy from one of your other Pokémon to this Pokémon. As often as you like.'); break; // Azumarill ex
             case 'boisterousWind': if (usable(mon) && o.active?.energy.length && !this.abilityImmune(o.active)) A("flip a coin: heads, put an Energy from the opponent's Active Pokémon into their hand. Once per turn."); break; // Dustox
+            case 'lethargicCharge': if (usable(mon) && p.bench.includes(mon) && p.active?.name.startsWith("Larry's") && p.hand.some((x) => x.kind === 'energy')) A("attach an Energy card from your hand to your Active Larry's Pokémon. Once per turn, only from the Bench."); break; // Larry's Komala
             case 'evolutionaryGuidance': if (usable(mon) && mon.energy.length && p.deck.some((x) => x.kind === 'pokemon' && x.stage > 0)) A('search your deck for an Evolution Pokémon and put it into your hand. Once per turn, needs Energy attached.'); break; // Dragonair
             case 'lovelyFragrance': if (usable(mon) && this.allMons(p).some((x) => x.damage)) A('heal 30 damage from each of your Pokémon. Once per turn.'); break;
             case 'oceanicGain': if (usable(mon) && p.active === mon && mon.damage) A('heal 50 damage from this PokAcmon. Once per turn, only while Active.'); break;
@@ -891,6 +892,12 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           break;
         }
         case 'healingLeaves': await this.heal(p.active, 20); break;
+        case 'lethargicCharge': { // Larry's Komala: an Energy card from the hand to the Active Larry's Pokémon
+          const t = p.active;
+          const en = await this.pickCard(p, 'search', p.hand.filter((x) => x.kind === 'energy'), 'prompt.q.energyFromHand', { c: power.name }, `Attach which Energy card to ${t.name}?`, { unique: false, ai: (x) => (t.card.attacks.some((a) => a.cost.includes(x.energyType)) ? 2 : 1) });
+          if (en) { await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: en }); t.energy.push(this.takeFromHand(p, en)); this.plog(p, 'log.energy', { c: C(en), m: t.name }); await this.oldCemetery(t); }
+          break;
+        }
         case 'evolutionaryGuidance': { // Dragonair: an Evolution Pokémon from the deck into the hand
           const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'pokemon' && y.stage > 0), 'prompt.q.searchPokemon', { c: power.name }, 'Choose an Evolution Pokémon from your deck.', { ai: (y) => (this.allMons(p).some((z) => z.name === y.evolvesFrom) ? 5 : 0) + (y.prizes ? 4 : 0) });
           if (x) { p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.t.got', { c: power.name, got: C(x) }); }
@@ -1357,6 +1364,20 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         for (let k = 0; k < fx.searchAttachOneMon.n; k++) {
           const en = await this.pickCard(p, 'search', p.deck.filter(okE), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose a basic Energy to attach.', { of: fx.searchAttachOneMon.n, none: true, ai: () => 1 });
           if (!en) break;
+          await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: en });
+          t.energy.push(this.searchDeck(p, en));
+          this.plog(p, 'log.energy', { c: C(en), m: t.name });
+        }
+        shuffle(p.deck);
+      }
+      if (fx.flipSearchAttachAny) { // Kaleidowaltz: N coins, up to K Basic Energy from the deck per heads, onto your Pokémon in any way
+        const sp = fx.flipSearchAttachAny;
+        let heads = 0;
+        for (let k = 0; k < sp.coins; k++) if (await this.flip('multi', { atk: atk.name, i: k + 1, n: sp.coins, so: heads }, [{ key: 'coin.o.nothing', params: {} }, { key: 'coin.o.nothing', params: {} }])) heads++;
+        for (let k = 0; k < heads * sp.per; k++) {
+          const en = await this.pickCard(p, 'search', p.deck.filter(basicEnergy), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose a basic Energy to attach.', { of: heads * sp.per, none: true, ai: () => 1 });
+          if (!en) break;
+          const t = await this.pickMon(p, 'attachTo', this.allMons(p), 'prompt.q.attachTo', { c: atk.name }, `Attach ${en.name} to which Pokémon?`, (x) => (x === p.active ? 1 : 0) + (x.card.attacks?.some((a2) => a2.cost.includes(en.energyType)) ? 2 : 0) - x.energyTypes.length * 0.3);
           await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: en });
           t.energy.push(this.searchDeck(p, en));
           this.plog(p, 'log.energy', { c: C(en), m: t.name });
