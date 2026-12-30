@@ -84,6 +84,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       if (by && by.card.tera && q.active === m && this.ownerOf(by) !== q && this.ownerOf(by)?.flags.briar) n += 1; // Briar
       if (by && m.card.powerKind === 'ohNoYouDont' && this.powerOn(m) && this.ownerOf(by) !== q && this.allMons(q).some((x) => x !== m && x.name === 'Pecharunt ex')) n = Math.max(0, n - 1); // Oh No You Don't (Munkidori ex)
       if (by && tool(m, 'lilliesPearl') && m.name.startsWith("Lillie's") && this.ownerOf(by) !== q) n = Math.max(0, n - 1); // Lillie's Pearl
+      if (by && n > 0 && !q.legacyUsed && m.energy.some((en) => en.special === 'legacy') && this.ownerOf(by) !== q) { n -= 1; q.legacyUsed = true; } // Legacy Energy: once per game
       if (by && isEx(by.card) && m.card.powerKind === 'fragileHusk' && this.powerOn(m)) return 0; // Fragile Husk
       if (by && by.card.powerKind === 'greedyEater' && this.powerOn(by) && m.card.stage === 0 && this.ownerOf(by) !== q) n += 1; // Greedy Eater
       return n + this.swshPrizeBonus(q, m);

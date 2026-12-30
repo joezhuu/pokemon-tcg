@@ -104,7 +104,7 @@ export class Mon {
     const wg = liveGame?.modern && this.energy.some(grass) && liveGame.wildGrowthOn(this);
     const prism = 'Grass|Fire|Water|Lightning|Psychic|Fighting|Darkness|Metal|Dragon'; // Prism Energy on a Basic PokAcmon: every type, 1 at a time
     const units = (e) => (e.special === 'ignition' ? (this.card.stage > 0 ? 3 : 1) : e.provides || 1); // Ignition Energy: 3 Colorless on an Evolution PokAcmon
-    return this.energy.flatMap((e) => Array(units(e) * (wg && grass(e) ? 2 : 1)).fill(e.special === 'prism' && this.card.stage === 0 ? prism : e.energyType));
+    return this.energy.flatMap((e) => Array(units(e) * (wg && grass(e) ? 2 : 1)).fill((e.special === 'prism' && this.card.stage === 0) || e.special === 'legacy' ? prism : e.energyType)); // Legacy Energy: every type, 1 at a time
   }
   // Energy as it pays for attacks (Pokémon Powers like Energy Burn can change it).
   get payTypes() {
@@ -872,6 +872,7 @@ export class Game {
       if (fx.timesSelfBasicEnergy) base = fx.timesSelfBasicEnergy * a.energy.filter((en) => !en.special).length; // Space Crash
       if (fx.bonusIfBenchType && me?.bench.some((x) => x.card.type === fx.bonusIfBenchType.type)) base += fx.bonusIfBenchType.n; // Drill Smash
       if (fx.timesOwnStage1 && me) base = fx.timesOwnStage1 * this.allMons(me).filter((x) => x.card.stage === 1).length; // One-derful Rumble
+      if (fx.timesOwnTypeInPlay && me) base = fx.timesOwnTypeInPlay.n * this.allMons(me).filter((x) => x.card.type === fx.timesOwnTypeInPlay.type).length; // Forest March
       if (fx.timesDefEnergy) base = fx.timesDefEnergy * d.energyTypes.length; // Energy Press
       if (fx.selfCountersTimes) return [0, fx.selfCountersTimes.n * fx.selfCountersTimes.max]; // Undulating Slice
       if (fx.timesOppTypeEnergyAll && foe) base = fx.timesOppTypeEnergyAll.n * this.allMons(foe).reduce((t, x) => t + x.energyTypes.filter((y) => y === fx.timesOppTypeEnergyAll.type).length, 0); // Redirected Sunlight
@@ -1721,6 +1722,7 @@ export class Game {
     await this.hooks.onAttack?.({ p: p.idx, from: a.id, to: d.id, atk: atk.name, type: a.card.type });
     this.attacking = a; // spread() knows this damage comes from an attack (shields, "takes less damage from attacks")
     const nitro = this.modern && a.card.type === 'Fire' ? a.energy.filter((en) => en.special === 'nitroFire') : [];
+    const boomerang = this.modern ? a.energy.filter((en) => en.special === 'boomerang') : [];
     try {
       await this.resolveAttack(p, atk);
     } finally {
@@ -1729,6 +1731,8 @@ export class Game {
     }
     // Nitro Fire Energy discarded by this Fire PokAcmon's own attack goes back to the hand (before Knock Outs are handled).
     for (const en of nitro) if (p.discard.includes(en)) { p.hand.push(this.pullFromDiscard(p, en)); this.plog(p, 'log.t.icePop', { c: C(en) }); }
+    // Boomerang Energy discarded by this PokAcmon's own attack comes back to it after attacking.
+    for (const en of boomerang) if (p.discard.includes(en) && this.allMons(p).includes(a)) { a.energy.push(this.pullFromDiscard(p, en)); this.plog(p, 'log.t.attach', { c: C(en), m: a.name }); }
     // Swallow Dive: "if this Pokémon used Agility during your last turn" (recorded after this attack's own damage).
     if (this.allMons(p).includes(a)) a.effects.lastAtk = { atk: atk.name, expires: this.turn + 2 };
     if (this.modern) this.checkEnergyRules();
@@ -1919,6 +1923,11 @@ export class Game {
         }
         // Sturdy (Crustle): at full HP, a Knock Out by attack damage leaves it at 10 HP instead.
         if (this.modern && !d.damage && dmg >= d.maxHp && d.card.powerKind === 'sturdy' && this.powerOn(d)) { dmg = d.maxHp - 10; notes.push('sturdy'); }
+        else if (this.modern && !d.damage && dmg >= d.maxHp && d.tools.some((t) => t.card.tool === 'survivalBrace')) { // Survival Brace: left at 10 HP, then discarded
+          dmg = d.maxHp - 10; notes.push('sturdy');
+          const sb = d.tools.find((t) => t.card.tool === 'survivalBrace'); d.tools.splice(d.tools.indexOf(sb), 1); this.ownerOf(d)?.discard.push(sb.card);
+          this.log('log.toolOff', { m: d.name, c: C(sb.card) }, 'status');
+        }
         await this.hit(a, d, dmg, notes);
         d.damage += dmg;
         dealt = dmg;
