@@ -462,6 +462,15 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         case 'fightingGong': if (deckHas((x) => ofType('Fighting')(x) || (isBasic(x) && x.type === 'Fighting')) && once('gong')) T('fightingGong', {}, 'take a basic Fighting Energy or a Basic Fighting Pokémon from your deck.'); break;
         case 'lilliesDetermination': if (once('lillie')) T('lilliesDetermination', {}, `shuffle your hand into your deck and draw ${p.prizes.length === 6 ? 8 : 6} cards.`); break;
         case 'megaSignal': if (deckHas((x) => isMega(x)) && once('msig')) T('megaSignal', {}, 'take a Mega Evolution Pokémon ex from your deck.'); break;
+        case 'janinesSecretArt': if (mons.some((x) => x.card.type === 'Darkness') && deckHas(ofType('Darkness')) && once('janine')) T('janinesSecretArt', {}, 'attach a Basic Darkness Energy from your deck to each of up to 2 of your Darkness Pokémon (the Active one becomes Poisoned).'); break;
+        case 'kieran':
+          if (once('kieranBoost')) T('kieranBoost', {}, "your Pokémon do 30 more damage to the opponent's Active Pokémon ex and V this turn.", { mode: 'boost' });
+          for (const b of p.bench) if (once('kieran' + b.id)) T('kieranSwitch', { m: b.name }, `switch your Active ${p.active.name} with ${monEn(b)}.`, { target: b, mode: 'switch' });
+          break;
+        case 'lacey': if (once('lacey')) T('lacey', {}, `shuffle your hand into your deck and draw ${o.prizes.length <= 3 ? 8 : 4} cards.`); break;
+        case 'larrysSkill': if (once('larry')) T('larrysSkill', {}, 'discard your hand and take a Pokémon, a Supporter and a Basic Energy from your deck.'); break;
+        case 'maxRod': if (p.discard.some((x) => x.kind === 'pokemon' || basicEnergy(x)) && once('maxrod')) T('maxRod', {}, 'put up to 5 Pokémon and Basic Energy cards from your discard pile into your hand.'); break;
+        case 'ogresMask': if (mons.some((x) => x.card.tags?.includes('ex') && x.name.includes('Ogerpon')) && p.discard.some((x) => x.kind === 'pokemon' && x.tags?.includes('ex') && x.name.includes('Ogerpon')) && once('ogresmask')) T('ogresMask', {}, 'swap an Ogerpon ex in play with one from your discard pile (everything stays on it).'); break;
         case 'briar': if (o.prizes.length === 2 && !p.flags.briar && once('briar')) T('briar', {}, "this turn, a Knock Out of the opponent's Active by your Tera Pokémon's attack gives 1 more Prize card."); break;
         case 'bugCatchingSet': if (p.deck.length && once('bugset')) T('bugCatchingSet', {}, 'look at the top 7 cards of your deck and take up to 2 Grass Pokémon or Basic Grass Energy.'); break;
         case 'carmine': if (once('carmine')) T('carmine', {}, 'discard your hand and draw 5 cards.'); break;
@@ -557,6 +566,50 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         case 'fightingGong': { const x = await take((y) => ofType('Fighting')(y) || (isBasic(y) && y.type === 'Fighting'), 'prompt.q.searchAny', 'Choose a basic Fighting Energy or Basic Fighting Pokémon.', { ai: (y) => (y.kind === 'pokemon' ? 2 : 1) }); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
         case 'lilliesDetermination': { const n = p.prizes.length === 6 ? 8 : 6; this.shuffleHandIn(p); L('drew', { n: this.draw(p, n) }); break; }
         case 'megaSignal': { const x = await take((y) => isMega(y), 'prompt.q.searchPokemon', 'Choose a Mega Evolution Pokémon ex.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
+        case 'janinesSecretArt': {
+          const used = [];
+          for (let k = 0; k < 2 && p.deck.some(ofType('Darkness')); k++) {
+            const pool = this.allMons(p).filter((x) => x.card.type === 'Darkness' && !used.includes(x));
+            if (!pool.length) break;
+            const t = await this.pickMonOrNone(p, 'attachTo', pool, 'prompt.q.attachTo', { c: C(c) }, 'Attach a Basic Darkness Energy from your deck to which Darkness Pokémon?', (x) => (x === p.active ? 1 : 2) - x.energy.length * 0.2);
+            if (!t) break;
+            used.push(t);
+            const en = p.deck.find(ofType('Darkness'));
+            await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: en });
+            t.energy.push(this.searchDeck(p, en));
+            this.plog(p, 'log.energy', { c: C(en), m: t.name });
+          }
+          shuffle(p.deck);
+          if (p.active && used.includes(p.active)) this.applyStatus(p.active, 'poisoned');
+          break;
+        }
+        case 'kieran':
+          if (act.mode === 'switch') { this.swapActive(p, m); L('switch', { m: p.active.name }); await this.becameActive(p); }
+          else { p.flags.kieran = true; this.plog(p, 'log.boostEx', { n: 30 }); }
+          break;
+        case 'lacey': { const n = o.prizes.length <= 3 ? 8 : 4; this.shuffleHandIn(p); L('drew', { n: this.draw(p, n) }); break; }
+        case 'larrysSkill': {
+          p.discard.push(...p.hand.splice(0));
+          for (const [ok, en] of [[(y) => y.kind === 'pokemon', 'Choose a Pokémon.'], [(y) => y.ttype === 'supporter', 'Choose a Supporter card.'], [basicEnergy, 'Choose a Basic Energy card.']]) {
+            const x = await this.pickCard(p, 'search', p.deck.filter(ok), 'prompt.q.searchAny', { c: C(c) }, en, { none: true, ai: (y) => (y.stage > 0 ? 2 : 1) });
+            if (x) p.hand.push(this.searchDeck(p, x));
+          }
+          shuffle(p.deck);
+          L('drew', { n: p.hand.length });
+          break;
+        }
+        case 'maxRod': { const n = await fromDiscard((y) => y.kind === 'pokemon' || basicEnergy(y), 5, 'prompt.q.fromDiscard'); L('drew', { n }); break; }
+        case 'ogresMask': {
+          const inPlay = this.allMons(p).filter((x) => x.card.tags?.includes('ex') && x.name.includes('Ogerpon'));
+          const t = await this.pickMon(p, 'promote', inPlay, 'prompt.q.ogresMaskFrom', { c: C(c) }, 'Swap which Ogerpon ex in play?', (x) => x.damage);
+          const x = await this.pickCard(p, 'search', p.discard.filter((y) => y.kind === 'pokemon' && y.tags?.includes('ex') && y.name.includes('Ogerpon')), 'prompt.q.fromDiscard', { c: C(c) }, 'Which Ogerpon ex from your discard pile takes its place?', { ai: () => 1 });
+          if (!t || !x) break;
+          const old = t.stack[t.stack.length - 1];
+          p.discard.splice(p.discard.indexOf(x), 1, old);
+          t.stack[t.stack.length - 1] = x;
+          this.plog(p, 'log.ogresMask', { a: old.name, b: x.name });
+          break;
+        }
         case 'briar': p.flags.briar = true; this.plog(p, 'log.briar', {}); break;
         case 'bugCatchingSet': {
           const top = p.deck.splice(-7);

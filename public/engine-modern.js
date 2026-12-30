@@ -55,6 +55,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (q && a.card.stage === 0 && a.card.type === 'Lightning' && this.allMons(q).some((x) => x.card.powerKind === 'transistor' && this.powerOn(x))) n += 30;
       if (q?.flags.blackBelt && d?.card.tags?.includes('ex') && o?.active === d) n += 40; // Black Belt's Training
       if (tool(a, 'bindingMochi') && a.status.poisoned) n += 40; // Binding Mochi
+      if (tool(a, 'maximumBelt') && d?.card.tags?.includes('ex') && o?.active === d) n += 50; // Maximum Belt
+      if (q?.flags.kieran && (d?.card.tags?.includes('ex') || d?.card.tags?.includes('V')) && o?.active === d) n += 30; // Kieran
       if (a.card.powerKind === 'adrenaPower' && this.powerOn(a) && a.energyTypes.some((t) => t === 'Darkness' || t === 'Any')) n += 100; // Adrena-Power (Okidogi)
       return n + this.megaAttackBonus(a, q);
     },

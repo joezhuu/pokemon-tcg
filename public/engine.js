@@ -1855,6 +1855,11 @@ export class Game {
         let { dmg, notes } = fx.mirrorMove ? { dmg: base, notes: [] } : this.finalDamage(a, d, base, { noWR: fx.noWR, noWROnly: fx.noWROnly, noRes: fx.noRes, ignoreDef: fx.ignoreDefEffects, noWeakness: fx.noWeakness });
         if (surge > 0 && dmg > 0) dmg += 10;
         if (this.modern && dmg > 0 && !ignoreDef) dmg = await this.swshBeforeDamage(a, d, dmg, notes); // Infiltrator
+        if (this.modern && dmg > 0 && a.card.type === 'Dragon' && d.tools.some((t) => t.card.tool === 'habanBerry')) { // Haban Berry: 60 less from a Dragon attacker, then it is discarded
+          dmg = Math.max(0, dmg - 60); notes.push('reduce');
+          const hb = d.tools.find((t) => t.card.tool === 'habanBerry'); d.tools.splice(d.tools.indexOf(hb), 1); this.ownerOf(d)?.discard.push(hb.card);
+          this.log('log.toolOff', { m: d.name, c: C(hb.card) }, 'status');
+        }
         if (this.modern && dmg > 0 && d.card.powerKind === 'adrenaPheromone' && this.powerOn(d) && d.energyTypes.some((t) => isType(t, 'Darkness'))) { // Adrena-Pheromone (Fezandipiti)
           if (await this.flip('power', { pw: d.card.power.name }, [{ key: 'coin.o.preventDamage', params: {} }, { key: 'coin.o.nothing', params: {} }])) { dmg = 0; notes.push('shield'); }
         }
