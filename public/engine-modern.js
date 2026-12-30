@@ -578,6 +578,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'tandemUnit': if (usable(mon) && p.bench.length < MAX_BENCH && p.deck.some((x) => isBasic(x) && x.type === 'Lightning')) A('put up to 2 Basic Lightning Pokémon from your deck onto your Bench. Once per turn.'); break;
             case 'psychicEmbrace': if (p.discard.some((x) => basicEnergy(x) && x.energyType === 'Psychic') && this.allMons(p).some((x) => x.card.type === 'Psychic' && x.hpLeft > 20)) A('attach a basic Psychic Energy from your discard pile to one of your Psychic Pokémon and put 2 damage counters on it. As often as you like.'); break;
             case 'chargingUp': if (usable(mon) && p.discard.some(basicEnergy)) A('attach a basic Energy from your discard pile to this Pokémon. Once per turn.'); break;
+            case 'electricStreamer': if (handEnergy('Lightning') && this.allMons(p).some((x) => x.name.startsWith("Iono's"))) A("attach a basic Lightning Energy from your hand to one of your Iono's PokAcmon. As often as you like."); break; // Iono's Bellibolt ex
+            case 'flashingDraw': if (usable(mon) && mon.energy.some((en) => basicEnergy(en) && en.energyType === 'Lightning') && p.hand.length < 6 && p.deck.length) A('discard a basic Lightning Energy from this PokAcmon to draw until you have 6 cards. Once per turn.'); break;
             case 'infernoFandango': if (handEnergy('Fire')) A('attach a basic Fire Energy from your hand to one of your PokAcmon. As often as you like.'); break; // Emboar
             case 'superCold': if (handEnergy('Water')) A('attach a basic Water Energy from your hand to one of your Pokémon. As often as you like.'); break;
             case 'quickSearch': if (usable(mon) && !p.flags.quickSearch && p.deck.length) A('search your deck for any card and put it into your hand. Once per turn.'); break;
@@ -706,6 +708,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'energyCarnival': await attachFromHand(null, this.allMons(p)); break;
         case 'superCold': await attachFromHand('Water', this.allMons(p)); p.flags.powers[m.id] = false; break;
         case 'infernoFandango': await attachFromHand('Fire', this.allMons(p)); p.flags.powers[m.id] = false; break;
+        case 'electricStreamer': await attachFromHand('Lightning', this.allMons(p).filter((x) => x.name.startsWith("Iono's"))); p.flags.powers[m.id] = false; break;
+        case 'flashingDraw': { const en = m.energy.find((y) => basicEnergy(y) && y.energyType === 'Lightning'); p.discard.push(...m.energy.splice(m.energy.indexOf(en), 1)); this.plog(p, 'log.t.drewN', { n: this.draw(p, Math.max(0, 6 - p.hand.length)) }); break; }
         case 'clairvoyantSense': await attachFromHand('Psychic', p.bench); this.plog(p, 'log.t.drewN', { n: this.draw(p, 2) }); break;
         case 'tandemUnit':
           for (let k = 0; k < 2 && p.bench.length < MAX_BENCH; k++) {
@@ -906,6 +910,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         p.discard.push(...a.energy.splice(0)); // Riotous Blasting
         bonus += fx.optionalDiscardAllBonus;
       }
+      if (fx.zapTools) { // Zapping Short: discard the Defending PokAcmon's Tools first; if any, it is Paralyzed afterwards
+        const d = this.opp(p).active;
+        this.zapped = false;
+        if (d?.tools.length && !this.effectsBlocked(d)) { const n = d.tools.length; this.opp(p).discard.push(...d.tools.splice(0).map((t) => t.card)); this.log('log.toolsDiscarded', { m: d.name, n }, 'status'); this.zapped = true; }
+      }
       if (fx.flipPerOppBenchTails) { // Bench Manipulation: the opponent flips for each of their Benched PokAcmon; damage per tails
         const o = this.opp(p);
         let tails = 0;
@@ -1091,6 +1100,12 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.scoopBench && p.bench.length) { // Happy Return: a Benched PokAcmon and its cards back to the hand
         const t = await this.pickMon(p, 'promote', p.bench, 'prompt.q.scoopBench', { c: atk.name }, 'Put which Benched PokAcmon (and its cards) into your hand?', (x) => x.damage - x.energy.length * 5);
         if (t) { p.hand.push(...this.removeFromPlay(p, t)); this.plog(p, 'log.toHand', { m: t.name }); }
+      }
+      if (fx.zapTools && this.zapped && d && o.active === d && !this.effectsBlocked(d)) { this.applyStatus(d, 'paralyzed'); this.zapped = false; }
+      if (fx.selfDamageFlipKO && this.allMons(p).includes(a)) { // Thump-Thump Boom: this PokAcmon takes the damage, then a coin: heads KOs the opponent's Active
+        await this.hit(null, a, fx.selfDamageFlipKO); a.damage += fx.selfDamageFlipKO; this.log('log.recoil', { m: a.name, n: fx.selfDamageFlipKO }, 'dmg');
+        const t = o.active;
+        if (t && (await this.flip('attack', { atk: atk.name }, [{ key: 'coin.o.koActive', params: {} }, { key: 'coin.o.nothing', params: {} }])) && !this.effectsBlocked(t)) { t.damage = Math.max(t.damage, t.maxHp); this.log('log.hydraBreath', { m: t.name }, 'dmg'); }
       }
       if (fx.discardOwnThenOpp && p.hand.length) { // Hacking: discard a card from your hand; if you do, the opponent discards one of theirs
         const mine = await this.pickCard(p, 'discard', p.hand, 'prompt.q.discard1', { c: atk.name }, 'Choose a card from your hand to discard.', { none: true, unique: false, ai: (y) => (y.kind === 'energy' ? 1 : 0) });
