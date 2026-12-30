@@ -454,6 +454,9 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         case 'fightingGong': if (deckHas((x) => ofType('Fighting')(x) || (isBasic(x) && x.type === 'Fighting')) && once('gong')) T('fightingGong', {}, 'take a basic Fighting Energy or a Basic Fighting Pokémon from your deck.'); break;
         case 'lilliesDetermination': if (once('lillie')) T('lilliesDetermination', {}, `shuffle your hand into your deck and draw ${p.prizes.length === 6 ? 8 : 6} cards.`); break;
         case 'megaSignal': if (deckHas((x) => isMega(x)) && once('msig')) T('megaSignal', {}, 'take a Mega Evolution Pokémon ex from your deck.'); break;
+        case 'billyONare': if (p.deck.length && once('billy')) T('billyONare', {}, 'draw 2 cards, then 2 more if you have 10 or more cards in your hand.'); break;
+        case 'blackBeltsTraining': if (!p.flags.blackBelt && once('blackbelt')) T('blackBeltsTraining', {}, "your Pokémon do 40 more damage to the opponent's Active Pokémon ex this turn."); break;
+        case 'hopsBag': if (p.bench.length < MAX_BENCH && deckHas((x) => isBasic(x) && x.name.startsWith("Hop's")) && once('hopsbag')) T('hopsBag', {}, "put up to 2 Basic Hop's Pokémon from your deck onto your Bench."); break;
         case 'premiumPowerPro': if (!p.flags.ppp && once('ppp')) T('premiumPowerPro', {}, 'your Fighting Pokémon do 30 more damage this turn.'); break;
         case 'wallysCompassion': for (const m of mons) if (isMega(m.card) && m.damage && once('wally' + m.id)) T('wallysCompassion', { m: m.name }, `heal all damage from ${monEn(m)} and put its Energy into your hand.`, { target: m }); break;
         case 'dawn': if (once('dawn')) T('dawn', {}, 'take a Basic, a Stage 1 and a Stage 2 Pokémon from your deck.'); break;
@@ -536,6 +539,18 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         case 'fightingGong': { const x = await take((y) => ofType('Fighting')(y) || (isBasic(y) && y.type === 'Fighting'), 'prompt.q.searchAny', 'Choose a basic Fighting Energy or Basic Fighting Pokémon.', { ai: (y) => (y.kind === 'pokemon' ? 2 : 1) }); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
         case 'lilliesDetermination': { const n = p.prizes.length === 6 ? 8 : 6; this.shuffleHandIn(p); L('drew', { n: this.draw(p, n) }); break; }
         case 'megaSignal': { const x = await take((y) => isMega(y), 'prompt.q.searchPokemon', 'Choose a Mega Evolution Pokémon ex.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
+        case 'billyONare': { let n = this.draw(p, 2); if (p.hand.length >= 10) n += this.draw(p, 2); L('drew', { n }); break; }
+        case 'blackBeltsTraining': p.flags.blackBelt = true; this.plog(p, 'log.boostEx', { n: 40 }); break;
+        case 'hopsBag': {
+          let n = 0;
+          for (let k = 0; k < 2 && p.bench.length < MAX_BENCH; k++) {
+            const x = await this.pickCard(p, 'search', p.deck.filter((y) => isBasic(y) && y.name.startsWith("Hop's")), 'prompt.q.callFamily', { c: C(c) }, "Choose a Basic Hop's Pokémon to put onto your Bench.", { of: 2, none: k > 0, ai: (y) => y.hp + (y.prizes ? 50 : 0) });
+            if (!x) break;
+            await this.benchFromDeck(p, x); n++;
+          }
+          shuffle(p.deck);
+          break;
+        }
         case 'premiumPowerPro': p.flags.ppp = true; this.plog(p, 'log.boost', { n: 30, t: { $type: 'Fighting' } }); break;
         case 'wallysCompassion': {
           // Energy goes back to the hand only if damage was healed (Life-Locked can stop that).

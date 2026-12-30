@@ -900,6 +900,7 @@ export class Game {
       if (fx.timesOwnDamaged && me) base = fx.timesOwnDamaged * this.allMons(me).filter((x) => x.damage).length;
       if (fx.bonusIfUsedLastTurn && a.effects.lastAtk?.atk === fx.bonusIfUsedLastTurn.atk && a.effects.lastAtk.expires === this.turn) base += fx.bonusIfUsedLastTurn.n;
       if (fx.needsStadium && !this.stadium) return [0, 0];
+      if (fx.needsOppPrizes && foe && !fx.needsOppPrizes.includes(foe.prizes.length)) return [0, 0];
       if (fx.optionalBonusSelfDamage) return [base, base + fx.optionalBonusSelfDamage.bonus];
       if (fx.discardAllTypeTimes) { // "for each Energy card you discarded": counted here, before smPreDamage discards them
         const k = a.energy.filter((en) => isType(en.energyType, fx.discardAllTypeTimes.type)).length * fx.discardAllTypeTimes.n;

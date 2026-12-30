@@ -575,6 +575,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
       const o = this.opp(p), d = o.active;
       let bonus = 0;
       if (fx.needsStadium && !this.stadium) { this.log('log.failed', { atk: atk.name }); return -1e9; } // Revelation Dance
+      if (fx.needsOppPrizes && !fx.needsOppPrizes.includes(o.prizes.length)) { this.log('log.failed', { atk: atk.name }); return -1e9; } // Fickle Spitting (3 or 4)
       if (fx.discardDefToolsBonus && d?.tools.length && !this.effectsBlocked(d)) {
         const n = d.tools.length;
         o.discard.push(...d.tools.splice(0).map((t) => t.card));

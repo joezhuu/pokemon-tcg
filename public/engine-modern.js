@@ -51,6 +51,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (tool(a, 'vitalityBand')) n += 10;
       if (tool(a, 'defianceBand') && o && q.prizes.length > o.prizes.length) n += 30;
       if (q && a.card.stage === 0 && a.card.type === 'Lightning' && this.allMons(q).some((x) => x.card.powerKind === 'transistor' && this.powerOn(x))) n += 30;
+      if (q?.flags.blackBelt && d?.card.tags?.includes('ex') && o?.active === d) n += 40; // Black Belt's Training
       return n + this.megaAttackBonus(a, q);
     },
     // Damage reductions of the Defending Pokémon (after Weakness and Resistance).
