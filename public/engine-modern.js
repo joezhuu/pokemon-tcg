@@ -968,6 +968,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
     // Choices made before the damage (they add to it).
     async modernPreDamage(p, a, atk, fx) {
       let bonus = 0;
+      if (fx.selfCountersTimes) { // Undulating Slice: up to N damage counters on this Pokémon, damage for each
+        const k = await this.pickNumber(p, 'drawN', fx.selfCountersTimes.max, 'prompt.q.selfCounters', { c: atk.name }, `How many damage counters do you put on this Pokémon (${fx.selfCountersTimes.n} damage each)?`, (x) => (x * 10 < a.hpLeft ? x : -10));
+        if (k) { a.damage += k * 10; this.log('log.counters', { n: k, list: a.name }, 'dmg'); }
+        bonus += fx.selfCountersTimes.n * k;
+      }
       if (fx.needsOwnTool) { // Reforged Axe: discard all Tools from this Pokémon first; none means the attack does nothing
         if (!a.tools.length) { this.log('log.failed', { atk: atk.name }); return -1e9; }
         p.discard.push(...a.tools.splice(0).map((t) => t.card)); this.log('log.toolsDiscarded', { m: a.name }, 'status');

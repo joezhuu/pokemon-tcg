@@ -167,6 +167,17 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       // Fall Back to Reload (Clawitzer): it just moved to the Bench; attach up to 2 basic Water Energy from the hand to it.
       const back = this.movedToBench?.turn === this.turn ? this.movedToBench.m : null;
       this.movedToBench = null;
+      // Zero to Hero (Palafin): it just moved to the Bench; swap it for a Palafin ex from the deck (everything stays on it).
+      if (back && p.bench.includes(back) && back.card.powerKind === 'zeroToHero' && this.powerOn(back) && !p.flags['hero' + back.id] && p.deck.some((x) => x.name === 'Palafin ex')) {
+        if (await this.yesNo(p, 'prompt.q.zeroToHero', { c: back.card.power.name }, 'Switch this Palafin for a Palafin ex from your deck?', 1)) {
+          p.flags['hero' + back.id] = true;
+          const ex = this.searchDeck(p, p.deck.find((x) => x.name === 'Palafin ex'));
+          const old = back.stack[back.stack.length - 1];
+          back.stack[back.stack.length - 1] = ex;
+          p.deck.push(old); shuffle(p.deck);
+          this.plog(p, 'log.ogresMask', { a: old.name, b: ex.name });
+        }
+      }
       if (back && p.bench.includes(back) && back.card.powerKind === 'fallBackToReload' && this.powerOn(back) && !p.flags['reload' + back.id] && p.hand.some(ofType('Water'))) {
         p.flags['reload' + back.id] = true;
         let n = 0;
