@@ -555,6 +555,7 @@ export class Game {
         if (fx.needsDefTera && !d.card.tera) return;
         if (fx.gx && p.gxUsed) return; // only 1 GX attack per game
         if (fx.copyBenchTag && !p.bench.some((x) => x.card.tags?.includes(fx.copyBenchTag) && x.card.attacks.length)) return;
+        if (fx.copyBenchPrefix && !p.bench.some((x) => x.name.startsWith(fx.copyBenchPrefix) && x.card.attacks.length)) return; // Night Joker (N's)
         if (fx.flipMetronome && !d?.card.attacks.length) return;
         add('attack', lbl('attack', { name: atk.name }), this.attackPreview(p, i), { index: i });
       });
@@ -1725,14 +1726,14 @@ export class Game {
     if (fx.flipMetronome && !(await flip(O('copy'), O('miss')))) return fail();
     // Metronome: copy one of the Defending Pokémon's attacks, without its Energy cost or other requirements.
     // Cross Fusion Strike: the same with the attacks of your own Benched Fusion Strike Pokémon.
-    if (fx.metronome || fx.flipMetronome || fx.copyBenchTag || fx.copyLastAttack || fx.copyOppDeckTop) {
+    if (fx.metronome || fx.flipMetronome || fx.copyBenchTag || fx.copyBenchPrefix || fx.copyLastAttack || fx.copyOppDeckTop) {
       const last = o.until.lastAtk; // Copycat: the attack the opponent's Pokémon used during their last turn (not a GX attack)
       const copied = last && last.turn === this.turn - 1 && !last.gx ? (last.atk ? [last.atk] : CARDS[last.id]?.attacks.filter((x) => x.name === last.name) || []) : [];
       // Haughty Order: the attacks of the PokAcmon among the top 10 cards of the opponent's deck (then those cards are shuffled back).
       const topMons = fx.copyOppDeckTop ? o.deck.slice(-fx.copyOppDeckTop).filter((x) => x.kind === 'pokemon') : [];
       if (fx.copyOppDeckTop) { this.plog(o, 'log.t.sawHand', { list: o.deck.slice(-fx.copyOppDeckTop).map((x) => x.name).join(', '), c: atk.name }); shuffle(o.deck); }
-      const list = (fx.copyOppDeckTop ? topMons.flatMap((x) => x.attacks || []) : fx.copyLastAttack ? copied : fx.copyBenchTag ? p.bench.filter((x) => x.card.tags?.includes(fx.copyBenchTag)).flatMap((x) => this.attacksOf(x)) : this.attacksOf(o.active))
-        .filter((x) => !x.fx.metronome && !x.fx.flipMetronome && !x.fx.copyBenchTag && !x.fx.copyLastAttack && !x.fx.gx);
+      const list = (fx.copyOppDeckTop ? topMons.flatMap((x) => x.attacks || []) : fx.copyLastAttack ? copied : fx.copyBenchTag ? p.bench.filter((x) => x.card.tags?.includes(fx.copyBenchTag)).flatMap((x) => this.attacksOf(x)) : fx.copyBenchPrefix ? p.bench.filter((x) => x.name.startsWith(fx.copyBenchPrefix)).flatMap((x) => this.attacksOf(x)) : this.attacksOf(o.active))
+        .filter((x) => !x.fx.metronome && !x.fx.flipMetronome && !x.fx.copyBenchTag && !x.fx.copyBenchPrefix && !x.fx.copyLastAttack && !x.fx.gx);
       if (!list.length) return fail();
       const id = await this.pick(p, 'metronome', 'prompt.gen.title', 'prompt.q.metronome',
         list.map((x, k) => ({ id: String(k), label: { key: 'opt.attack', params: { name: x.name, d: x.damage || '—' } }, en: `${x.name}: ${x.damage || 'no'} damage. ${x.text}`, ai: x.base })),
