@@ -29,6 +29,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (m.card.powerKind === 'flareVeil' && this.powerOn(m)) return true;
       if (m.card.powerKind === 'protectiveCover' && this.powerOn(m)) return true; // Antique Cover Fossil
       if (m.energy.some((en) => en.special === 'mist')) return true;
+      if (m.card.powerKind === 'emperorsStance' && this.powerOn(m)) return true; // Emperor's Stance (Empoleon ex)
       if (m.card.type === 'Fighting' && m.energy.some((en) => en.special === 'rockyFighting')) return true; // Rocky Fighting Energy // Mist Energy: effects of the opponent's attacks
       const q = this.ownerOf(m);
       return !!(q && m.card.stage === 0 && isTR(m) && this.allMons(q).some((x) => x.card.powerKind === 'repellingVeil' && this.powerOn(x)));
@@ -110,7 +111,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       const bench = p.bench.length < MAX_BENCH;
       switch (c.tkind) {
         case 'tool':
-          for (const m of mons) if (!m.tools.length && once('tool' + c.name + m.id)) {
+          for (const m of mons) if (m.tools.length < (m.name.includes('Rotom') && mons.some((x) => x.card.powerKind === 'multiAdapter' && this.powerOn(x)) ? 2 : 1) && once('tool' + c.name + m.id)) { // Multi Adapter (Rotom ex): Rotom Pokémon may have 2 Tools
             if (c.tool === 'forestSealStone' && !m.card.tags?.includes('V')) continue;
             T('tool', { m: m.name }, `attach the Pokémon Tool ${c.name} to ${monEn(m)}: ${c.text}`, { target: m });
           }

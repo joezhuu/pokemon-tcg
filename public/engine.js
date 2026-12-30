@@ -1704,6 +1704,10 @@ export class Game {
       const n = this.allMons(this.opp(p)).filter((x) => x.card.powerKind === 'holes' && this.powerOn(x)).length;
       if (n) { old.damage += 20 * n; this.log('log.counters', { n: 2 * n, list: old.name }, 'dmg'); }
     }
+    if (this.modern && this.current === p && this.phase !== 'checkup') { // Swirling Prose (the opponent's Active Mismagius ex): the new Active is Confused
+      const ma = this.opp(p).active;
+      if (ma?.card.powerKind === 'swirlingProse' && this.powerOn(ma)) this.applyStatus(benched, 'confused');
+    }
   }
 
   applyStatus(m, s) {
