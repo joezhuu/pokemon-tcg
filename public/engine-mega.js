@@ -21,6 +21,8 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       if (q) n += 20 * this.allMons(q).filter((x) => x.card.powerKind === 'regalCheer' && this.powerOn(x)).length; // Regal Cheer (Serperior ex)
       if (q && a.name.startsWith("Cynthia's")) n += 30 * this.allMons(q).filter((x) => x.card.powerKind === 'cheerOnToGlory' && this.powerOn(x)).length; // Cheer On to Glory
       if (a.card.type === 'Fighting' && q) n += 30 * this.allMons(q).filter((x) => x.card.powerKind === 'powerfulASalt' && this.powerOn(x)).length; // Powerful a-Salt
+      if (a.name.startsWith("Hop's") && this.stadiumIs('postwick')) n += 30; // Postwick
+      if (a.name.startsWith("Hop's") && tool(a, 'hopsChoiceBand')) n += 30; // Hop's Choice Band
       if (q && a.name.startsWith("Hop's") && this.allMons(q).some((x) => x.card.powerKind === 'extraHelpings' && this.powerOn(x))) n += 30; // Extra Helpings (Hop's Snorlax): doesn't stack
       if (a.card.type === 'Lightning') n += 20 * a.energy.filter((en) => en.special === 'voltaic').length; // Voltaic Lightning Energy
       return n + this.swshAttackBonus(a, q);
@@ -74,6 +76,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       const by = this.koBy;
       if (by && isEx(by.card) && m.card.type === 'Darkness' && this.allMons(q).some((x) => x.card.powerKind === 'shadowyConcealment')) n = Math.max(0, n - 1);
       if (by && m.card.type === 'Colorless' && this.stadiumIs('legendarySummit')) n = Math.max(0, n - 1); // Legendary Summit: KO by an attack
+      if (by && tool(m, 'lilliesPearl') && m.name.startsWith("Lillie's") && this.ownerOf(by) !== q) n = Math.max(0, n - 1); // Lillie's Pearl
       if (by && isEx(by.card) && m.card.powerKind === 'fragileHusk' && this.powerOn(m)) return 0; // Fragile Husk
       if (by && by.card.powerKind === 'greedyEater' && this.powerOn(by) && m.card.stage === 0 && this.ownerOf(by) !== q) n += 1; // Greedy Eater
       return n + this.swshPrizeBonus(q, m);
@@ -96,6 +99,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       let n = 0;
       if (tool(d, 'punkHelmet') && d.card.type === 'Darkness') n += 40;
       if (d.card.powerKind === 'automatedCombat') n += 30;
+      n += 20 * d.energy.filter((en) => en.special === 'spiky').length; // Spiky Energy
       if (!n) return;
       await this.spread(d, [[attacker, n]], { counters: true });
       this.log('log.counters', { n: n / 10, list: attacker.name }, 'dmg');
@@ -454,6 +458,9 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         case 'fightingGong': if (deckHas((x) => ofType('Fighting')(x) || (isBasic(x) && x.type === 'Fighting')) && once('gong')) T('fightingGong', {}, 'take a basic Fighting Energy or a Basic Fighting Pokémon from your deck.'); break;
         case 'lilliesDetermination': if (once('lillie')) T('lilliesDetermination', {}, `shuffle your hand into your deck and draw ${p.prizes.length === 6 ? 8 : 6} cards.`); break;
         case 'megaSignal': if (deckHas((x) => isMega(x)) && once('msig')) T('megaSignal', {}, 'take a Mega Evolution Pokémon ex from your deck.'); break;
+        case 'nsPPUp': if (p.bench.some((x) => x.name.startsWith("N's")) && p.discard.some(basicEnergy) && once('ppup')) T('nsPPUp', {}, "attach a Basic Energy from your discard pile to one of your Benched N's Pokémon."); break;
+        case 'redeemableTicket': if (p.prizes.length && p.deck.length >= p.prizes.length && once('ticket')) T('redeemableTicket', {}, 'put your Prize cards on the bottom of your deck and take new ones from the top.'); break;
+        case 'ruffian': if (this.allMons(o).some((x) => x.tools.length || x.energy.some((en) => en.special)) && once('ruffian')) T('ruffian', {}, "discard a Pokémon Tool and a Special Energy from one of the opponent's Pokémon."); break;
         case 'billyONare': if (p.deck.length && once('billy')) T('billyONare', {}, 'draw 2 cards, then 2 more if you have 10 or more cards in your hand.'); break;
         case 'blackBeltsTraining': if (!p.flags.blackBelt && once('blackbelt')) T('blackBeltsTraining', {}, "your Pokémon do 40 more damage to the opponent's Active Pokémon ex this turn."); break;
         case 'hopsBag': if (p.bench.length < MAX_BENCH && deckHas((x) => isBasic(x) && x.name.startsWith("Hop's")) && once('hopsbag')) T('hopsBag', {}, "put up to 2 Basic Hop's Pokémon from your deck onto your Bench."); break;
@@ -539,6 +546,22 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         case 'fightingGong': { const x = await take((y) => ofType('Fighting')(y) || (isBasic(y) && y.type === 'Fighting'), 'prompt.q.searchAny', 'Choose a basic Fighting Energy or Basic Fighting Pokémon.', { ai: (y) => (y.kind === 'pokemon' ? 2 : 1) }); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
         case 'lilliesDetermination': { const n = p.prizes.length === 6 ? 8 : 6; this.shuffleHandIn(p); L('drew', { n: this.draw(p, n) }); break; }
         case 'megaSignal': { const x = await take((y) => isMega(y), 'prompt.q.searchPokemon', 'Choose a Mega Evolution Pokémon ex.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
+        case 'nsPPUp': await this.attachFromDiscard(p, p.bench.filter((x) => x.name.startsWith("N's")), 1, basicEnergy, c.name); break;
+        case 'redeemableTicket': { // the Prize cards go to the bottom of the deck, the same number come off the top
+          const n = p.prizes.length;
+          shuffle(p.prizes); p.deck.unshift(...p.prizes.splice(0));
+          p.prizes = p.deck.splice(-n);
+          this.plog(p, 'log.t.newPrizes', { n });
+          break;
+        }
+        case 'ruffian': {
+          const t = await this.pickMon(p, 'snipe', this.allMons(o).filter((x) => x.tools.length || x.energy.some((en) => en.special)), 'prompt.q.ruffian', { c: C(c) }, "Discard a Pokémon Tool and a Special Energy from which of the opponent's Pokémon?", (x) => x.tools.length + x.energy.filter((en) => en.special).length + (x === o.active ? 1 : 0));
+          if (!t) break;
+          if (t.tools.length) { const tl = t.tools.shift(); o.discard.push(tl.card); this.log('log.toolOff', { m: t.name, c: C(tl.card) }, 'status'); }
+          const sp = t.energy.find((en) => en.special);
+          if (sp) { t.energy.splice(t.energy.indexOf(sp), 1); o.discard.push(sp); this.log('log.toolOff', { m: t.name, c: C(sp) }, 'status'); }
+          break;
+        }
         case 'billyONare': { let n = this.draw(p, 2); if (p.hand.length >= 10) n += this.draw(p, 2); L('drew', { n }); break; }
         case 'blackBeltsTraining': p.flags.blackBelt = true; this.plog(p, 'log.boostEx', { n: 40 }); break;
         case 'hopsBag': {

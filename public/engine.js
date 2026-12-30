@@ -168,6 +168,11 @@ export class Game {
       });
     }
     if (this.modern && m.card.powerKind === 'rotoMotor') own = own.map((a) => ({ ...a, cost: this.smAttackCost(m, a.cost) }));
+    if (this.modern && m.name.startsWith("Hop's") && m.tools.some((t) => t.card.tool === 'hopsChoiceBand')) own = own.map((a) => { // Hop's Choice Band: 1 Colorless less
+      const cost = [...a.cost], i = cost.lastIndexOf('Colorless');
+      if (i >= 0) cost.splice(i, 1);
+      return { ...a, cost };
+    });
     if (this.modern && m.card.powerKind === 'tuningEcho' && this.powerOn(m)) { // Noivern (JTG): equal hands, Frightening Howl costs nothing
       const q = this.ownerOf(m);
       if (q && q.hand.length === this.opp(q).hand.length) own = own.map((a) => (a.name === 'Frightening Howl' ? { ...a, cost: [] } : a));
