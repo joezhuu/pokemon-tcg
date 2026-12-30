@@ -960,6 +960,10 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
     // Choices made before the damage (they add to it).
     async modernPreDamage(p, a, atk, fx) {
       let bonus = 0;
+      if (fx.needsOwnTool) { // Reforged Axe: discard all Tools from this Pokémon first; none means the attack does nothing
+        if (!a.tools.length) { this.log('log.failed', { atk: atk.name }); return -1e9; }
+        p.discard.push(...a.tools.splice(0).map((t) => t.card)); this.log('log.toolsDiscarded', { m: a.name }, 'status');
+      }
       if (fx.discardAllTypeSelf) { const out = a.energy.filter((en) => en.energyType === fx.discardAllTypeSelf); if (out.length) { a.energy = a.energy.filter((en) => !out.includes(en)); p.discard.push(...out); this.log('log.discardedAll', { m: a.name, n: out.length }, 'status'); } } // Crimson Blaster
       if (fx.discardAllIfDefEvolved && this.opp(p).active?.card.stage > 0 && a.energy.length) { const n = a.energy.length; p.discard.push(...a.energy.splice(0)); this.log('log.discardedAll', { m: a.name, n }, 'status'); } // Dynamic Blaze
       if (fx.optionalDiscardBonus && a.energy.length >= fx.optionalDiscardBonus.n) {
@@ -1126,6 +1130,12 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           this.plog(p, 'log.energy', { c: C(en), m: t.name });
         }
         p.deck.push(...top); shuffle(p.deck);
+      }
+      if (fx.defToHp && d && o.active === d && d.hpLeft > fx.defToHp && !this.effectsBlocked(d)) { const n = d.hpLeft - fx.defToHp; await this.spread(a, [[d, n]], { counters: true }); this.log('log.counters', { n: n / 10, list: d.name }, 'dmg'); } // Chi-Atsu
+      if (fx.snipePerEnergy) { // Thunderburst Storm: 30 per Energy on this Pokémon to 1 of the opponent's Pokémon
+        const n = fx.snipePerEnergy * a.energyTypes.length;
+        const t = await this.pickMon(p, 'snipe', this.allMons(o), 'prompt.q.snipeAny', { c: atk.name, n }, `Choose an opponent's Pokémon to take ${n} damage.`, (x) => (x.hpLeft <= n ? 60 : 0) + (x.card.prizes ? 10 : 0) - x.hpLeft / 10);
+        if (t && n) { await this.spread(a, [[t, t === o.active ? this.finalDamage(a, t, n).dmg : n]]); this.log('log.benchSnipe', { n, list: t.name }, 'dmg'); }
       }
       if (fx.bothDraw) { this.plog(p, 'log.t.drewN', { n: this.draw(p, fx.bothDraw) }); this.plog(o, 'log.t.drewN', { n: this.draw(o, fx.bothDraw) }); } // Flower Shower
       if (fx.healAllTera) for (const x of this.allMons(p)) if (x.card.tera && x.damage) await this.heal(x, x.damage); // Fluorite

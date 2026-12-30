@@ -861,6 +861,9 @@ export class Game {
       if (fx.bonusIfOppBenchGE && foe && foe.bench.length >= fx.bonusIfOppBenchGE.min) base += fx.bonusIfOppBenchGE.n; // Deleting Slash
       if (fx.timesSelfBasicEnergy) base = fx.timesSelfBasicEnergy * a.energy.filter((en) => !en.special).length; // Space Crash
       if (fx.bonusIfBenchType && me?.bench.some((x) => x.card.type === fx.bonusIfBenchType.type)) base += fx.bonusIfBenchType.n; // Drill Smash
+      if (fx.timesOppSpecialEnergy && foe) base = fx.timesOppSpecialEnergy * this.allMons(foe).reduce((t, x) => t + x.energy.filter((en) => en.special).length, 0); // Diffuse Reflection
+      if (fx.bonusIfMoreEnergy && a.energyTypes.length > d.energyTypes.length) base += fx.bonusIfMoreEnergy; // Devouring Mouth
+      if (fx.needsOwnTool && !a.tools.length) return [0, 0]; // Reforged Axe
       if (fx.bonusIfSameEnergy && a.energyTypes.length === d.energyTypes.length) base += fx.bonusIfSameEnergy; // Precise Beak
       if (fx.bonusIfMorePrizes && me && foe && me.prizes.length > foe.prizes.length) base += fx.bonusIfMorePrizes; // Prize Count
       if (fx.bonusIfBenchTera && me?.bench.some((x) => x.card.tera)) base += fx.bonusIfBenchTera; // Shining Blaze

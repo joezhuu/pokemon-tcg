@@ -106,6 +106,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       if (tool(d, 'punkHelmet') && d.card.type === 'Darkness') n += 40;
       if (d.card.powerKind === 'automatedCombat') n += 30;
       n += 20 * d.energy.filter((en) => en.special === 'spiky').length; // Spiky Energy
+      if (d.card.powerKind === 'pummelingPayback' && this.powerOn(d)) n += 20 * d.energyTypes.filter((t) => t === 'Metal').length; // Pummeling Payback (Orthworm ex)
       if (!n) return;
       await this.spread(d, [[attacker, n]], { counters: true });
       this.log('log.counters', { n: n / 10, list: attacker.name }, 'dmg');
