@@ -1059,6 +1059,20 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const t = await this.pickMon(p, 'promote', p.bench, 'prompt.q.scoopBench', { c: atk.name }, 'Put which Benched PokAcmon (and its cards) into your hand?', (x) => x.damage - x.energy.length * 5);
         if (t) { p.hand.push(...this.removeFromPlay(p, t)); this.plog(p, 'log.toHand', { m: t.name }); }
       }
+      if (fx.evolveTypeFromDeck) { // Dark Awakening: up to N of your PokAcmon of a type evolve from the deck
+        const done = new Set();
+        for (let k = 0; k < fx.evolveTypeFromDeck.n; k++) {
+          const pool = this.allMons(p).filter((x) => !done.has(x) && x.card.type === fx.evolveTypeFromDeck.type && p.deck.some((y) => y.kind === 'pokemon' && y.evolvesFrom === x.name));
+          if (!pool.length) break;
+          const b = await this.pickMonOrNone(p, 'evolveWhich', pool, 'prompt.q.evolveWhich', { c: atk.name }, 'Which PokAcmon evolves from your deck?', (x) => x.card.stage + 2);
+          if (!b) break;
+          done.add(b);
+          const options = p.deck.filter((x) => x.kind === 'pokemon' && x.evolvesFrom === b.name);
+          const evo = options.length > 1 ? await this.pickCard(p, 'search', options, 'prompt.q.searchPokemon', { c: atk.name }, 'Choose the Evolution card.', { ai: (y) => y.hp }) : options[0];
+          await this.evolveMon(p, b, evo, { fromDeck: true });
+        }
+        shuffle(p.deck);
+      }
       if (fx.attachDiscardSelf && this.allMons(p).includes(a)) await this.attachFromDiscard(p, [a], fx.attachDiscardSelf.n, (y) => basicEnergy(y) && y.energyType === fx.attachDiscardSelf.type, atk.name, { upTo: true }); // Regi Charge
       if (fx.healOwnAll) for (const x of this.allMons(p)) await this.heal(x, fx.healOwnAll); // Shining Feathers
       if (fx.searchPrefix) { // Swim Together: up to N PokAcmon whose name starts with the prefix

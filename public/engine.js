@@ -458,6 +458,8 @@ export class Game {
 
     for (const c of p.hand) {
       if (c.kind === 'pokemon') {
+        // Potent Glare (the opponent's Active Team Rocket's Arbok): no PokAcmon with an Ability from the hand, except Team Rocket's.
+        if (this.modern && c.power?.ability && !c.name.startsWith("Team Rocket's") && this.opp(p).active?.card.powerKind === 'potentGlare' && this.powerOn(this.opp(p).active)) continue;
         if (c.stage === 0 && p.bench.length < MAX_BENCH && once('bench' + c.name))
           add('bench', lbl('bench', { c: C(c) }), `Play the Basic Pokémon ${c.name} (${c.hp} HP) from your hand onto your Bench (${p.bench.length}/${MAX_BENCH} used).`, { card: c });
         if (c.stage > 0)
@@ -810,6 +812,7 @@ export class Game {
       if (fx.minusDefRetreat && foe && foe.active === d) base = Math.max(0, base - fx.minusDefRetreat * this.retreatCost(foe, d)); // Shoulder Throw
       if (fx.bonusIfOppHandLE && foe && foe.hand.length <= fx.bonusIfOppHandLE.max) base += fx.bonusIfOppHandLE.n; // Cursed Slug
       if (fx.plusOwnEvolved && me) base += fx.plusOwnEvolved * this.allMons(me).filter((x) => x.card.stage > 0).length; // Evo-Lariat
+      if (fx.bonusIfBenchNameHas && me?.bench.some((x) => x.name.includes(fx.bonusIfBenchNameHas.name))) base += fx.bonusIfBenchNameHas.n; // Love Impact ("Nidoking" in its name)
       if (fx.bonusIfDefStage && d.card.stage === fx.bonusIfDefStage.stage) base += fx.bonusIfDefStage.n; // Giant Rock (Stage 2)
       if (fx.zeroBase) base = 0; // "N×" attacks whose damage all comes from a later step (Lava Burst)
       if (fx.bonusIfNamedKOLastTurn && me && me.koTurn === this.turn - 1 && me.koNames?.some((x) => x.startsWith(fx.bonusIfNamedKOLastTurn.prefix))) base += fx.bonusIfNamedKOLastTurn.n; // Rallying Horn
