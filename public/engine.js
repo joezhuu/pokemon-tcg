@@ -184,6 +184,10 @@ export class Game {
       const q = this.ownerOf(m);
       if (q && q.prizes.length > this.opp(q).prizes.length) own = own.map((a) => { const cost = [...a.cost], i = cost.lastIndexOf('Colorless'); if (i >= 0) cost.splice(i, 1); return { ...a, cost }; });
     }
+    if (this.modern && m.card.powerKind === 'foodPrep' && this.powerOn(m)) { // Food Prep (Crabominable): 1 Colorless less per Kofu in the discard pile
+      const q = this.ownerOf(m), n = q ? q.discard.filter((x) => x.name === 'Kofu').length : 0;
+      if (n) own = own.map((a) => { const cost = [...a.cost]; for (let k = 0; k < n; k++) { const i = cost.lastIndexOf('Colorless'); if (i >= 0) cost.splice(i, 1); } return { ...a, cost }; });
+    }
     if (this.modern && m.card.tera && m.tools.some((t) => t.card.tool === 'sparklingCrystal')) own = own.map((a) => { // Sparkling Crystal: 1 Energy less (any type)
       if (!a.cost.length) return a;
       const cost = [...a.cost], i = cost.lastIndexOf('Colorless');

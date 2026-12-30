@@ -1115,6 +1115,18 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           await this.attachHandCard(p, en, a);
         }
       }
+      if (fx.attachFromTop && p.deck.length) { // Larimar Rain: any Energy cards from the top N onto your Pokémon
+        const top = p.deck.splice(-fx.attachFromTop);
+        for (;;) {
+          const en = await this.pickCard(p, 'search', top.filter((y) => y.kind === 'energy'), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose an Energy card to attach (or none to stop).', { look: top, none: true, unique: false, ai: () => 1 });
+          if (!en) break;
+          const t = await this.pickMon(p, 'attachTo', this.allMons(p), 'prompt.q.attachTo', { c: atk.name }, `Attach ${en.name} to which Pokémon?`, (x) => (x.card.attacks.some((y) => y.cost.includes(en.energyType)) ? 2 : 0) + (x === a ? 1 : 0) - x.energy.length * 0.2);
+          await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: en });
+          t.energy.push(...top.splice(top.indexOf(en), 1));
+          this.plog(p, 'log.energy', { c: C(en), m: t.name });
+        }
+        p.deck.push(...top); shuffle(p.deck);
+      }
       if (fx.healAllTera) for (const x of this.allMons(p)) if (x.card.tera && x.damage) await this.heal(x, x.damage); // Fluorite
       if (fx.mayDraw && p.deck.length && (await this.yesNo(p, 'prompt.q.mayDraw', { c: atk.name, n: fx.mayDraw }, `Draw ${fx.mayDraw} cards?`, p.deck.length > 10 ? 1 : 0))) this.plog(p, 'log.t.drewN', { n: this.draw(p, fx.mayDraw) }); // Zircon Road
       if (fx.prismCharge && this.allMons(p).some((x) => x.card.tera)) { // Prism Charge: up to 3 Basic Energy of different types onto your Tera Pokémon
