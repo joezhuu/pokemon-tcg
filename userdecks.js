@@ -130,6 +130,22 @@ async function loadPool() {
     byName.set(k, list);
   }
   pool = byName;
+  // Every other print of a card the game can play (the same name in any set), so a list can name the exact print.
+  const sm = await builtinToDbSet();
+  const covered = new Set();
+  for (const list of byName.values()) for (const x of list) {
+    const c = x.card, i = String(c.id).lastIndexOf('-'), b = c.set || String(c.id).slice(0, i);
+    covered.add(`${String(sm.get(b) || b).toUpperCase()}-${String(c.id).slice(i + 1)}`);
+  }
+  for (const r of db.prepare("SELECT set_code, number, name, img, local_img FROM cards WHERE lang = 'EN' AND img IS NOT NULL ORDER BY id").all()) {
+    const list = byName.get(nameKey(r.name));
+    if (!list?.length) continue;
+    const key = `${String(r.set_code).toUpperCase()}-${r.number}`;
+    if (covered.has(key)) continue;
+    covered.add(key);
+    const base = list[0], pic = r.local_img || r.img;
+    list.push({ card: { ...base.card, id: `${r.set_code}-${r.number}`, set: r.set_code, img: pic, imgLarge: pic }, standard: base.standard, modern: base.modern });
+  }
   return pool;
 }
 // A card was approved: build the pool again on the next import.
@@ -152,7 +168,8 @@ export async function parseList(text) {
     if (!list?.length) { missing.push({ count, name, set: m[3] || '', number }); continue; }
     // Same name in several sets: prefer the printing with the same number, then a Standard one.
     // The same name can exist in several sets: take the print in the set the line names, then the same number.
-    const setOf = (c) => String(c.set || String(c.id).slice(0, String(c.id).lastIndexOf('-'))).toLowerCase();
+    const sm = await builtinToDbSet();
+    const setOf = (c) => { const b = String(c.set || String(c.id).slice(0, String(c.id).lastIndexOf('-'))); return String(sm.get(b) || b).toLowerCase(); };
     const wantSet = (m[3] || '').toLowerCase();
     const numOf = (c) => String(c.id).split('-').pop();
     const pick = list.find((x) => wantSet && setOf(x.card) === wantSet && number && numOf(x.card) === number)
