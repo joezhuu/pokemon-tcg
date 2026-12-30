@@ -50,10 +50,12 @@ const energyIcon = (type) => (type?.includes('|') ? type.split('|').map((x) => e
 // Energy symbols along the bottom of a Pokémon card, same types side by side: one per Energy up to 5;
 // past 5, one per type with the count on it.
 const enIcons = (cards) => {
-  const counts = new Map();
-  cards.forEach((c) => counts.set(c.energyType, (counts.get(c.energyType) || 0) + 1));
-  if (cards.length <= 5) return [...counts].map(([k, n]) => energyIcon(k).repeat(n)).join('');
-  return [...counts].map(([k, n]) => `<span class="en-n">${energyIcon(k)}<b>${n}</b></span>`).join('');
+  // Grouped by type. Each symbol carries its card (data-hov) so hovering it shows that Energy card big.
+  const groups = new Map();
+  cards.forEach((c) => groups.set(c.energyType, [...(groups.get(c.energyType) || []), c]));
+  const tagged = (k, c) => energyIcon(k).replace('<span ', `<span data-hov="u${c.uid}" `);
+  if (cards.length <= 5) return [...groups].map(([k, cs]) => cs.map((c) => tagged(k, c)).join('')).join('');
+  return [...groups].map(([k, cs]) => `<span class="en-n" data-hov="u${cs[0].uid}">${energyIcon(k)}<b>${cs.length}</b></span>`).join('');
 };
 const backImg = () => `<img src="${CARD_BACK}" alt="" draggable="false">`;
 
@@ -90,7 +92,7 @@ function monTile(m, { active = false, owner }) {
     <div class="pile-under" style="--n:0">
       <div class="top-card ${arrivingCards.has(m.card.uid) ? 'arriving' : ''}" data-cuid="${m.card.uid}">
         <img class="card-img" src="${m.card.img}" alt="${esc(m.name)}" draggable="false">
-        ${m.tools.length ? `<div class="tool-arts">${m.tools.map((x) => `<div class="tool-art" title="${esc(cardName(x.card))}"><img src="${x.card.img}" alt="${esc(cardName(x.card))}" draggable="false"></div>`).join('')}</div>` : ''}
+        ${m.tools.length ? `<div class="tool-arts">${m.tools.map((x) => `<div class="tool-art" data-hov="u${x.card.uid}"><img src="${x.card.img}" alt="${esc(cardName(x.card))}" draggable="false"></div>`).join('')}</div>` : ''}
         ${diceHtml(m)}
         ${m.energy.length ? `<div class="en-row">${enIcons(m.energy)}</div>` : ''}
         <div class="tags">${tags}</div>
@@ -1353,7 +1355,7 @@ function pilesHtml(p) {
   const tilt = (c) => ((c.uid * 37) % 15) - 7;
   const discard = top
     ? `<div class="stack discard">${disc.slice(-3).map((c) =>
-        `<img src="${c.img}" alt="" style="transform: rotate(${tilt(c)}deg)">`).join('')}</div>`
+        `<img src="${c.img}" alt="" ${c === top ? `data-hov="d${p.idx}" ` : ''}style="transform: rotate(${tilt(c)}deg)">`).join('')}</div>`
     : '<div class="empty"></div>';
   return `<div class="pile" data-pile="deck">${deck}<span class="count">${p.deck.length}</span><div>${esc(t('ui.deck'))}</div></div>
     <div class="pile" data-pile="discard">${discard}<span class="count">${disc.length}</span><div>${esc(t('ui.discard'))}</div></div>`;
@@ -2193,6 +2195,60 @@ document.addEventListener('mouseout', (e) => {
   const el = e.target.closest('[data-inspect]');
   if (el && !el.contains(e.relatedTarget)) inspect(null);
 });
+
+// Hover a card on the table (a Pokémon, the top Discard card, a Tool, an Energy symbol) or in the hand:
+// the big card shows. Table cards: at the left side of the table; Energy: at the right side; hand cards: above the card.
+// Picture only, no text; the mouse passes through it. Right click still opens the full info panel.
+const hovCard = document.createElement('div');
+hovCard.id = 'hov-card';
+hovCard.hidden = true;
+hovCard.innerHTML = '<img alt="">';
+document.body.append(hovCard);
+let hovEl = null;
+function hovHide() { hovEl = null; hovCard.hidden = true; }
+function hovTarget(t) {
+  if (!t?.closest || t.closest('#preview, #modal, #mon-zoom, .setup-ov, .prize-ov')) return null;
+  const el = t.closest('[data-hov]') || t.closest('#hand .hcard[data-inspect]') || t.closest('.mon[data-inspect] .top-card')?.closest('.mon');
+  if (!el) return null;
+  const key = el.dataset.hov || el.dataset.inspect;
+  const card = inspectables.get(key);
+  return card ? { el, card } : null;
+}
+function hovPlace() {
+  if (!hovEl?.isConnected) return hovHide();
+  const img = hovCard.firstChild;
+  const h = img.offsetHeight || 0, w = img.offsetWidth || 0;
+  const table = document.querySelector('#board > .mat')?.getBoundingClientRect() || { left: 8, right: innerWidth - 8 };
+  let left, top;
+  if (hovEl.closest('#hand')) {
+    const r = hovEl.getBoundingClientRect();
+    left = r.left + r.width / 2 - w / 2;
+    top = r.top - h - 12;
+  } else {
+    left = hovCard.dataset.side === 'right' ? table.right - w - 12 : table.left + 12;
+    top = (innerHeight - h) / 2;
+  }
+  hovCard.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, left))}px`;
+  hovCard.style.top = `${Math.max(8, Math.min(innerHeight - h - 8, top))}px`;
+}
+document.addEventListener('mouseover', (e) => {
+  if (!matchMedia('(hover: hover)').matches || previewPinned || document.body.classList.contains('dragging')) return;
+  const hit = hovTarget(e.target);
+  if (!hit) return hovHide();
+  if (hit.el === hovEl) return;
+  hovEl = hit.el;
+  hovCard.dataset.side = hit.card.kind === 'energy' && !hit.el.closest('#hand') ? 'right' : 'left';
+  const img = hovCard.firstChild;
+  img.onload = hovPlace;
+  img.src = hit.card.imgLarge || hit.card.img;
+  img.alt = cardName(hit.card);
+  hovCard.hidden = false;
+  hovPlace();
+});
+document.addEventListener('pointerdown', hovHide, true);
+document.addEventListener('contextmenu', hovHide, true);
+document.addEventListener('mouseleave', hovHide);
+window.addEventListener('blur', hovHide);
 
 // ---------------- Log, status, coach ----------------
 function logLine(e) {

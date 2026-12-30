@@ -2038,7 +2038,7 @@ body.log-open .undo-split { visibility: hidden; }
 /* Hand: cut lower, so only the top of each card shows (down to the Pokémon picture). */
 @media (min-width: 901px) { #hand-wrap { height: calc(var(--hand-h) * .5 + 8px) !important; } }
 /* Attached Tools: the art part of the Tool card sits on the left of the Pokemon card, in place of a name tag. */
-.mon .top-card .tool-arts { position: absolute; left: -6%; top: 26%; width: 46%; display: flex; flex-direction: column; gap: 3px; z-index: 6; pointer-events: none; }
+.mon .top-card .tool-arts { position: absolute; left: -6%; top: 26%; width: 46%; display: flex; flex-direction: column; gap: 3px; z-index: 6; }
 .mon .top-card .tool-art { position: relative; width: 100%; aspect-ratio: 1 / .6; overflow: hidden; border-radius: 4px; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.55); background: #222; }
 .mon .top-card .tool-art img { position: absolute; width: 119%; left: -9.5%; top: -30.5%; height: auto; max-width: none; }
 /* One card size for everything but the Active Pokemon: Bench, Prizes, Deck, Discard, Stadium and the hand. */
@@ -2048,3 +2048,9 @@ body.log-open .undo-split { visibility: hidden; }
   /* The taller Prize piles stay inside the mat. */
   .mat > .prizes, .mat.opp > .prizes { translate: 0 0; }
 }
+/* Hover a card: its big picture (no text). Table cards at the left of the table, Energy at the right, hand cards above. */
+#hov-card { position: fixed; z-index: 9000; pointer-events: none; filter: drop-shadow(0 12px 28px rgba(0,0,0,.6)); }
+#hov-card[hidden] { display: none; }
+#hov-card img { display: block; height: min(62vh, 540px); width: auto; aspect-ratio: .716; border-radius: 14px; }
+/* Energy symbols and Tool pictures take the mouse, so each can be hovered on its own. */
+.mon .top-card .en-row { pointer-events: auto; }
