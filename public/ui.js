@@ -2178,7 +2178,7 @@ function addStackNav(el) {
   nav.querySelector('.pv-l').onclick = (e) => { e.stopPropagation(); i = (i + list.length - 1) % list.length; show(); };
   nav.querySelector('.pv-r').onclick = (e) => { e.stopPropagation(); i = (i + 1) % list.length; show(); };
   pv.append(nav);
-  const fit = () => { nav.style.height = `px`; nav.style.width = `px`; };
+  const fit = () => { nav.style.height = img.offsetHeight + 'px'; nav.style.width = img.offsetWidth + 'px'; };
   img.addEventListener('load', fit);
   show();
   fit();
