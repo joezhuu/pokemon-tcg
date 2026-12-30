@@ -629,6 +629,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'runErrand': if (usable(mon) && !p.flags.runErrand && p.active === mon && p.deck.length) A('draw 2 cards. Once per turn, only while Active (only 1 Run Errand each turn).'); break;
             case 'deepSeaDraw': if (usable(mon) && p.deck.length) A('draw a card, then you may put a card from your hand on the bottom of your deck. Once per turn.'); break;
             case 'oceanicGain': if (usable(mon) && p.active === mon && mon.damage) A('heal 50 damage from this PokAcmon. Once per turn, only while Active.'); break;
+            case 'happySwitch': if (usable(mon) && this.allMons(p).length > 1 && this.allMons(p).some((x) => x.energy.some(basicEnergy))) A('move a Basic Energy from one of your Pokémon to another. Once per turn.', { pkind: 'weedOut', happySwitch: true }); break; // bot: weedOut's low score
             case 'captivatingInvitation': if (usable(mon) && o.bench.length) A("flip a coin; if heads, switch in one of the opponent's Benched Pokémon, and it becomes Confused. Once per turn."); break;
             case 'pyroDance': if (usable(mon) && (handEnergy('Fire') || handEnergy('Fighting'))) A('attach a basic Fire Energy, a basic Fighting Energy, or one of each from your hand to your Pokémon. Once per turn.'); break;
             case 'selectiveSlime': if (usable(mon) && o.active) A("flip a coin; if heads, make the opponent's Active Pokémon Burned, Confused or Poisoned (your choice). Once per turn."); break;
@@ -669,6 +670,17 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
     },
 
     async useAbility(p, act) {
+      if (act.happySwitch) { // Happy Switch (Blissey ex): a Basic Energy from 1 of your Pokémon to another
+        const m = act.target;
+        p.flags.powers[m.id] = true;
+        this.plog(p, 'log.ability', { m: m.name, pw: m.card.power.name });
+        const from = await this.pickMon(p, 'discardFrom', this.allMons(p).filter((x) => x.energy.some(basicEnergy)), 'prompt.q.moveFrom', { c: m.card.power.name }, 'Move a Basic Energy from which Pokémon?', (x) => (x === p.active ? 0 : 2));
+        const en = await this.pickCard(p, 'discard', from.energy.filter(basicEnergy), 'prompt.q.energyFromHand', { c: m.card.power.name }, 'Which Energy?', { unique: false, ai: () => 1 });
+        const to = await this.pickMon(p, 'attachTo', this.allMons(p).filter((x) => x !== from), 'prompt.q.attachTo', { c: m.card.power.name }, 'Move it to which Pokémon?', (x) => (x === p.active ? 3 : 0) - this.energyGap(x) * -1);
+        to.energy.push(...from.energy.splice(from.energy.indexOf(en), 1));
+        this.log('log.energyMoved', { a: from.name, b: to.name, t: { $type: en.energyType } });
+        return;
+      }
       if (act.chains) { // Subjugating Chains (Pecharunt ex): a Benched Darkness Pokémon into the Active Spot, then Poisoned
         const m = act.target;
         p.flags.powers[m.id] = true; p.flags.chains = true;
