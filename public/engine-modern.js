@@ -1127,6 +1127,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         }
         p.deck.push(...top); shuffle(p.deck);
       }
+      if (fx.bothDraw) { this.plog(p, 'log.t.drewN', { n: this.draw(p, fx.bothDraw) }); this.plog(o, 'log.t.drewN', { n: this.draw(o, fx.bothDraw) }); } // Flower Shower
       if (fx.healAllTera) for (const x of this.allMons(p)) if (x.card.tera && x.damage) await this.heal(x, x.damage); // Fluorite
       if (fx.mayDraw && p.deck.length && (await this.yesNo(p, 'prompt.q.mayDraw', { c: atk.name, n: fx.mayDraw }, `Draw ${fx.mayDraw} cards?`, p.deck.length > 10 ? 1 : 0))) this.plog(p, 'log.t.drewN', { n: this.draw(p, fx.mayDraw) }); // Zircon Road
       if (fx.prismCharge && this.allMons(p).some((x) => x.card.tera)) { // Prism Charge: up to 3 Basic Energy of different types onto your Tera Pokémon

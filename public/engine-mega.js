@@ -188,6 +188,13 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       const k = m.card.powerKind, o = this.opp(p);
       const say = () => this.plog(p, 'log.ability', { m: m.name, pw: m.card.power.name });
       if (k === 'sandyFlapping') { this.sandyFlapping(p, m); return true; }
+      if (k === 'timeToChowDown') { // Dachsbun ex: heal all damage from each Evolution Pokémon; those healed lose all their Energy
+        const hurt = this.allMons(p).filter((x) => x.card.stage > 0 && x.damage && !this.healLocked(x));
+        if (!hurt.length || !(await this.yesNo(p, 'prompt.q.chowDown', { c: m.card.power.name, n: hurt.length }, `Heal all damage from ${hurt.length} Evolution Pokémon (they discard all their Energy)?`, hurt.reduce((s, x) => s + x.damage, 0) >= 100 ? 1 : 0))) return true;
+        say();
+        for (const x of hurt) { await this.heal(x, x.damage); if (x.energy.length) { const n = x.energy.length; p.discard.push(...x.energy.splice(0)); this.log('log.discardedAll', { m: x.name, n }, 'status'); } }
+        return true;
+      }
       if (k === 'assembleAlloy') { // Archaludon ex: up to 2 Basic Metal Energy from the discard pile to your Metal Pokémon
         const targets = this.allMons(p).filter((x) => x.card.type === 'Metal');
         if (targets.length && p.discard.some(ofType('Metal'))) { say(); await this.attachFromDiscard(p, targets, 2, ofType('Metal'), m.card.power.name, { upTo: true }); }

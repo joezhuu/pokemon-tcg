@@ -324,6 +324,7 @@ export const STRINGS = {
   'act.t.zinniasTrust': "Play Zinnia's Trust",
   'prompt.q.ogresMaskFrom': "{c}: which Ogerpon ex in play is swapped?",
   'log.ogresMask': '{P}: {a} was swapped with {b} from the discard pile.',
+  'prompt.q.chowDown': '{c}: heal all damage from {n} Evolution Pokémon? Each one healed discards all its Energy.',
   'act.t.preciousTrolley': 'Play Precious Trolley', 'act.t.teraOrb': 'Play Tera Orb',
   'coin.o.slime': 'Choose a Special Condition',
   'prompt.q.selectiveSlime': "{c}: which Special Condition for the opponent's Active Pokémon?",

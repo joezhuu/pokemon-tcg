@@ -965,7 +965,7 @@ export class Game {
       if (fx.bonusIfBenchStage2Type && me?.bench.some((x) => x.card.stage === 2 && (!fx.bonusIfBenchStage2Type.type || x.card.type === fx.bonusIfBenchStage2Type.type))) base += fx.bonusIfBenchStage2Type.n;
       if (fx.bonusIfDefEx && d.card.tags?.includes('ex')) base += fx.bonusIfDefEx;
       if (fx.bonusIfDefExV && (d.card.tags?.includes('ex') || d.card.tags?.includes('V') || d.card.tags?.includes('VMAX'))) base += fx.bonusIfDefExV;
-      if (fx.bonusIfOwnBenchDamaged && me?.bench.some((x) => x.damage)) base += fx.bonusIfOwnBenchDamaged;
+      if (fx.bonusIfOwnBenchDamaged && me?.bench.some((x) => x.damage && (!fx.bonusIfOwnBenchDamagedName || x.name === fx.bonusIfOwnBenchDamagedName))) base += fx.bonusIfOwnBenchDamaged; // name: Bone Vengeance (Cubone)
       if (fx.bonusIfEnergyInPlay && me && this.allMons(me).reduce((s, x) => s + x.energyTypes.length, 0) >= fx.bonusIfEnergyInPlay.min) base += fx.bonusIfEnergyInPlay.n;
       if (fx.discardSelfTimes) return [0, fx.discardSelfTimes.n * Math.min(fx.discardSelfTimes.max, a.energy.length)];
       if (fx.returnEnergyBonus) return [base, base + (a.energyTypes.includes(fx.returnEnergyBonus.type) ? fx.returnEnergyBonus.bonus : 0)];
