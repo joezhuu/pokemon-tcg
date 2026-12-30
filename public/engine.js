@@ -852,6 +852,7 @@ export class Game {
       if (fx.bonusIfOppBenchGE && foe && foe.bench.length >= fx.bonusIfOppBenchGE.min) base += fx.bonusIfOppBenchGE.n; // Deleting Slash
       if (fx.timesSelfBasicEnergy) base = fx.timesSelfBasicEnergy * a.energy.filter((en) => !en.special).length; // Space Crash
       if (fx.bonusIfBenchType && me?.bench.some((x) => x.card.type === fx.bonusIfBenchType.type)) base += fx.bonusIfBenchType.n; // Drill Smash
+      if (fx.bonusIfSameEnergy && a.energyTypes.length === d.energyTypes.length) base += fx.bonusIfSameEnergy; // Precise Beak
       if (fx.bonusIfMorePrizes && me && foe && me.prizes.length > foe.prizes.length) base += fx.bonusIfMorePrizes; // Prize Count
       if (fx.bonusIfBenchTera && me?.bench.some((x) => x.card.tera)) base += fx.bonusIfBenchTera; // Shining Blaze
       if (fx.timesOwnBench && me) base = fx.timesOwnBench * me.bench.length; // Unified Beatdown
@@ -1877,9 +1878,10 @@ export class Game {
         let { dmg, notes } = fx.mirrorMove ? { dmg: base, notes: [] } : this.finalDamage(a, d, base, { noWR: fx.noWR, noWROnly: fx.noWROnly, noRes: fx.noRes, ignoreDef: fx.ignoreDefEffects || (ignoreDef && !fx.noWR), noWeakness: fx.noWeakness });
         if (surge > 0 && dmg > 0) dmg += 10;
         if (this.modern && dmg > 0 && !ignoreDef) dmg = await this.swshBeforeDamage(a, d, dmg, notes); // Infiltrator
-        if (this.modern && dmg > 0 && a.card.type === 'Dragon' && d.tools.some((t) => t.card.tool === 'habanBerry')) { // Haban Berry: 60 less from a Dragon attacker, then it is discarded
+        const berry = a.card.type === 'Dragon' ? 'habanBerry' : a.card.type === 'Metal' ? 'babiriBerry' : null; // Haban Berry (Dragon), Babiri Berry (Metal)
+        if (this.modern && dmg > 0 && berry && d.tools.some((t) => t.card.tool === berry)) { // 60 less, then the Berry is discarded
           dmg = Math.max(0, dmg - 60); notes.push('reduce');
-          const hb = d.tools.find((t) => t.card.tool === 'habanBerry'); d.tools.splice(d.tools.indexOf(hb), 1); this.ownerOf(d)?.discard.push(hb.card);
+          const hb = d.tools.find((t) => t.card.tool === berry); d.tools.splice(d.tools.indexOf(hb), 1); this.ownerOf(d)?.discard.push(hb.card);
           this.log('log.toolOff', { m: d.name, c: C(hb.card) }, 'status');
         }
         if (this.modern && dmg > 0 && d.card.powerKind === 'adrenaPheromone' && this.powerOn(d) && d.energyTypes.some((t) => isType(t, 'Darkness'))) { // Adrena-Pheromone (Fezandipiti)

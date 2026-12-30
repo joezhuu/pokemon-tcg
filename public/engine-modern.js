@@ -1106,6 +1106,20 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           await this.attachHandCard(p, en, a);
         }
       }
+      if (fx.mayDraw && p.deck.length && (await this.yesNo(p, 'prompt.q.mayDraw', { c: atk.name, n: fx.mayDraw }, `Draw ${fx.mayDraw} cards?`, p.deck.length > 10 ? 1 : 0))) this.plog(p, 'log.t.drewN', { n: this.draw(p, fx.mayDraw) }); // Zircon Road
+      if (fx.prismCharge && this.allMons(p).some((x) => x.card.tera)) { // Prism Charge: up to 3 Basic Energy of different types onto your Tera Pokémon
+        const used = [];
+        for (let k = 0; k < 3; k++) {
+          const en = await this.pickCard(p, 'search', p.deck.filter((y) => basicEnergy(y) && !used.includes(y.energyType)), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose a Basic Energy of a new type.', { of: 3, none: true, ai: () => 1 });
+          if (!en) break;
+          used.push(en.energyType);
+          const t = await this.pickMon(p, 'attachTo', this.allMons(p).filter((x) => x.card.tera), 'prompt.q.attachTo', { c: atk.name }, `Attach ${en.name} to which Tera Pokémon?`, (x) => (x.card.attacks.some((y) => y.cost.includes(en.energyType)) ? 2 : 0) - x.energy.length * 0.2);
+          await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: en });
+          t.energy.push(this.searchDeck(p, en));
+          this.plog(p, 'log.energy', { c: C(en), m: t.name });
+        }
+        shuffle(p.deck);
+      }
       if (fx.benchFromTop && p.deck.length && p.bench.length < MAX_BENCH) { // Cinnabar Lure: any number of Basic Pokémon from the top N onto the Bench
         const top = p.deck.splice(-fx.benchFromTop);
         while (p.bench.length < MAX_BENCH) {
@@ -1663,6 +1677,16 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
 
     // When a Pokémon is Knocked Out by an attack: Electrical Grounding.
     async modernOnKO(q, m) {
+      if (this.koBy && this.ownerOf(this.koBy) !== q && tool(m, 'amuletOfHope') && q.deck.length) { // Amulet of Hope: up to 3 cards from the deck into the hand
+        let n = 0;
+        for (let k = 0; k < 3 && q.deck.length; k++) {
+          const x = await this.pickCard(q, 'search', q.deck, 'prompt.q.searchAny', { c: 'Amulet of Hope' }, 'Choose any card from your deck to put into your hand.', { of: 3, none: k > 0, ai: (y) => (y.tkind === 'rareCandy' ? 5 : y.ttype === 'supporter' ? 4 : y.kind === 'pokemon' && y.stage > 0 ? 3 : 1) });
+          if (!x) break;
+          q.hand.push(this.searchDeck(q, x)); n++;
+        }
+        shuffle(q.deck);
+        if (n) this.plog(q, 'log.t.drewN', { n });
+      }
       this.megaOnKO(q, m);
       await this.smOnKO(q, m); // Wishful Baton, Energy Grounding
       if (!m.energy.some((en) => en.energyType === 'Lightning')) return;

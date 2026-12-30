@@ -468,6 +468,9 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'fightingGong': if (deckHas((x) => ofType('Fighting')(x) || (isBasic(x) && x.type === 'Fighting')) && once('gong')) T('fightingGong', {}, 'take a basic Fighting Energy or a Basic Fighting Pokémon from your deck.'); break;
         case 'lilliesDetermination': if (once('lillie')) T('lilliesDetermination', {}, `shuffle your hand into your deck and draw ${p.prizes.length === 6 ? 8 : 6} cards.`); break;
         case 'megaSignal': if (deckHas((x) => isMega(x)) && once('msig')) T('megaSignal', {}, 'take a Mega Evolution Pokémon ex from your deck.'); break;
+        case 'brilliantBlender': if (p.deck.length && once('blender')) T('brilliantBlender', {}, 'discard up to 5 cards of your choice from your deck.'); break;
+        case 'callBell': if (this.turn === 2 && deckHas((x) => x.ttype === 'supporter') && once('callbell')) T('callBell', {}, 'take a Supporter card from your deck (going second, first turn only).'); break;
+        case 'chillTeaserToy': if (this.turn === 2 && this.allMons(o).some((x) => x.energy.length) && once('chilltoy')) T('chillTeaserToy', {}, "put an Energy attached to one of the opponent's Pokémon into their hand (going second, first turn only)."); break;
         case 'rotoStick': if (p.deck.length && once('rotostick')) T('rotoStick', {}, 'look at the top 4 cards of your deck and take any Supporter cards there.'); break;
         case 'scoopUpCyclone': for (const m of mons) if ((m !== p.active || p.bench.length) && once('cyclone' + m.id)) T('scoopUpCyclone', { m: m.name }, `put ${monEn(m)} and all cards attached to it into your hand.`, { target: m }); break;
         case 'treasureTracker': if (deckHas((x) => x.ttype === 'tool') && once('tracker')) T('treasureTracker', {}, 'take up to 5 Pokémon Tool cards from your deck.'); break;
@@ -577,6 +580,23 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'fightingGong': { const x = await take((y) => ofType('Fighting')(y) || (isBasic(y) && y.type === 'Fighting'), 'prompt.q.searchAny', 'Choose a basic Fighting Energy or Basic Fighting Pokémon.', { ai: (y) => (y.kind === 'pokemon' ? 2 : 1) }); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
         case 'lilliesDetermination': { const n = p.prizes.length === 6 ? 8 : 6; this.shuffleHandIn(p); L('drew', { n: this.draw(p, n) }); break; }
         case 'megaSignal': { const x = await take((y) => isMega(y), 'prompt.q.searchPokemon', 'Choose a Mega Evolution Pokémon ex.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
+        case 'brilliantBlender': {
+          let n = 0;
+          for (let k = 0; k < 5 && p.deck.length; k++) {
+            const x = await this.pickCard(p, 'discard', p.deck, 'prompt.q.blender', { c: C(c) }, 'Choose a card from your deck to discard.', { of: 5, none: true, ai: (y) => (y.kind === 'energy' && !y.special ? 2 : y.kind === 'pokemon' ? 1 : 0) });
+            if (!x) break;
+            p.discard.push(this.searchDeck(p, x)); n++;
+          }
+          shuffle(p.deck);
+          this.plog(p, 'log.milled', { n });
+          break;
+        }
+        case 'callBell': { const x = await take((y) => y.ttype === 'supporter', 'prompt.q.searchAny', 'Choose a Supporter card.', { ai: () => 1 }); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
+        case 'chillTeaserToy': {
+          const t = await this.pickMon(p, 'snipe', this.allMons(o).filter((x) => x.energy.length), 'prompt.q.chillToy', { c: C(c) }, "Put an Energy from which of the opponent's Pokémon into their hand?", (x) => (x === o.active ? 3 : 0) + x.energy.length);
+          if (t) { const en = await this.pickCard(p, 'discard', t.energy, 'prompt.q.oppEnergyDiscard', { c: C(c) }, 'Which Energy goes back to their hand?', { unique: false, ai: (y) => (y.special ? 2 : 1) }); o.hand.push(...t.energy.splice(t.energy.indexOf(en), 1)); this.log('log.toolOff', { m: t.name, c: C(en) }, 'status'); }
+          break;
+        }
         case 'rotoStick': {
           const top = p.deck.splice(-4);
           let n = 0;
