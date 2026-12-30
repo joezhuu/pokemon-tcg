@@ -947,6 +947,7 @@ export class Game {
       if (fx.timesBenchTypeCounters && me) base = fx.timesBenchTypeCounters.n * me.bench.filter((x) => x.card.type === fx.timesBenchTypeCounters.type).reduce((t, x) => t + x.counters, 0); // Vengeful Cannon
       if (a.effects.nextBase?.atk === atk.name && a.effects.nextBase.expires >= this.turn && a.effects.nextBase.from < this.turn) base = a.effects.nextBase.n; // Focus Energy
       if (fx.bonusIfSpecialEnergy && a.energy.some((en) => en.special)) base += fx.bonusIfSpecialEnergy; // Special Fang
+      if (fx.timesOppHandEnergy) base = fx.timesOppHandEnergy * (foe ? foe.hand.filter((x) => x.kind === 'energy').length : 0); // Energy Straw
       if (fx.timesOppHandTrainers) base = fx.timesOppHandTrainers * (foe ? foe.hand.filter((x) => x.kind === 'trainer').length : 0); // Wondrous Cotton
       if (fx.timesOwnPrizeTaken) base = fx.timesOwnPrizeTaken * (me ? this.prizesTaken(me) : 0); // Gobble Down: Prize cards YOU have taken
       if (fx.timesAttackInPlay && me) base = fx.timesAttackInPlay.n * this.allMons(me).filter((x) => x.card.attacks?.some((y) => y.name === fx.timesAttackInPlay.atk)).length; // Round

@@ -253,8 +253,9 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         if (got.length) { for (const y of got) p.hand.push(this.pullFromDiscard(p, y)); say(); }
         return true;
       }
-      if (k === 'castOffShell') { // Ninjask: a Shedinja from the deck onto the Bench
-        const pool = p.deck.filter((y) => y.kind === 'pokemon' && y.name === 'Shedinja');
+      if (k === 'castOffShell' || k === 'multiplyingCocoon') { // Ninjask: a Shedinja from the deck onto the Bench; Silcoon: a Silcoon or Cascoon
+        const names = k === 'castOffShell' ? ['Shedinja'] : ['Silcoon', 'Cascoon'];
+        const pool = p.deck.filter((y) => y.kind === 'pokemon' && names.includes(y.name));
         if (!pool.length || p.bench.length >= MAX_BENCH) return true;
         const x = await this.pickCard(p, 'search', pool, 'prompt.q.castOffShell', { c: m.card.power.name }, 'You may put a Shedinja from your deck onto your Bench.', { none: true, ai: () => 1 });
         if (x) { say(); await this.benchFromDeck(p, x); }
