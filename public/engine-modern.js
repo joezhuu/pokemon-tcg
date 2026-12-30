@@ -53,6 +53,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (tool(a, 'defianceBand') && o && q.prizes.length > o.prizes.length) n += 30;
       if (q && a.card.stage === 0 && a.card.type === 'Lightning' && this.allMons(q).some((x) => x.card.powerKind === 'transistor' && this.powerOn(x))) n += 30;
       if (q?.flags.blackBelt && d?.card.tags?.includes('ex') && o?.active === d) n += 40; // Black Belt's Training
+      if (a.card.powerKind === 'adrenaPower' && this.powerOn(a) && a.energyTypes.some((t) => t === 'Darkness' || t === 'Any')) n += 100; // Adrena-Power (Okidogi)
       return n + this.megaAttackBonus(a, q);
     },
     // Damage reductions of the Defending Pokémon (after Weakness and Resistance).
@@ -60,6 +61,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (d.card.powerKind === 'bouffer' && this.powerOn(d)) { dmg -= 20; notes.push('reduce'); }
       if (d.card.powerKind === 'bouffer30' && this.powerOn(d)) { dmg -= 30; notes.push('reduce'); } // Bouffalant ex (WHT)
       if (d.card.powerKind === 'thicketBody' && this.powerOn(d)) { dmg -= 30; notes.push('reduce'); }
+      if (d.card.powerKind === 'safeguard' && this.powerOn(d) && a?.card.tags?.includes('ex')) { dmg = 0; notes.push('shield'); } // Safeguard (Sylveon PRE)
+      if (d.card.powerKind === 'cornerstoneStance' && this.powerOn(d) && a?.card.power?.ability) { dmg = 0; notes.push('shield'); } // Cornerstone Stance
       if (d.card.powerKind === 'rockArmor' && this.powerOn(d) && d.energy.length) { dmg -= 30; notes.push('reduce'); } // Regirock (JTG): only with Energy attached
       if (d.effects.shield?.kind === 'basic' && a.card.stage === 0) { dmg = 0; notes.push('shield'); }
       if (d.card.powerKind === 'plumeProtection' && this.powerOn(d) && this.ownerOf(d)?.bench.includes(d)) { dmg = 0; notes.push('shield'); } // Plume Protection (on the Bench)
@@ -615,6 +618,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'runErrand': if (usable(mon) && !p.flags.runErrand && p.active === mon && p.deck.length) A('draw 2 cards. Once per turn, only while Active (only 1 Run Errand each turn).'); break;
             case 'deepSeaDraw': if (usable(mon) && p.deck.length) A('draw a card, then you may put a card from your hand on the bottom of your deck. Once per turn.'); break;
             case 'oceanicGain': if (usable(mon) && p.active === mon && mon.damage) A('heal 50 damage from this PokAcmon. Once per turn, only while Active.'); break;
+            case 'adrenaBrain': if (usable(mon) && mon.energyTypes.some((t) => t === 'Darkness' || t === 'Any') && this.allMons(p).some((x) => x.damage)) A("move up to 3 damage counters from one of your Pokémon to one of the opponent's Pokémon. Once per turn."); break;
             case 'ripeningCharge': if (usable(mon) && handEnergy('Grass')) A('attach a basic Grass Energy from your hand to one of your Pokémon and heal 30 damage from it. Once per turn.'); break;
             case 'tealDance': if (usable(mon) && handEnergy('Grass')) A('attach a basic Grass Energy from your hand to this Pokémon, then draw a card. Once per turn.'); break;
             case 'clairvoyantSense': if (usable(mon) && p.bench.length && handEnergy('Psychic')) A('attach a basic Psychic Energy from your hand to one of your Benched Pokémon, then draw 2 cards. Once per turn.'); break;
@@ -721,6 +725,15 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'infernoFandango': await attachFromHand('Fire', this.allMons(p)); p.flags.powers[m.id] = false; break;
         case 'electricStreamer': await attachFromHand('Lightning', this.allMons(p).filter((x) => x.name.startsWith("Iono's"))); p.flags.powers[m.id] = false; break;
         case 'flashingDraw': { const en = m.energy.find((y) => basicEnergy(y) && y.energyType === 'Lightning'); p.discard.push(...m.energy.splice(m.energy.indexOf(en), 1)); this.plog(p, 'log.t.drewN', { n: this.draw(p, Math.max(0, 6 - p.hand.length)) }); break; }
+        case 'adrenaBrain': { // Munkidori: up to 3 damage counters from 1 of your Pokémon to 1 of the opponent's
+          const from = await this.pickMon(p, 'heal', this.allMons(p).filter((x) => x.damage), 'prompt.q.adrenaFrom', { c: power.name }, 'Move damage counters from which of your Pokémon?', (x) => x.damage);
+          if (!from) break;
+          const to = await this.pickMon(p, 'snipe', this.allMons(o), 'prompt.q.adrenaTo', { c: power.name }, "Move them to which of the opponent's Pokémon?", (x) => (x.hpLeft <= 30 ? 50 : 0) + (x.card.prizes || 1) * 5);
+          const n = Math.min(30, from.damage);
+          from.damage -= n; to.damage += n;
+          this.log('log.movedCounters', { n: n / 10, from: from.name, to: to.name }, 'dmg');
+          break;
+        }
         case 'ripeningCharge': { const t = await attachFromHand('Grass', this.allMons(p)); if (t?.damage) await this.heal(t, 30); break; } // Hydrapple ex
         case 'tealDance': await attachFromHand('Grass', [m]); this.plog(p, 'log.t.drewN', { n: this.draw(p, 1) }); break; // Teal Mask Ogerpon ex
         case 'clairvoyantSense': await attachFromHand('Psychic', p.bench); this.plog(p, 'log.t.drewN', { n: this.draw(p, 2) }); break;

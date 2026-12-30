@@ -91,6 +91,7 @@ export class Mon {
     }
     if (this.card.powerKind === 'craftsmanship' && liveGame?.powerOn(this)) hp += 40 * this.energyTypes.filter((t) => isType(t, 'Fighting')).length; // Craftsmanship
     if (this.card.powerKind === 'tyranicallyGutsy' && this.energy.some((en) => en.special) && liveGame?.powerOn(this)) hp += 150; // Tyrannically Gutsy
+    if (this.card.powerKind === 'adrenaPower' && this.energyTypes.some((t) => isType(t, 'Darkness')) && liveGame?.powerOn(this)) hp += 100; // Adrena-Power (Okidogi)
     return hp;
   }
   get hpLeft() { return Math.max(0, this.maxHp - this.damage); }
@@ -146,6 +147,10 @@ export class Game {
   powerOn(m, { always = false } = {}) {
     const k = m?.card.powerKind;
     if (!k || m.effects.noPower) return false;
+    if (this.modern && k !== 'midnightFluttering') { // Midnight Fluttering (Flutter Mane in the Active Spot): the opponent's Active Pokémon has no Abilities
+      const q = this.ownerOf(m), fm = q && q.active === m ? this.opp(q).active : null;
+      if (fm?.card.powerKind === 'midnightFluttering' && this.powerOn(fm)) return false;
+    }
     if (this.modern && m.card.ruleBox && !m.card.tags?.includes('Future') && this.players.some((q) => q.active && q.active.card.powerKind === 'initialization' && !q.active.effects.noPower && !this.stadiumIs('pathToThePeak'))) return false; // Initialization (Iron Thorns ex in the Active Spot)
     if (this.modern) return !(m.card.ruleBox && this.stadiumIs('pathToThePeak')) && !(m.card.stage > 0 && this.stadiumIs('legendaryPyroduct')) && !(m.card.type === 'Colorless' && this.stadiumIs('trWatchtower')); // Pyroduct: Evolution PokAcmon; Team Rocket's Watchtower: Colorless PokAcmon
     if (!always && (m.status.asleep || m.status.confused || m.status.paralyzed)) return false;
@@ -825,6 +830,7 @@ export class Game {
       if (fx.plusBenchNamed) base += fx.plusBenchNamed.n * (me ? me.bench.filter((x) => x.name === fx.plusBenchNamed.name).length : 0);
       if (fx.plusDiscardNamed) base += fx.plusDiscardNamed.n * (me ? me.discard.filter((x) => x.name === fx.plusDiscardNamed.name).length : 0);
       if (fx.plusDefRetreat && foe && foe.active === d) base += fx.plusDefRetreat * this.retreatCost(foe, d);
+      if (fx.timesSelfEnergy) base = fx.timesSelfEnergy * a.energyTypes.length; // Energy Feather
       if (fx.plusBothActiveEnergy) base += fx.plusBothActiveEnergy * this.players.reduce((t, q) => t + (q.active ? q.active.energyTypes.length : 0), 0); // Myriad Leaf Shower
       if (fx.timesOppEx) base = fx.timesOppEx * (foe ? this.allMons(foe).filter((x) => x.card.tags?.includes('ex')).length : 0); // Tenacious Tail
       if (fx.plusBenchStage2) base += fx.plusBenchStage2 * (me ? me.bench.filter((x) => x.card.stage === 2).length : 0); // Rumbling March
@@ -908,6 +914,7 @@ export class Game {
       if (fx.bonusIfUsedLastTurn && a.effects.lastAtk?.atk === fx.bonusIfUsedLastTurn.atk && a.effects.lastAtk.expires === this.turn) base += fx.bonusIfUsedLastTurn.n;
       if (fx.needsStadium && !this.stadium) return [0, 0];
       if (fx.needsOppPrizes && foe && !fx.needsOppPrizes.includes(foe.prizes.length)) return [0, 0];
+      if (fx.needsEqualHands && me && me.hand.length !== foe.hand.length) return [0, 0]; // Adjusted Horn
       if (fx.optionalBonusSelfDamage) return [base, base + fx.optionalBonusSelfDamage.bonus];
       if (fx.discardAllTypeTimes) { // "for each Energy card you discarded": counted here, before smPreDamage discards them
         const k = a.energy.filter((en) => isType(en.energyType, fx.discardAllTypeTimes.type)).length * fx.discardAllTypeTimes.n;
@@ -1842,6 +1849,9 @@ export class Game {
         let { dmg, notes } = fx.mirrorMove ? { dmg: base, notes: [] } : this.finalDamage(a, d, base, { noWR: fx.noWR, noWROnly: fx.noWROnly, noRes: fx.noRes, ignoreDef: fx.ignoreDefEffects, noWeakness: fx.noWeakness });
         if (surge > 0 && dmg > 0) dmg += 10;
         if (this.modern && dmg > 0 && !ignoreDef) dmg = await this.swshBeforeDamage(a, d, dmg, notes); // Infiltrator
+        if (this.modern && dmg > 0 && d.card.powerKind === 'adrenaPheromone' && this.powerOn(d) && d.energyTypes.some((t) => isType(t, 'Darkness'))) { // Adrena-Pheromone (Fezandipiti)
+          if (await this.flip('power', { pw: d.card.power.name }, [{ key: 'coin.o.preventDamage', params: {} }, { key: 'coin.o.nothing', params: {} }])) { dmg = 0; notes.push('shield'); }
+        }
         // Sturdy (Crustle): at full HP, a Knock Out by attack damage leaves it at 10 HP instead.
         if (this.modern && !d.damage && dmg >= d.maxHp && d.card.powerKind === 'sturdy' && this.powerOn(d)) { dmg = d.maxHp - 10; notes.push('sturdy'); }
         await this.hit(a, d, dmg, notes);

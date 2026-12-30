@@ -290,10 +290,11 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
         if (x) { say(); p.deck.push(this.pullFromDiscard(p, x)); this.plog(p, 'log.onTop', { c: C(x) }); }
         return true;
       }
-      if (k === 'cruelCharge') {
+      if (k === 'cruelCharge' || k === 'battleHardened') { // Battle-Hardened (Bloodmoon Ursaluna PRE): Basic Fighting Energy instead
         let n = 0;
+        const ty = k === 'battleHardened' ? 'Fighting' : 'Psychic';
         for (let i = 0; i < 2; i++) {
-          const en = await this.pickCard(p, 'discard', p.hand.filter(ofType('Psychic')), 'prompt.q.energyFromHand', { c: pw }, 'You may attach a basic Psychic Energy from your hand to this Pokémon.', { of: 2, none: true, unique: false, ai: () => 1 });
+          const en = await this.pickCard(p, 'discard', p.hand.filter(ofType(ty)), 'prompt.q.energyFromHand', { c: pw }, 'You may attach a basic Psychic Energy from your hand to this Pokémon.', { of: 2, none: true, unique: false, ai: () => 1 });
           if (!en) break;
           await this.attachHandCard(p, en, m); n++;
         }
