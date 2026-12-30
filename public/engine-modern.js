@@ -33,6 +33,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
     },
 
     modernRetreat(p, m, c) {
+      if (p.active === m && [p.active, this.opp(p).active].some((x) => x && tool(x, 'gravityGemstone'))) c += 1; // Gravity Gemstone: both Active Pokémon
       if (this.stadiumIs('beachCourt') && m.card.stage === 0) c--;
       if (this.stadiumIs('nsCastle') && m.name.startsWith("N's")) return 0; // N's Castle
       if (m.energyTypes.includes('Metal') && this.allMons(p).some((x) => x.card.powerKind === 'metalBridge' && this.powerOn(x))) return 0; // Metal Bridge (Archaludon)

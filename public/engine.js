@@ -184,6 +184,10 @@ export class Game {
       const q = this.ownerOf(m);
       if (q && q.prizes.length > this.opp(q).prizes.length) own = own.map((a) => { const cost = [...a.cost], i = cost.lastIndexOf('Colorless'); if (i >= 0) cost.splice(i, 1); return { ...a, cost }; });
     }
+    if (this.modern && m.card.stage === 0 && !m.card.fossil) { // Primal Root (Antique Root Fossil in the opponent's Active Spot): Basic Pokémon's attacks cost 1 Colorless more
+      const q = this.ownerOf(m), fa = q && this.opp(q).active;
+      if (fa?.card.powerKind === 'primalRoot' && this.powerOn(fa)) own = own.map((a) => ({ ...a, cost: [...a.cost, 'Colorless'] }));
+    }
     if (this.modern && m.card.powerKind === 'foodPrep' && this.powerOn(m)) { // Food Prep (Crabominable): 1 Colorless less per Kofu in the discard pile
       const q = this.ownerOf(m), n = q ? q.discard.filter((x) => x.name === 'Kofu').length : 0;
       if (n) own = own.map((a) => { const cost = [...a.cost]; for (let k = 0; k < n; k++) { const i = cost.lastIndexOf('Colorless'); if (i >= 0) cost.splice(i, 1); } return { ...a, cost }; });
@@ -864,6 +868,7 @@ export class Game {
       if (fx.timesOppSpecialEnergy && foe) base = fx.timesOppSpecialEnergy * this.allMons(foe).reduce((t, x) => t + x.energy.filter((en) => en.special).length, 0); // Diffuse Reflection
       if (fx.bonusIfMoreEnergy && a.energyTypes.length > d.energyTypes.length) base += fx.bonusIfMoreEnergy; // Devouring Mouth
       if (fx.needsOwnTool && !a.tools.length) return [0, 0]; // Reforged Axe
+      if (fx.bonusIfDefRetreatGE && foe && foe.active === d && this.retreatCost(foe, d) >= fx.bonusIfDefRetreatGE.min) base += fx.bonusIfDefRetreatGE.n; // Aero Chase
       if (fx.bonusIfSameEnergy && a.energyTypes.length === d.energyTypes.length) base += fx.bonusIfSameEnergy; // Precise Beak
       if (fx.bonusIfMorePrizes && me && foe && me.prizes.length > foe.prizes.length) base += fx.bonusIfMorePrizes; // Prize Count
       if (fx.bonusIfBenchTera && me?.bench.some((x) => x.card.tera)) base += fx.bonusIfBenchTera; // Shining Blaze
@@ -1891,7 +1896,7 @@ export class Game {
         let { dmg, notes } = fx.mirrorMove ? { dmg: base, notes: [] } : this.finalDamage(a, d, base, { noWR: fx.noWR, noWROnly: fx.noWROnly, noRes: fx.noRes, ignoreDef: fx.ignoreDefEffects || (ignoreDef && !fx.noWR), noWeakness: fx.noWeakness });
         if (surge > 0 && dmg > 0) dmg += 10;
         if (this.modern && dmg > 0 && !ignoreDef) dmg = await this.swshBeforeDamage(a, d, dmg, notes); // Infiltrator
-        const berry = { Dragon: 'habanBerry', Metal: 'babiriBerry', Darkness: 'colburBerry', Water: 'passhoBerry' }[a.card.type]; // Haban (Dragon), Babiri (Metal), Colbur (Darkness) Berry
+        const berry = { Dragon: 'habanBerry', Metal: 'babiriBerry', Darkness: 'colburBerry', Water: 'passhoBerry', Fire: 'occaBerry' }[a.card.type]; // Haban (Dragon), Babiri (Metal), Colbur (Darkness) Berry
         if (this.modern && dmg > 0 && berry && d.tools.some((t) => t.card.tool === berry)) { // 60 less, then the Berry is discarded
           dmg = Math.max(0, dmg - 60); notes.push('reduce');
           const hb = d.tools.find((t) => t.card.tool === berry); d.tools.splice(d.tools.indexOf(hb), 1); this.ownerOf(d)?.discard.push(hb.card);

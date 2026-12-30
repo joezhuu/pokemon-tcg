@@ -106,6 +106,8 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       if (tool(d, 'punkHelmet') && d.card.type === 'Darkness') n += 40;
       if (d.card.powerKind === 'automatedCombat') n += 30;
       n += 20 * d.energy.filter((en) => en.special === 'spiky').length; // Spiky Energy
+      const bomb = d.tools.find((t) => t.card.tool === 'deluxeBomb'); // Deluxe Bomb: 12 damage counters, then it is discarded
+      if (bomb) { n += 120; d.tools.splice(d.tools.indexOf(bomb), 1); q.discard.push(bomb.card); this.log('log.toolOff', { m: d.name, c: C(bomb.card) }, 'status'); }
       if (d.card.powerKind === 'pummelingPayback' && this.powerOn(d)) n += 20 * d.energyTypes.filter((t) => t === 'Metal').length; // Pummeling Payback (Orthworm ex)
       if (!n) return;
       await this.spread(d, [[attacker, n]], { counters: true });
@@ -415,13 +417,31 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         S('surfingBeach', 'switch your Active Water Pokémon with one of your Benched Water Pokémon. Once per turn.');
       if (s === 'spikemuthGym' && p.deck.some((x) => x.kind === 'pokemon' && x.name.startsWith("Marnie's"))) S('spikemuthGym', "take a Marnie's Pokémon from your deck into your hand. Once per turn.");
       // stadium: 'jubilifeVillage' only borrows the bot's "ends your turn" score; megaUseStadium checks fanfare first.
+      if (s === 'grandTree' && this.turn > 2 && this.grandTreeTargets(p).length) S('grandTree', 'evolve one of your Basic Pokémon from your deck into a Stage 1, then maybe into a Stage 2. Once per turn.');
       if (s === 'levincia' && p.discard.some(ofType('Lightning'))) S('levincia', 'put up to 2 basic Lightning Energy from your discard pile into your hand. Once per turn.');
       if (s === 'celebratoryFanfare' && this.allMons(p).some((x) => x.damage)) S('celebratoryFanfare', 'heal 10 damage from each of your PokAcmon. Using this ENDS YOUR TURN. Once per turn.', { stadium: 'jubilifeVillage', fanfare: true });
       if (s === 'jubilifeVillage') S('jubilifeVillage', 'shuffle your hand into your deck and draw 5 cards. Using this ENDS YOUR TURN.');
       this.swshStadiumActions(p, S);
     },
+    // Grand Tree: Basic Pokémon (not played this turn) with a Stage 1 for them in the deck.
+    grandTreeTargets(p) {
+      return this.allMons(p).filter((x) => x.card.stage === 0 && !x.card.fossil && x.playedTurn < this.turn && p.deck.some((y) => y.kind === 'pokemon' && y.stage === 1 && y.evolvesFrom === x.name));
+    },
     async megaUseStadium(p, act) {
       const s = this.stadium.card;
+      if (act.stadium === 'grandTree') {
+        const b = await this.pickMon(p, 'evolveWhich', this.grandTreeTargets(p), 'prompt.q.evolveWhich', { c: C(s) }, 'Which Basic Pokémon evolves from your deck?', (x) => (p.deck.some((y) => y.stage === 2 && p.deck.some((z) => z.stage === 1 && z.evolvesFrom === x.name && y.evolvesFrom === z.name)) ? 5 : 0) + (x === p.active ? 1 : 0));
+        if (!b) return false;
+        const pick = async (ok, en) => { const opts = p.deck.filter(ok); return opts.length > 1 ? this.pickCard(p, 'search', opts, 'prompt.q.searchPokemon', { c: C(s) }, en, { ai: (y) => y.hp + (p.deck.some((z) => z.evolvesFrom === y.name) ? 50 : 0) }) : opts[0]; };
+        const s1 = await pick((y) => y.kind === 'pokemon' && y.stage === 1 && y.evolvesFrom === b.name, 'Choose the Stage 1 card.');
+        if (s1) {
+          await this.evolveMon(p, b, s1, { fromDeck: true });
+          const s2 = p.deck.some((y) => y.kind === 'pokemon' && y.stage === 2 && y.evolvesFrom === b.name) && (await this.yesNo(p, 'prompt.q.grandTree2', { c: C(s) }, 'Also evolve it into a Stage 2 from your deck?', 1)) ? await pick((y) => y.kind === 'pokemon' && y.stage === 2 && y.evolvesFrom === b.name, 'Choose the Stage 2 card.') : null;
+          if (s2) await this.evolveMon(p, b, s2, { fromDeck: true });
+        }
+        shuffle(p.deck);
+        return false;
+      }
       if (act.stadium === 'levincia') { // Levincia: up to 2 basic Lightning Energy from the discard pile to the hand
         let n = 0;
         for (let k = 0; k < 2; k++) {
@@ -478,6 +498,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'fightingGong': if (deckHas((x) => ofType('Fighting')(x) || (isBasic(x) && x.type === 'Fighting')) && once('gong')) T('fightingGong', {}, 'take a basic Fighting Energy or a Basic Fighting Pokémon from your deck.'); break;
         case 'lilliesDetermination': if (once('lillie')) T('lilliesDetermination', {}, `shuffle your hand into your deck and draw ${p.prizes.length === 6 ? 8 : 6} cards.`); break;
         case 'megaSignal': if (deckHas((x) => isMega(x)) && once('msig')) T('megaSignal', {}, 'take a Mega Evolution Pokémon ex from your deck.'); break;
+        case 'kofu': if (others >= 2 && once('kofu')) T('kofu', {}, 'put 2 cards from your hand on the bottom of your deck, then draw 4 cards.'); break;
         case 'preciousTrolley': if (p.bench.length < MAX_BENCH && deckHas(isBasic) && once('trolley')) T('preciousTrolley', {}, 'put any number of Basic Pokémon from your deck onto your Bench.'); break;
         case 'teraOrb': if (deckHas((x) => x.kind === 'pokemon' && x.tera) && once('teraorb')) T('teraOrb', {}, 'take a Tera Pokémon from your deck.'); break;
         case 'energySearchPro': if (deckHas(basicEnergy) && once('espro')) T('energySearchPro', {}, 'take Basic Energy cards of different types from your deck.'); break;
@@ -604,6 +625,14 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'fightingGong': { const x = await take((y) => ofType('Fighting')(y) || (isBasic(y) && y.type === 'Fighting'), 'prompt.q.searchAny', 'Choose a basic Fighting Energy or Basic Fighting Pokémon.', { ai: (y) => (y.kind === 'pokemon' ? 2 : 1) }); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
         case 'lilliesDetermination': { const n = p.prizes.length === 6 ? 8 : 6; this.shuffleHandIn(p); L('drew', { n: this.draw(p, n) }); break; }
         case 'megaSignal': { const x = await take((y) => isMega(y), 'prompt.q.searchPokemon', 'Choose a Mega Evolution Pokémon ex.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
+        case 'kofu': {
+          for (let k = 0; k < 2; k++) {
+            const x = await this.pickCard(p, 'discard', p.hand, 'prompt.q.kofu', { c: C(c), k: k + 1 }, 'Choose a card from your hand to put on the bottom of your deck.', { unique: false, ai: (y) => (y.kind === 'energy' ? 2 : y.kind === 'pokemon' && y.stage === 0 ? 1 : 0) });
+            p.deck.unshift(this.takeFromHand(p, x));
+          }
+          L('drew', { n: this.draw(p, 4) });
+          break;
+        }
         case 'preciousTrolley': {
           while (p.bench.length < MAX_BENCH) {
             const x = await this.pickCard(p, 'search', p.deck.filter(isBasic), 'prompt.q.callFamily', { c: C(c) }, 'Choose a Basic Pokémon to put onto your Bench.', { none: true, ai: (y) => y.hp + (y.prizes ? 50 : 0) });
