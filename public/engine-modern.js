@@ -1059,6 +1059,28 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const t = await this.pickMon(p, 'promote', p.bench, 'prompt.q.scoopBench', { c: atk.name }, 'Put which Benched PokAcmon (and its cards) into your hand?', (x) => x.damage - x.energy.length * 5);
         if (t) { p.hand.push(...this.removeFromPlay(p, t)); this.plog(p, 'log.toHand', { m: t.name }); }
       }
+      if (fx.randomOppHandToDeck && o.hand.length) { // Paw-cket Pilfer
+        const x = o.hand.splice(Math.floor(Math.random() * o.hand.length), 1)[0];
+        o.deck.push(x); shuffle(o.deck);
+        this.plog(o, 'log.handShuffled', { n: 1 });
+      }
+      if (fx.bothTailsSelf && this.allMons(p).includes(a)) { // Reckless Abandon: 2 coins, both tails hurts this PokAcmon
+        let tails = 0;
+        for (let k = 0; k < 2; k++) if (!(await this.flip('multi', { atk: atk.name, i: k + 1, n: 2, so: k - tails }, [{ key: 'coin.o.nothing', params: {} }, { key: 'coin.o.self', params: { m: a.name, n: fx.bothTailsSelf } }]))) tails++;
+        if (tails === 2) { await this.hit(null, a, fx.bothTailsSelf); a.damage += fx.bothTailsSelf; this.log('log.recoil', { m: a.name, n: fx.bothTailsSelf }, 'dmg'); }
+      }
+      if (fx.moveTypeEnergyFree && this.allMons(p).length > 1) { // Iron Shake-Up: move any amount of Energy of the type among your PokAcmon
+        for (let k = 0; k < 30; k++) {
+          const pool = this.allMons(p).flatMap((x) => x.energy.filter((en) => en.energyType === fx.moveTypeEnergyFree));
+          const en = await this.pickCard(p, 'discard', pool, 'prompt.q.moveFrom', { c: atk.name }, `Move which ${fx.moveTypeEnergyFree} Energy? (Choose nothing to stop.)`, { none: true, unique: false, ai: () => -2 });
+          if (!en) break;
+          const from = this.allMons(p).find((x) => x.energy.includes(en));
+          const to = await this.pickMon(p, 'sabrinaTo', this.allMons(p).filter((x) => x !== from), 'prompt.q.moveTo', { c: atk.name }, 'Move it onto which PokAcmon?', (x) => (x === p.active ? 2 : 0));
+          if (!to) break;
+          to.energy.push(...from.energy.splice(from.energy.indexOf(en), 1));
+          this.log('log.energyMoved', { a: from.name, b: to.name, t: { $type: en.energyType } });
+        }
+      }
       if (fx.corrosive && d && o.active === d && !this.effectsBlocked(d)) { d.effects.corrosive = { expires: this.turn + 1 }; this.log('log.corrosive', { m: d.name }, 'status'); } // Corrosive Sludge
       if (fx.snipeBenchPerCounters && o.bench.some((x) => x.damage)) { // Strike the Sleeper: 20 per damage counter on that Benched PokAcmon
         const t = await this.pickMon(p, 'snipe', o.bench.filter((x) => x.damage && !this.effectsBlocked(x)), 'prompt.q.snipeAny', { c: atk.name, n: fx.snipeBenchPerCounters }, "Choose one of the opponent's damaged Benched PokAcmon.", (x) => (x.hpLeft <= x.counters * fx.snipeBenchPerCounters ? 50 : 0) + x.counters);
