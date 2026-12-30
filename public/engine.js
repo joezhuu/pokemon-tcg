@@ -810,6 +810,7 @@ export class Game {
       if (fx.minusDefRetreat && foe && foe.active === d) base = Math.max(0, base - fx.minusDefRetreat * this.retreatCost(foe, d)); // Shoulder Throw
       if (fx.bonusIfOppHandLE && foe && foe.hand.length <= fx.bonusIfOppHandLE.max) base += fx.bonusIfOppHandLE.n; // Cursed Slug
       if (fx.plusOwnEvolved && me) base += fx.plusOwnEvolved * this.allMons(me).filter((x) => x.card.stage > 0).length; // Evo-Lariat
+      if (fx.bonusIfDefStage && d.card.stage === fx.bonusIfDefStage.stage) base += fx.bonusIfDefStage.n; // Giant Rock (Stage 2)
       if (fx.zeroBase) base = 0; // "N×" attacks whose damage all comes from a later step (Lava Burst)
       if (fx.bonusIfNamedKOLastTurn && me && me.koTurn === this.turn - 1 && me.koNames?.some((x) => x.startsWith(fx.bonusIfNamedKOLastTurn.prefix))) base += fx.bonusIfNamedKOLastTurn.n; // Rallying Horn
       if (fx.timesToolsAll && me) base = fx.timesToolsAll * this.allMons(me).reduce((t, x) => t + x.tools.length, 0); // Gadget Show
@@ -2146,6 +2147,13 @@ export class Game {
   async checkup(p) {
     this.phase = 'checkup';
     let any = false;
+    // Sand Stream (Team Rocket's Tyranitar in the Active Spot): 2 damage counters on each of the opponent's Basic PokAcmon.
+    if (this.modern) for (const q of this.players) {
+      const t = q.active;
+      if (t?.card.powerKind !== 'sandStream' || !this.powerOn(t)) continue;
+      const hits = this.allMons(this.opp(q)).filter((x) => x.card.stage === 0);
+      if (hits.length) { await this.spread(t, hits.map((x) => [x, 20]), { counters: true }); this.log('log.counters', { n: 2, list: hits.map((x) => x.name).join(', ') }, 'dmg'); }
+    }
     // Ignition Energy: discarded at the end of its owner's turn.
     if (this.modern) for (const m of this.allMons(p)) {
       const ig = m.energy.filter((en) => en.special === 'ignition');
