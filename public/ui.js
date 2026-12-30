@@ -1334,7 +1334,8 @@ function callCoinStage() {
 }
 
 function prizesHtml(p) {
-  const slots = Array.from({ length: PRIZES }, (_, i) => (i < p.prizes.length ? ($(p === game?.players[view] ? '#opt-showmyprizes' : '#opt-showoppprizes')?.checked && p.prizes[i]?.img ? `<img src="${p.prizes[i].img}" alt="" draggable="false">` : backImg()) : '<div class="slot"></div>')).join('');
+  // Each Prize card has a small number (1-6), in the order they lie: 1 2 / 3 4 / 5 6.
+  const slots = Array.from({ length: PRIZES }, (_, i) => (i < p.prizes.length ? `<div class="pz-slot">${$(p === game?.players[view] ? '#opt-showmyprizes' : '#opt-showoppprizes')?.checked && p.prizes[i]?.img ? `<img src="${p.prizes[i].img}" alt="" draggable="false">` : backImg()}<span class="pz-num">${i + 1}</span></div>` : '<div class="slot"></div>')).join('');
   // One column of overlapping cards; the count badge and the name sit outside, like Deck and Discard.
   return `<div class="pz-box">${slots}</div><span class="count">${p.prizes.length}</span><div class="cap">${esc(t('ui.prizes'))}</div>`;
 }
@@ -3395,8 +3396,8 @@ async function choosePrize(prompt) {
   el.innerHTML = `<div class="prize-stage">
     <div class="cs-title">${icon('trophy')} <span>${esc(t('prompt.prize.title'))}</span></div>
     <div class="cs-sub">${esc(t('prompt.prize.text'))}</div>
-    <div class="pz-row" style="--n:${n}">${prompt.options.map((o, i) => `<button class="pz-card" data-id="${o.id}" style="--i:${i};--o:${(i - (n - 1) / 2).toFixed(2)}">
-      <span class="pz-flip"><img class="pz-back" src="${CARD_BACK}" alt=""><img class="pz-front" alt=""></span></button>`).join('')}</div>
+    <div class="pz-row pz-table" style="--n:${n}">${prompt.options.map((o, i) => `<button class="pz-card" data-id="${o.id}" style="--i:${i};--o:0" aria-label="Prize ${i + 1}">
+      <span class="pz-flip"><img class="pz-back" src="${CARD_BACK}" alt=""><img class="pz-front" alt=""></span><span class="pz-num">${i + 1}</span></button>`).join('')}</div>
     <div class="pz-caption"><b class="pz-name"></b><span class="pz-note"></span></div>
     <div class="pz-left">${esc(t('ui.prizesLeft', { n }))}</div>
   </div>`;
@@ -4611,7 +4612,7 @@ function showCardsWindow(title, cards, faceUp) {
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.getElementById('cards-win')?.remove(); });
 document.addEventListener('click', (e) => {
   if (!game || prizeStage || document.getElementById('cards-win')) return;
-  const el = e.target.closest?.('#you-prizes, #opp-prizes, #opp-hand');
+  const el = e.target.closest?.('#opp-hand'); // a left click on the Prize cards does nothing
   if (!el) return;
   const mine = game.players[view], theirs = game.players[1 - view];
   if (el.id === 'you-prizes') showCardsWindow('Your Prize cards', mine.prizes, $('#opt-showmyprizes').checked);

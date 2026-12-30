@@ -2054,3 +2054,14 @@ body.log-open .undo-split { visibility: hidden; }
 #hov-card img { display: block; height: min(62vh, 540px); width: auto; aspect-ratio: .716; border-radius: 14px; }
 /* Energy symbols and Tool pictures take the mouse, so each can be hovered on its own. */
 .mon .top-card .en-row { pointer-events: auto; }
+/* Prize numbers 1-6 on the table, in the order the cards lie. */
+.prizes .pz-box > .pz-slot { position: relative; }
+.prizes .pz-num, .pz-table .pz-num { position: absolute; left: 50%; top: 3px; translate: -50% 0; z-index: 3; min-width: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 99px; background: var(--yellow); color: #1d2a5a; font-size: 11px; font-weight: 900; line-height: 17px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.5); pointer-events: none; }
+#you-prizes, #opp-prizes { cursor: default; }
+/* Taking a Prize: the cards lie in the middle of the screen exactly as on the table (2 columns, rows overlapping). */
+.pz-row.pz-table { --h: min(25vh, 210px); display: grid; grid-template-columns: repeat(2, calc(var(--h) * .716)); grid-auto-rows: calc(var(--h) * .5); column-gap: 14px; height: auto; margin: 26px 0 calc(var(--h) * .5 + 26px); justify-content: center; align-items: start; perspective: 1200px; }
+.pz-table .pz-card { margin: 0; transform: none; }
+.pz-table .pz-card:hover, .pz-table .pz-card:focus-visible { transform: translateY(-6%) scale(1.04); z-index: 3; filter: drop-shadow(0 0 16px rgba(255,203,5,.8)); }
+.pz-table .pz-num { top: 6px; font-size: 14px; line-height: 22px; min-width: 24px; z-index: 4; }
+.prize-ov.picked .pz-table .pz-card:not(.chosen) { transform: translateY(30px) scale(.9); }
+.prize-ov.picked .pz-card.chosen .pz-num { opacity: 0; transition: opacity .2s; }
