@@ -4,7 +4,7 @@
 
 export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }) {
   const basicEnergy = (x) => x.kind === 'energy' && !x.special;
-  const tool = (m, k) => m.tools.some((t) => t.card.tool === k);
+  const tool = (m, k) => m.effTools.some((t) => t.card.tool === k);
   const tagged = (c, tag) => !!c?.tags?.includes(tag);
   const isEx = (c) => tagged(c, 'ex'); // Pokémon ex (Mega Evolution Pokémon ex too), not Pokémon V
   const isMega = (c) => tagged(c, 'Mega');
@@ -113,7 +113,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       if (tool(d, 'punkHelmet') && d.card.type === 'Darkness') n += 40;
       if (d.card.powerKind === 'automatedCombat') n += 30;
       if (d.card.powerKind === 'counterattackingCrest' && this.powerOn(d)) n += 50; // Mega Scrafty ex
-      const tbomb = d.tools.find((t) => t.card.tool === 'tremendousBomb'); // Tremendous Bomb: 240+ damage from a Mega Evolution Pokémon ex
+      const tbomb = d.effTools.find((t) => t.card.tool === 'tremendousBomb'); // Tremendous Bomb: 240+ damage from a Mega Evolution Pokémon ex
       if (tbomb && !isMega(d.card) && isMega(attacker.card) && dealt >= 240) { n += 120; d.tools.splice(d.tools.indexOf(tbomb), 1); q.discard.push(tbomb.card); this.log('log.toolOff', { m: d.name, c: C(tbomb.card) }, 'status'); }
       if (d.card.powerKind === 'needlyArmor' && this.powerOn(d)) n += 30 * d.energyTypes.filter((t) => t === 'Grass').length; // Needly Armor (Chesnaught)
       if (tool(d, 'trHypnotizer') && d.name.startsWith("Team Rocket's")) this.applyStatus(attacker, 'asleep'); // Team Rocket's Hypnotizer
@@ -127,7 +127,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         to.energy.push(...attacker.energy.splice(attacker.energy.indexOf(en), 1));
         this.log('log.energyMoved', { a: attacker.name, b: to.name, t: { $type: en.energyType } });
       }
-      const bomb = d.tools.find((t) => t.card.tool === 'deluxeBomb'); // Deluxe Bomb: 12 damage counters, then it is discarded
+      const bomb = d.effTools.find((t) => t.card.tool === 'deluxeBomb'); // Deluxe Bomb: 12 damage counters, then it is discarded
       if (bomb) { n += 120; d.tools.splice(d.tools.indexOf(bomb), 1); q.discard.push(bomb.card); this.log('log.toolOff', { m: d.name, c: C(bomb.card) }, 'status'); }
       if (d.effects.repulsor) n += d.effects.repulsor.n || 80; // Repulsor Axe (Iron Boulder ex): 8 damage counters on the Attacking Pokémon
       if (d.card.powerKind === 'pummelingPayback' && this.powerOn(d)) n += 20 * d.energyTypes.filter((t) => t === 'Metal').length; // Pummeling Payback (Orthworm ex)

@@ -17,7 +17,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
       const d = this.opp(q).active;
       let n = 0;
       if (a.card.type === 'Metal') n += 20 * this.allMons(q).filter((x) => x.card.powerKind === 'steelySpirit' && this.powerOn(x)).length; // Steely Spirit
-      if (d && isV(d.card) && a.tools.some((t) => t.card.tool === 'choiceBelt')) n += 30;
+      if (d && isV(d.card) && a.effTools.some((t) => t.card.tool === 'choiceBelt')) n += 30;
       n += 20 * a.energy.filter((en) => en.special === 'singleStrike').length;
       n -= 20 * a.energy.filter((en) => en.special === 'doubleTurbo').length;
       if (q.flags.powerTablet && tag(a.card, 'Fusion Strike')) n += 30 * q.flags.powerTablet;

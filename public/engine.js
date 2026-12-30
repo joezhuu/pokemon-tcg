@@ -62,43 +62,35 @@ export function canPay(types, cost) {
 // (moved to the Active Spot: Gale Thrust) stay.
 export const keptEffects = (effects) => Object.fromEntries(Object.entries(effects || {}).filter(([k, v]) => v?.src === 'ability' || k === 'movedActive'));
 
-// A Tool list that looks empty to every read (Jamming Tower) but still takes pushes and removals.
-const JAMMED_WRITES = new Set(['push', 'splice', 'unshift', 'pop', 'shift', 'sort', 'reverse']);
 const NO_TOOLS = [];
-const jammedTools = (real) => new Proxy(real, {
-  get: (t, k) => (k === 'length' ? 0 : JAMMED_WRITES.has(k) ? t[k].bind(t) : Reflect.get(NO_TOOLS, k)),
-});
 export class Mon {
   constructor(card, turn) {
     this.id = nextMonId++;
     this.stack = [card];
     this.energy = [];
-    this._tools = [];    // attached PlusPower / Defender: {card, expires}
+    this.tools = [];     // attached PlusPower / Defender: {card, expires}
     this.damage = 0;
     this.status = {};    // poisoned, asleep, paralyzed, confused
     this.effects = {};   // shield: {kind, expires}, destinyBond, sandAttack
     this.used = {};      // once-per-play attacks (Leek Slap)
     this.playedTurn = turn;
   }
-  // Tools the rules look at. While Jamming Tower is the Stadium in play the Tools stay attached but count as none:
-  // reads see an empty list, and adding or removing still changes the real list. allTools is the real list.
-  get tools() { return liveGame?.stadium?.card.stadium === 'jammingTower' ? jammedTools(this._tools) : this._tools; }
-  set tools(v) { this._tools = v; }
-  get allTools() { return this._tools; }
+  // Tools whose effects count. Under Jamming Tower they stay attached (`tools`) but have no effect, so effects read this.
+  get effTools() { return liveGame?.stadium?.card.stadium === 'jammingTower' ? NO_TOOLS : this.tools; }
   get card() { return this.stack[this.stack.length - 1]; }
   get name() { return this.card.name; }
   get maxHp() {
     let hp = this.card.hp;
-    if (this.card.stage === 0 && this.tools.some((t) => t.card.tool === 'braveryCharm')) hp += 50;
+    if (this.card.stage === 0 && this.effTools.some((t) => t.card.tool === 'braveryCharm')) hp += 50;
     if (this.card.powerKind === 'nutritionalIron' && this.energyTypes.filter((t) => t === 'Metal').length >= 3) hp += 100;
-    if (this.card.tags?.includes('Ancient') && this.tools.some((t) => t.card.tool === 'ancientBooster')) hp += 60;
+    if (this.card.tags?.includes('Ancient') && this.effTools.some((t) => t.card.tool === 'ancientBooster')) hp += 60;
     if (this.card.stage === 2 && liveGame?.stadiumIs('gravityMountain')) hp -= 30;
-    if (this.tools.some((t) => t.card.tool === 'bigCharm')) hp += 30;
-    if (this.tools.some((t) => t.card.tool === 'herosCape')) hp += 100; // Hero's Cape
+    if (this.effTools.some((t) => t.card.tool === 'bigCharm')) hp += 30;
+    if (this.effTools.some((t) => t.card.tool === 'herosCape')) hp += 100; // Hero's Cape
     if (this.name === 'Mega Floette ex' && liveGame?.stadiumIs('angeFloette')) hp += 150; // Ange Floette
     if (liveGame?.modern && this.card.stage === 0 && liveGame.stadiumIs('livelyStadium')) hp += 30; // Lively Stadium
     if (this.card.type === 'Grass') hp += 20 * this.energy.filter((en) => en.special === 'growingGrass').length; // Growing Grass Energy
-    if (this.name.startsWith("Cynthia's") && this.tools.some((t) => t.card.tool === 'cynthiasPowerWeight')) hp += 70; // Cynthia's Power Weight
+    if (this.name.startsWith("Cynthia's") && this.effTools.some((t) => t.card.tool === 'cynthiasPowerWeight')) hp += 70; // Cynthia's Power Weight
     if (liveGame?.modern) { // Vibrant Dance (Ludicolo): all of its owner's PokAcmon get +40 HP (doesn't stack)
       const q = liveGame.ownerOf(this);
       if (q && liveGame.allMons(q).some((x) => x.card.powerKind === 'vibrantDance' && liveGame.powerOn(x))) hp += 40;
@@ -131,8 +123,8 @@ export class Mon {
     return this.energyTypes;
   }
   conditions() { return Object.keys(this.status).filter((k) => this.status[k]); }
-  toolCount(tkind) { return this.tools.filter((t) => t.card.tkind === tkind).length; }
-  allCards() { return [...this.stack, ...this.energy, ...this.allTools.map((t) => t.card)]; }
+  toolCount(tkind) { return this.effTools.filter((t) => t.card.tkind === tkind).length; }
+  allCards() { return [...this.stack, ...this.energy, ...this.tools.map((t) => t.card)]; }
 }
 
 export class Game {
@@ -187,7 +179,7 @@ export class Game {
         own = [...own, ...prev.filter((a) => !own.some((b) => b.name === a.name))];
       }
     }
-    const tm = m.tools.filter((t) => (!t.card.attackNeedsTag || m.card.tags?.includes(t.card.attackNeedsTag)) && (!t.card.attackNeedsName || m.name === t.card.attackNeedsName)).flatMap((t) => t.card.attacks || []);
+    const tm = m.effTools.filter((t) => (!t.card.attackNeedsTag || m.card.tags?.includes(t.card.attackNeedsTag)) && (!t.card.attackNeedsName || m.name === t.card.attackNeedsName)).flatMap((t) => t.card.attacks || []);
     if (tm.length) own = [...own, ...tm.map((a) => ({ ...a, base: parseInt(a.damage, 10) || 0, fx: a.effect || a.fx || {}, tm: true }))];
     if (m.damage > 0 && own.some((a) => a.fx?.costIfDamaged)) own = own.map((a) => (a.fx?.costIfDamaged ? { ...a, cost: a.fx.costIfDamaged } : a)); // Cutting Riposte
     if (this.modern && m.card.powerKind === 'seasonedSkill') {
@@ -200,12 +192,12 @@ export class Game {
       });
     }
     if (this.modern && m.card.powerKind === 'rotoMotor') own = own.map((a) => ({ ...a, cost: this.smAttackCost(m, a.cost) }));
-    if (this.modern && m.name.startsWith("Hop's") && m.tools.some((t) => t.card.tool === 'hopsChoiceBand')) own = own.map((a) => { // Hop's Choice Band: 1 Colorless less
+    if (this.modern && m.name.startsWith("Hop's") && m.effTools.some((t) => t.card.tool === 'hopsChoiceBand')) own = own.map((a) => { // Hop's Choice Band: 1 Colorless less
       const cost = [...a.cost], i = cost.lastIndexOf('Colorless');
       if (i >= 0) cost.splice(i, 1);
       return { ...a, cost };
     });
-    if (this.modern && m.tools.some((t) => t.card.tool === 'counterGain')) { // Counter Gain: 1 Colorless less while you have more Prize cards left
+    if (this.modern && m.effTools.some((t) => t.card.tool === 'counterGain')) { // Counter Gain: 1 Colorless less while you have more Prize cards left
       const q = this.ownerOf(m);
       if (q && q.prizes.length > this.opp(q).prizes.length) own = own.map((a) => { const cost = [...a.cost], i = cost.lastIndexOf('Colorless'); if (i >= 0) cost.splice(i, 1); return { ...a, cost }; });
     }
@@ -226,7 +218,7 @@ export class Game {
       const q = this.ownerOf(m), n = q ? this.opp(q).bench.length : 0;
       if (n) own = own.map((a) => { const cost = [...a.cost]; for (let k = 0; k < n; k++) { const i = cost.lastIndexOf('Colorless'); if (i >= 0) cost.splice(i, 1); } return { ...a, cost }; });
     }
-    if (this.modern && m.card.tera && m.tools.some((t) => t.card.tool === 'sparklingCrystal')) own = own.map((a) => { // Sparkling Crystal: 1 Energy less (any type)
+    if (this.modern && m.card.tera && m.effTools.some((t) => t.card.tool === 'sparklingCrystal')) own = own.map((a) => { // Sparkling Crystal: 1 Energy less (any type)
       if (!a.cost.length) return a;
       const cost = [...a.cost], i = cost.lastIndexOf('Colorless');
       cost.splice(i >= 0 ? i : cost.length - 1, 1);
@@ -503,7 +495,7 @@ export class Game {
   serialize() {
     const card = (c) => ({ uid: c.uid, id: c.id });
     const mon = (m) => m && {
-      id: m.id, stack: m.stack.map(card), energy: m.energy.map(card), tools: m.allTools.map((x) => ({ card: card(x.card), expires: x.expires })),
+      id: m.id, stack: m.stack.map(card), energy: m.energy.map(card), tools: m.tools.map((x) => ({ card: card(x.card), expires: x.expires })),
       damage: m.damage, status: m.status, effects: m.effects, used: m.used, playedTurn: m.playedTurn,
     };
     return {
@@ -855,7 +847,7 @@ export class Game {
     const noWeak = this.stadiumIs('cinnabar') && attacker.card.type === 'Water' && defender.name.includes('Blaine');
     const weak = this.modern && !ignoreDef ? this.weaknessOf(defender) : defender.card.weakness;
     const isT = (t) => t && (t === attacker.card.type || (this.modern && attacker.card.powerKind === 'doubleType' && attacker.card.types?.includes(t) && this.powerOn(attacker)) || // Double Type (Scovillain ex)
-      (this.modern && attacker.card.powerKind === 'dualCore' && (t === 'Fighting' || t === 'Metal') && attacker.tools.some((x) => x.card.tool === 'futureBooster') && this.powerOn(attacker))); // Dual Core (Iron Treads)
+      (this.modern && attacker.card.powerKind === 'dualCore' && (t === 'Fighting' || t === 'Metal') && attacker.effTools.some((x) => x.card.tool === 'futureBooster') && this.powerOn(attacker))); // Dual Core (Iron Treads)
     if (d > 0 && isT(weak) && !noWeak && !noWeakness) { d *= 2; notes.push('weakness'); }
     const resOff = noRes || (this.stadiumIs('pewter') && attacker.name.includes('Brock'));
     if (d > 0 && isT(defender.card.resistance) && !resOff) { d = Math.max(0, d - 30); notes.push('resistance'); }
@@ -1970,9 +1962,9 @@ export class Game {
         if (surge > 0 && dmg > 0) dmg += 10;
         if (this.modern && dmg > 0 && !ignoreDef) dmg = await this.swshBeforeDamage(a, d, dmg, notes); // Infiltrator
         const berry = { Dragon: 'habanBerry', Metal: 'babiriBerry', Darkness: 'colburBerry', Water: 'passhoBerry', Fire: 'occaBerry', Psychic: 'payapaBerry' }[a.card.type]; // Haban (Dragon), Babiri (Metal), Colbur (Darkness) Berry
-        if (this.modern && dmg > 0 && berry && d.tools.some((t) => t.card.tool === berry)) { // 60 less, then the Berry is discarded
+        if (this.modern && dmg > 0 && berry && d.effTools.some((t) => t.card.tool === berry)) { // 60 less, then the Berry is discarded
           dmg = Math.max(0, dmg - 60); notes.push('reduce');
-          const hb = d.tools.find((t) => t.card.tool === berry); d.tools.splice(d.tools.indexOf(hb), 1); this.ownerOf(d)?.discard.push(hb.card);
+          const hb = d.effTools.find((t) => t.card.tool === berry); d.tools.splice(d.tools.indexOf(hb), 1); this.ownerOf(d)?.discard.push(hb.card);
           this.log('log.toolOff', { m: d.name, c: C(hb.card) }, 'status');
         }
         if (this.modern && dmg > 0 && d.card.powerKind === 'adrenaPheromone' && this.powerOn(d) && d.energyTypes.some((t) => isType(t, 'Darkness'))) { // Adrena-Pheromone (Fezandipiti)
@@ -1982,9 +1974,9 @@ export class Game {
         // Sturdy (Crustle): at full HP, a Knock Out by attack damage leaves it at 10 HP instead.
         if (this.modern && !d.damage && dmg >= d.maxHp && d.card.powerKind === 'sturdy' && this.powerOn(d)) { dmg = d.maxHp - 10; notes.push('sturdy'); }
         else if (this.modern && dmg >= d.hpLeft && d.hpLeft > 10 && d.card.powerKind === 'tenaciousBody' && this.powerOn(d) && (await this.flip('power', { pw: d.card.power.name }, [{ key: 'coin.o.preventDamage', params: {} }, { key: 'coin.o.nothing', params: {} }]))) { dmg = d.hpLeft - 10; notes.push('sturdy'); } // Tenacious Body (Mega Hawlucha ex)
-        else if (this.modern && !d.damage && dmg >= d.maxHp && d.tools.some((t) => t.card.tool === 'survivalBrace')) { // Survival Brace: left at 10 HP, then discarded
+        else if (this.modern && !d.damage && dmg >= d.maxHp && d.effTools.some((t) => t.card.tool === 'survivalBrace')) { // Survival Brace: left at 10 HP, then discarded
           dmg = d.maxHp - 10; notes.push('sturdy');
-          const sb = d.tools.find((t) => t.card.tool === 'survivalBrace'); d.tools.splice(d.tools.indexOf(sb), 1); this.ownerOf(d)?.discard.push(sb.card);
+          const sb = d.effTools.find((t) => t.card.tool === 'survivalBrace'); d.tools.splice(d.tools.indexOf(sb), 1); this.ownerOf(d)?.discard.push(sb.card);
           this.log('log.toolOff', { m: d.name, c: C(sb.card) }, 'status');
         }
         await this.hit(a, d, dmg, notes);
@@ -2293,7 +2285,7 @@ export class Game {
       shuffle(p.deck);
       this.plog(p, 'log.shuffledIn', { m: a.name });
     } else if (fx.fadeOut && !(this.modern && this.noHandReturn(p))) { // Mentally Calm stops it
-      const tools = a.allTools.map((x) => x.card);
+      const tools = a.tools.map((x) => x.card);
       const cards = this.removeFromPlay(p, a).filter((x) => !tools.includes(x));
       p.hand.push(...cards);
       p.discard.push(...tools);
@@ -2383,7 +2375,7 @@ export class Game {
     let any = false;
     // Corrosive Sludge: at the end of this player's turn, the marked PokAcmon and its cards go to the discard pile.
     // Powerglass: at the end of this player's turn, its Active holder may take a Basic Energy from the discard pile.
-    if (this.modern && p.active?.tools.some((t) => t.card.tool === 'powerglass') && p.discard.some((x) => x.kind === 'energy' && !x.special)) {
+    if (this.modern && p.active?.effTools.some((t) => t.card.tool === 'powerglass') && p.discard.some((x) => x.kind === 'energy' && !x.special)) {
       const en = await this.pickCard(p, 'search', p.discard.filter((x) => x.kind === 'energy' && !x.special), 'prompt.q.powerglass', { m: p.active.name }, `Powerglass: attach a Basic Energy from your discard pile to ${p.active.name}?`, { none: true, unique: false, ai: () => 1 });
       if (en) { p.active.energy.push(this.pullFromDiscard(p, en)); this.plog(p, 'log.energy', { c: C(en), m: p.active.name }); }
     }
@@ -2413,9 +2405,9 @@ export class Game {
     for (const q of this.players) {
       for (const m of this.allMons(q)) {
         for (const k of Object.keys(m.effects)) if (m.effects[k].expires <= this.turn) delete m.effects[k];
-        const expired = m.allTools.filter((t) => t.expires <= this.turn);
+        const expired = m.tools.filter((t) => t.expires <= this.turn);
         if (expired.length) {
-          m.tools = m.allTools.filter((t) => t.expires > this.turn);
+          m.tools = m.tools.filter((t) => t.expires > this.turn);
           q.discard.push(...expired.map((t) => t.card));
           for (const t of expired) this.log('log.toolOff', { c: C(t.card), m: m.name });
         }

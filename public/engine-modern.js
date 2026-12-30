@@ -6,7 +6,7 @@
 export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, evolvesFromOf }) {
   const TOOL_FOREVER = 1e9;
   const isTR = (m) => m.name.startsWith("Team Rocket's");
-  const tool = (m, k) => m.tools.some((t) => t.card.tool === k);
+  const tool = (m, k) => m.effTools.some((t) => t.card.tool === k);
   const basicEnergy = (x) => x.kind === 'energy' && !x.special;
   const ruleBox = (c) => !!c.ruleBox;
   const typeOf = (en) => en.energyType;
@@ -393,7 +393,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           L('drew', { n: this.draw(p, Math.max(0, 6 - p.hand.length)) });
           break;
         case 'turoScenario': {
-          const tools = m.allTools.map((x) => x.card), energy = [...m.energy];
+          const tools = m.tools.map((x) => x.card), energy = [...m.energy];
           const stack = [...m.stack];
           this.removeFromPlay(p, m);
           p.hand.push(...stack);
@@ -601,7 +601,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const k = m.card.powerKind;
         const sources = [[m, k, m.card.power]];
         // Forest Seal Stone gives a Pokémon V the VSTAR Power Star Alchemy (once per game).
-        for (const tl of m.tools) if (tl.card.power?.vstar) sources.push([m, tl.card.power.kind, tl.card.power]);
+        for (const tl of m.effTools) if (tl.card.power?.vstar) sources.push([m, tl.card.power.kind, tl.card.power]);
         for (const [mon, kind, power] of sources) {
           if (!kind || !this.powerOn(mon)) continue;
           const A = (detail, extra = {}) => add('power', lbl('ability', { m: mon.name, pw: power.name }), `Ability ${power.name} of ${mon.name}: ${detail}`, { target: mon, pkind: kind, ...extra });
@@ -758,7 +758,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         return;
       }
       const m = act.target, o = this.opp(p);
-      const power = act.vstar ? m.tools.find((x) => x.card.power?.vstar).card.power : m.card.power;
+      const power = act.vstar ? m.effTools.find((x) => x.card.power?.vstar).card.power : m.card.power;
       p.flags.powers[m.id] = true;
       this.plog(p, 'log.ability', { m: m.name, pw: power.name });
       this.learn('ability');
@@ -1928,7 +1928,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           { id: 'yes', label: { key: 'opt.yes' }, en: 'Put this Pokémon into your hand.', ai: a.damage > 60 ? 2 : 0 },
           { id: 'no', label: { key: 'opt.no' }, en: 'Leave it in play.', ai: 1 }], { params: { c: atk.name, m: a.name }, en: 'Put this Pokémon back into your hand (its attached cards are discarded)?' });
         if (id === 'yes') {
-          const stack = [...a.stack], rest = [...a.energy, ...a.allTools.map((x) => x.card)];
+          const stack = [...a.stack], rest = [...a.energy, ...a.tools.map((x) => x.card)];
           this.removeFromPlay(p, a);
           p.hand.push(...stack);
           p.discard.push(...rest);

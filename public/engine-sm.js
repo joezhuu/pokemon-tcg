@@ -43,7 +43,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
     },
     // The Weakness that applies: Perplexing Eyes changes it, Weakness Policy and Altar of the Sunne remove it.
     weaknessOf(d) {
-      if (d.tools.some((t) => t.card.tool === 'weaknessPolicy')) return null;
+      if (d.effTools.some((t) => t.card.tool === 'weaknessPolicy')) return null;
       if (this.stadiumIs('altarOfTheSunne') && (d.card.type === 'Fire' || d.card.type === 'Metal')) return null;
       if (d.effects.noWeakness?.expires >= this.turn) return null; // Metal Defender
       if (d.card.type === 'Dragon') { // Fairy Zone (Lillie's Clefairy ex): the opponent's Dragon Pokémon are weak to Psychic
@@ -53,13 +53,13 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
       return d.effects.weakAs?.type || d.card.weakness;
     },
     smRetreat(p, m, c) {
-      if (m.tools.some((t) => t.card.tool === 'escapeBoard')) c -= 1;
+      if (m.effTools.some((t) => t.card.tool === 'escapeBoard')) c -= 1;
       if (this.stadiumIs('altarOfTheMoone') && m.energyTypes.some((t) => isType(t, 'Psychic') || isType(t, 'Darkness'))) c -= 2;
       if (m.card.powerKind === 'surgeSurfer' && this.powerOn(m) && this.stadium) c = 0;
       return c;
     },
     // Escape Board: retreat even while Asleep or Paralyzed.
-    canRetreatStuck(m) { return m.tools.some((t) => t.card.tool === 'escapeBoard'); },
+    canRetreatStuck(m) { return m.effTools.some((t) => t.card.tool === 'escapeBoard'); },
     // Roto Motor: with 9 or more Pokémon Tools in the discard pile, attacks cost nothing.
     smAttackCost(m, cost) {
       if (m.card.powerKind !== 'rotoMotor' || !this.powerOn(m)) return cost;
@@ -74,7 +74,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
       if (!this.koBy || this.ownerOf(this.koBy) === q || m.hitTurn !== this.turn) return;
       const alive = (x) => x !== m && x.damage < x.maxHp; // not Knocked Out in the same attack
       // Wishful Baton: up to 3 basic Energy to 1 Benched Pokémon (its owner picks them one by one).
-      if (q.active === m && m.tools.some((t) => t.card.tool === 'wishfulBaton') && q.bench.some(alive) && m.energy.some(basicEnergy)) {
+      if (q.active === m && m.effTools.some((t) => t.card.tool === 'wishfulBaton') && q.bench.some(alive) && m.energy.some(basicEnergy)) {
         const t = await this.pickMon(q, 'attachTo', q.bench.filter(alive), 'prompt.q.attachTo', { c: 'Wishful Baton' }, 'Wishful Baton: move the basic Energy to which Benched Pokémon?', (x) => -this.energyGap(x) * -1 + (x.card.prizes || 0));
         let n = 0;
         for (let k = 0; k < 3 && m.energy.some(basicEnergy); k++) {
