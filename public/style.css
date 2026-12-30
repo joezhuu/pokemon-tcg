@@ -2118,6 +2118,8 @@ body.log-open .undo-split { visibility: hidden; }
 #mon-zoom .mz-free { font-style: normal; font-size: .8em; background: #1e5bd8; color: #fff; border-radius: 6px; padding: 1px 6px; margin-left: 6px; }
 
 /* Deck draw: cards wait face up in the middle of the board before going to the hand. */
+.draw-dim { position: fixed; inset: 0; z-index: 33; background: rgba(4, 8, 20, .62); opacity: 0; transition: opacity .25s ease; pointer-events: none; }
+.draw-dim.on { opacity: 1; }
 .draw-row { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 12px; z-index: 34; pointer-events: none; }
 .draw-slot { width: var(--dw); aspect-ratio: 1 / 1.396; visibility: hidden; }
 .draw-slot.shown { visibility: visible; }

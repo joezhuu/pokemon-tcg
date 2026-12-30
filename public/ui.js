@@ -1500,37 +1500,57 @@ function reveal(uid) {
 
 // Deck draw: each card flies out of the deck and turns face up in a row in the middle of the board,
 // waits a moment there, then all of them fly into the hand together.
-let drawRow = null;
-function drawViaMiddle(cards, deckEl) {
+// The board dims while the drawn cards are shown, so they stand out. The cards are the same size as in the hand.
+// Draws queue up: a second draw starts after the first one has landed.
+const pendingDraws = new Set();    // uids the engine just drew from your deck, not yet animated
+let drawChain = Promise.resolve();
+function settleDraws() {
+  // The game waits for the cards to land (never longer than 10 s).
+  return Promise.race([drawChain, sleep(10000)]);
+}
+function drawViaMiddle(cards) {
   cards.forEach((c) => arrivingCards.add(c.uid));
-  drawRow?.remove();
-  const row = drawRow = document.createElement('div');
+  // Never leave a drawn card hidden, even if the queue stalls.
+  const guard = setTimeout(() => cards.forEach((c) => arrivingCards.has(c.uid) && reveal(c.uid)), 12000 + cards.length * 300 + (window.__drawHoldMs || 0));
+  drawChain = drawChain.then(() => runDraw(cards)).catch((err) => console.error('draw animation failed', err))
+    .finally(() => { clearTimeout(guard); cards.forEach((c) => arrivingCards.has(c.uid) && reveal(c.uid)); });
+  return drawChain;
+}
+function runDraw(cards) {
+  const deckEl = $('#you-piles .deck img.top') || $('#you-piles [data-pile="deck"]');
+  if (!deckEl) return;
+  const dim = document.createElement('div');
+  dim.className = 'draw-dim';
+  const row = document.createElement('div');
   row.className = 'draw-row';
-  const hh = ($('#hand .hcard')?.offsetHeight || 150) * 1.35;
-  const w = Math.min(hh / 1.396, (innerWidth * 0.8 - (cards.length - 1) * 12) / cards.length);
+  const hc = $('#hand .hcard');
+  const hw = hc?.offsetWidth || 100;
+  const w = Math.min(hw, (innerWidth * 0.9 - (cards.length - 1) * 12) / cards.length);
   row.style.setProperty('--dw', `${w}px`);
   row.innerHTML = cards.map((c) => `<div class="draw-slot"><img src="${c.img}" alt="${esc(cardName(c))}" draggable="false"></div>`).join('');
-  document.body.append(row);
+  document.body.append(dim, row);
+  requestAnimationFrame(() => dim.classList.add('on'));
   const slots = [...row.children];
   const landed = cards.map((c, i) => fly(deckEl, slots[i], { front: c.img, delay: i * 140 }).then(() => slots[i].classList.add('shown')));
-  const done = Promise.all(landed).then(() => sleep(window.__drawHoldMs ?? 800)).then(() => Promise.all(cards.map((c, i) => {
-    if (!cardEl(c.uid)) { reveal(c.uid); return null; }
-    const f = fly(slots[i], () => cardEl(c.uid), { front: c.img, faceUp: true, delay: i * 60 }).then(() => reveal(c.uid));
-    setTimeout(() => slots[i].classList.remove('shown'), i * 60 + 16);
-    return f;
-  }))).finally(() => { row.remove(); if (drawRow === row) drawRow = null; });
-  // Never leave a drawn card hidden.
-  setTimeout(() => cards.forEach((c) => arrivingCards.has(c.uid) && reveal(c.uid)), 4500 + cards.length * 200 + (window.__drawHoldMs || 0));
-  return done;
+  return Promise.all(landed).then(() => sleep(window.__drawHoldMs ?? 800)).then(() => {
+    dim.classList.remove('on');
+    return Promise.all(cards.map((c, i) => {
+      if (!cardEl(c.uid)) { reveal(c.uid); return null; }
+      const f = fly(slots[i], () => cardEl(c.uid), { front: c.img, faceUp: true, delay: i * 60 }).then(() => reveal(c.uid));
+      setTimeout(() => slots[i].classList.remove('shown'), i * 60 + 16);
+      return f;
+    }));
+  }).finally(() => { row.remove(); dim.remove(); });
 }
 
 function flyNewCards(you, opp, newCards) {
   const anim = animateDraws && $('#opt-anim').checked;
   if (anim) {
     // Cards drawn from your deck go to the middle of the board first, face up, then into your hand.
-    const fromDeck = newCards.filter((c) => !(prizeFrom?.uid === c.uid && prizeFrom.el.isConnected) && !seenPrizes[view].has(c.uid));
-    const deckEl = $('#you-piles .deck img.top') || $('#you-piles [data-pile="deck"]');
-    if (fromDeck.length && deckEl) drawViaMiddle(fromDeck, deckEl);
+    // Only real draws (the engine said so): a card found by a deck search flies straight to the hand.
+    const fromDeck = newCards.filter((c) => pendingDraws.has(c.uid));
+    pendingDraws.clear();
+    if (fromDeck.length) drawViaMiddle(fromDeck);
     newCards.filter((c) => !fromDeck.includes(c)).forEach((c, i) => {
       arrivingCards.add(c.uid);
       const staged = prizeFrom?.uid === c.uid && prizeFrom.el.isConnected ? prizeFrom.el : null;
@@ -1564,6 +1584,7 @@ function flyNewCards(you, opp, newCards) {
       }));
     }
   } else {
+    pendingDraws.clear();
     newCards.forEach((c) => arrivingCards.delete(c.uid));
     document.querySelectorAll('#hand .arriving').forEach((el) => el.classList.remove('arriving'));
   }
@@ -1598,7 +1619,8 @@ function render() {
     `<div class="ocard ${oppArriving.has(i + 1) ? 'arriving' : ''}" style=""--r:${((i - mid) * Math.min(4, 24 / Math.max(n, 1))).toFixed(2)}deg;--y:${(Math.abs(i - mid) * 1.5).toFixed(1)}px">${$('#opt-showopphand')?.checked && hc.img ? (inspectables.set('o' + hc.uid, hc), `<img src="${hc.img}" alt="" draggable="false" data-hov="o${hc.uid}">`) : backImg()}</div>`).join('')}</div>
     <span class="ocount" title="${esc(t('ui.handCount'))}">${n}</span>`;
 
-  const newCards = you.hand.filter((c) => !seenHand.has(c.uid));
+  // A card shuffled back and drawn again (Judge, Lillie) is new too: pendingDraws says it was just drawn.
+  const newCards = you.hand.filter((c) => !seenHand.has(c.uid) || pendingDraws.has(c.uid));
   // Shown in the same order as a deck search: Pokémon, Supporter, Item, Tool, Stadium, other Trainers, Energy; A-Z inside.
   // A card you just played sits on the table, so it is not in your hand any more (the engine may not have moved it yet).
   const handNow = you.hand.filter((c) => !inPlay.has(c.uid));
@@ -3772,6 +3794,8 @@ function loadSave() {
 function resetTable() {
   lastDamage.clear();
   arrivingCards.clear();
+  pendingDraws.clear();
+  drawChain = Promise.resolve();
   seenHand = new Set();
   seenPrizes = [new Set(), new Set()];
   prizeSlots = [[], []];
@@ -3791,7 +3815,16 @@ function gameHooks(myGame) {
     onLog: (e) => { if (myGame !== gameId) return; log(e); if (room?.role === 'host') roomSend({ t: 'log', e }); },
     onUpdate: (g) => { if (myGame !== gameId) return; render(); if (room?.role === 'host') roomSend({ t: 'state', snap: g.serialize() }); },
     pause: (ms) => sleep(ms),
-    onTurnStart: (p) => { if (myGame === gameId && !(game?.controllers[p.idx] instanceof HumanController)) fbNewTurn(); if (myGame === gameId && game?.controllers[p.idx] instanceof HumanController) showYourTurn(); }, // once, as the turn starts (before the draw)
+    onTurnStart: (p) => { // once, as the turn starts (before the draw)
+      if (myGame !== gameId) return;
+      if (!(game?.controllers[p.idx] instanceof HumanController)) { fbNewTurn(); return; }
+      showYourTurn();
+      // "Your turn" shows first; the card is drawn once it fades.
+      if (animateDraws && $('#opt-anim').checked) return sleep(1400);
+    },
+    // Each card drawn from your deck is shown in the middle of the screen, then goes to your hand.
+    onDraw: (p, cards) => { if (myGame === gameId && animateDraws && p.idx === view && $('#opt-anim').checked) cards.forEach((c) => pendingDraws.add(c.uid)); },
+    drawsSettled: () => (myGame === gameId ? settleDraws() : undefined),
     onCoin: (ctx) => (myGame === gameId ? showCoin(ctx) : stale()),
     onRps: (ctx) => (myGame === gameId ? showRps(ctx) : stale()),
     onAttack: (info) => { recentHits = []; recentKOs = []; return myGame === gameId ? arenaOpen(info) : stale(); },

@@ -399,9 +399,10 @@ export class Game {
   ask(p, prompt) { return this.controllers[p.idx].choose(this, p, prompt); }
 
   draw(p, n = 1) {
-    let drawn = 0;
-    while (drawn < n && p.deck.length) { p.hand.push(p.deck.pop()); drawn++; }
-    return drawn;
+    const cards = [];
+    while (cards.length < n && p.deck.length) { const c = p.deck.pop(); p.hand.push(c); cards.push(c); }
+    if (cards.length) this.hooks.onDraw?.(p, cards); // the screen shows each deck draw
+    return cards.length;
   }
   takeFromHand(p, card) {
     p.hand.splice(p.hand.indexOf(card), 1);
@@ -431,6 +432,7 @@ export class Game {
         const act = await this.controllers[p.idx].chooseAction(this, p, actions);
         const ended = await this.perform(p, act); await this.trimBench();
         this.update();
+        await this.hooks.drawsSettled?.(); // drawn cards land in the hand before the next choice
         if (ended) break;
       }
       if (this.winner) break;
@@ -459,6 +461,7 @@ export class Game {
         this.plog(p, 'log.mulligan');
         // The player sees the hand with no Basic Pokémon (and confirms) before it goes back into the deck.
         this.update();
+        await this.hooks.drawsSettled?.();
         await this.hooks.onMulligan?.(p, mulligans[p.idx]);
         p.deck.push(...p.hand);
         p.hand = [];
@@ -472,6 +475,7 @@ export class Game {
       if (extra) this.plog(p, 'log.mulliganDraw', { n: this.draw(p, extra) });
     }
     this.update();
+    await this.hooks.drawsSettled?.(); // the opening hand lands before the Active is picked
 
     this.learn('setup');
     for (const p of this.players) {
@@ -529,11 +533,13 @@ export class Game {
     }
     const c = p.deck.pop();
     p.hand.push(c);
+    this.hooks.onDraw?.(p, [c]);
     this.plog(p, 'log.drewCard', { c: this.secret(p, C(c)) });
     this.learn('draw');
     if (this.turn === 1) this.learn('firstTurn');
     this.update();
     await this.pause(650); // let the draw be seen before the turn continues
+    await this.hooks.drawsSettled?.();
   }
 
   // ---------------- Save / restore ----------------
