@@ -2,7 +2,7 @@
 // installed on the Game class by engine.js on top of the modern rules in engine-modern.js.
 // Mega Evolution Pokémon ex give up 3 Prize cards; Ancient and Future Pokémon have their own Trainers and Tools.
 
-export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
+export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }) {
   const basicEnergy = (x) => x.kind === 'energy' && !x.special;
   const tool = (m, k) => m.tools.some((t) => t.card.tool === k);
   const tagged = (c, tag) => !!c?.tags?.includes(tag);
@@ -462,6 +462,11 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         case 'fightingGong': if (deckHas((x) => ofType('Fighting')(x) || (isBasic(x) && x.type === 'Fighting')) && once('gong')) T('fightingGong', {}, 'take a basic Fighting Energy or a Basic Fighting Pokémon from your deck.'); break;
         case 'lilliesDetermination': if (once('lillie')) T('lilliesDetermination', {}, `shuffle your hand into your deck and draw ${p.prizes.length === 6 ? 8 : 6} cards.`); break;
         case 'megaSignal': if (deckHas((x) => isMega(x)) && once('msig')) T('megaSignal', {}, 'take a Mega Evolution Pokémon ex from your deck.'); break;
+        case 'rotoStick': if (p.deck.length && once('rotostick')) T('rotoStick', {}, 'look at the top 4 cards of your deck and take any Supporter cards there.'); break;
+        case 'scoopUpCyclone': for (const m of mons) if ((m !== p.active || p.bench.length) && once('cyclone' + m.id)) T('scoopUpCyclone', { m: m.name }, `put ${monEn(m)} and all cards attached to it into your hand.`, { target: m }); break;
+        case 'treasureTracker': if (deckHas((x) => x.ttype === 'tool') && once('tracker')) T('treasureTracker', {}, 'take up to 5 Pokémon Tool cards from your deck.'); break;
+        case 'eri': if (o.hand.length && once('eri')) T('eri', {}, "look at the opponent's hand and discard up to 2 Item cards from it."); break;
+        case 'tyme': if (p.hand.some((x) => x.kind === 'pokemon') && once('tyme')) T('tyme', {}, 'name a Pokémon in your hand; the opponent guesses its HP (right: they draw 4, wrong: you draw 4).'); break;
         case 'janinesSecretArt': if (mons.some((x) => x.card.type === 'Darkness') && deckHas(ofType('Darkness')) && once('janine')) T('janinesSecretArt', {}, 'attach a Basic Darkness Energy from your deck to each of up to 2 of your Darkness Pokémon (the Active one becomes Poisoned).'); break;
         case 'kieran':
           if (once('kieranBoost')) T('kieranBoost', {}, "your Pokémon do 30 more damage to the opponent's Active Pokémon ex and V this turn.", { mode: 'boost' });
@@ -566,6 +571,50 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         case 'fightingGong': { const x = await take((y) => ofType('Fighting')(y) || (isBasic(y) && y.type === 'Fighting'), 'prompt.q.searchAny', 'Choose a basic Fighting Energy or Basic Fighting Pokémon.', { ai: (y) => (y.kind === 'pokemon' ? 2 : 1) }); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
         case 'lilliesDetermination': { const n = p.prizes.length === 6 ? 8 : 6; this.shuffleHandIn(p); L('drew', { n: this.draw(p, n) }); break; }
         case 'megaSignal': { const x = await take((y) => isMega(y), 'prompt.q.searchPokemon', 'Choose a Mega Evolution Pokémon ex.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
+        case 'rotoStick': {
+          const top = p.deck.splice(-4);
+          let n = 0;
+          for (;;) {
+            const x = await this.pickCard(p, 'search', top.filter((y) => y.ttype === 'supporter'), 'prompt.q.searchAny', { c: C(c) }, 'Choose a Supporter card to put into your hand.', { look: top, none: true, unique: false, ai: () => 1 });
+            if (!x) break;
+            p.hand.push(...top.splice(top.indexOf(x), 1)); n++;
+          }
+          p.deck.push(...top); shuffle(p.deck);
+          L('drew', { n });
+          break;
+        }
+        case 'scoopUpCyclone': p.hand.push(...this.removeFromPlay(p, m)); L('scoop', { m: m.name }); await this.refillActive(); break;
+        case 'treasureTracker': {
+          let n = 0;
+          for (let k = 0; k < 5; k++) {
+            const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.ttype === 'tool'), 'prompt.q.searchAny', { c: C(c) }, 'Choose a Pokémon Tool card.', { of: 5, none: k > 0, ai: () => 1 });
+            if (!x) break;
+            p.hand.push(this.searchDeck(p, x)); n++;
+          }
+          shuffle(p.deck);
+          L('drew', { n });
+          break;
+        }
+        case 'eri': {
+          this.plog(p, 'log.t.sawHand', { list: o.hand.map((x) => x.name).join(', '), c: C(c) });
+          for (let k = 0; k < 2; k++) {
+            const x = await this.pickCard(p, 'search', o.hand.filter((y) => y.ttype === 'item'), 'prompt.q.oppHandDiscard', { c: C(c) }, "Choose an Item card from the opponent's hand to discard.", { look: o.hand, none: k > 0, unique: false, ai: (y) => (y.tkind === 'rareCandy' || y.tkind === 'ultraBall' ? 3 : 1) });
+            if (!x) break;
+            o.discard.push(...o.hand.splice(o.hand.indexOf(x), 1)); this.plog(o, 'log.randomDiscard', { c: C(x) });
+          }
+          break;
+        }
+        case 'tyme': { // name a Pokémon in hand; the opponent guesses its HP from the HPs that card name has
+          const x = await this.pickCard(p, 'search', p.hand.filter((y) => y.kind === 'pokemon'), 'prompt.q.tymeName', { c: C(c) }, 'Choose a Pokémon in your hand for the opponent to guess its HP.', { unique: false, ai: (y) => { const hs = new Set(Object.values(CARDS).filter((z) => z.name === y.name).map((z) => z.hp)); return hs.size * 10 + (hs.has(y.hp) ? 0 : 1); } });
+          if (!x) break;
+          const hps = [...new Set([x.hp, ...Object.values(CARDS).filter((z) => z.kind === 'pokemon' && z.name === x.name).map((z) => z.hp)])].sort((a1, b1) => a1 - b1);
+          const pop = (h) => Object.values(CARDS).filter((z) => z.name === x.name && z.hp === h).length;
+          const id = await this.pick(o, 'tyme', 'prompt.gen.title', 'prompt.q.tymeGuess', hps.map((h) => ({ id: String(h), label: { key: 'opt.hp', params: { n: h } }, en: `${h} HP`, ai: pop(h) })), { params: { c: C(c), m: x.name }, en: `Guess the HP of the ${x.name} in the opponent's hand.` });
+          const right = Number(id) === x.hp;
+          this.log('log.tyme', { m: x.name, n: x.hp, g: Number(id) }, 'status');
+          if (right) this.plog(o, 'log.t.drewN', { n: this.draw(o, 4) }); else L('drew', { n: this.draw(p, 4) });
+          break;
+        }
         case 'janinesSecretArt': {
           const used = [];
           for (let k = 0; k < 2 && p.deck.some(ofType('Darkness')); k++) {

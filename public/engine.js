@@ -179,6 +179,12 @@ export class Game {
       if (i >= 0) cost.splice(i, 1);
       return { ...a, cost };
     });
+    if (this.modern && m.card.tera && m.tools.some((t) => t.card.tool === 'sparklingCrystal')) own = own.map((a) => { // Sparkling Crystal: 1 Energy less (any type)
+      if (!a.cost.length) return a;
+      const cost = [...a.cost], i = cost.lastIndexOf('Colorless');
+      cost.splice(i >= 0 ? i : cost.length - 1, 1);
+      return { ...a, cost };
+    });
     if (this.modern && m.card.powerKind === 'tuningEcho' && this.powerOn(m)) { // Noivern (JTG): equal hands, Frightening Howl costs nothing
       const q = this.ownerOf(m);
       if (q && q.hand.length === this.opp(q).hand.length) own = own.map((a) => (a.name === 'Frightening Howl' ? { ...a, cost: [] } : a));
@@ -505,6 +511,7 @@ export class Game {
             const forest = this.modern && this.stadiumIs('forestOfVitality') && m.card.type === 'Grass' && c.type === 'Grass'; // Forest of Vitality
             // Stimulated Evolution (Karrablast with Shelmet in play): may evolve on the first turn or the turn it was played.
             const stim = this.modern && m.card.powerKind === 'stimulatedEvolution' && this.powerOn(m) && mons.some((x) => x.name === (m.name === 'Shelmet' ? 'Karrablast' : 'Shelmet'));
+            if (this.modern && c.power?.kind === 'heroSpirit') continue; // Hero's Spirit (Palafin ex): only Zero to Hero puts it into play
             const dna = this.modern && m.card.powerKind === 'rainbowDNA' && this.powerOn(m) && c.evolvesFrom === 'Eevee' && c.tags?.includes('ex'); // Rainbow DNA (Eevee ex)
             if ((m.name === c.evolvesFrom || dna) && (gio || stim || (this.turn > 2 && (m.playedTurn < this.turn || forest))) && once('evo' + c.name + m.id))
               add('evolve', lbl('evolve', { from: m.name, s: this.slot(p, m), to: c.name }),
@@ -832,6 +839,7 @@ export class Game {
       if (fx.plusBenchNamed) base += fx.plusBenchNamed.n * (me ? me.bench.filter((x) => x.name === fx.plusBenchNamed.name).length : 0);
       if (fx.plusDiscardNamed) base += fx.plusDiscardNamed.n * (me ? me.discard.filter((x) => x.name === fx.plusDiscardNamed.name).length : 0);
       if (fx.plusDefRetreat && foe && foe.active === d) base += fx.plusDefRetreat * this.retreatCost(foe, d);
+      if (fx.plusDiscardEnergy && me) base += fx.plusDiscardEnergy * me.discard.filter((x) => x.kind === 'energy').length; // Abyssal Flames
       if (fx.plusDiscardAncient && me) base += fx.plusDiscardAncient * me.discard.filter((x) => x.tags?.includes('Ancient') || x.tag === 'Ancient').length; // Vengeance Fletching
       if (fx.bonusIfDefTera && d.card.tera) base += fx.bonusIfDefTera; // Jewel Breaker
       if (fx.timesOwnBench && me) base = fx.timesOwnBench * me.bench.length; // Unified Beatdown
@@ -2339,7 +2347,7 @@ const TTYPE_EN = { item: 'Item', supporter: 'Supporter (only 1 per turn)', stadi
 // The Basic a Stage 1 Pokémon evolves from (Rare Candy needs to look two steps back).
 const evolvesFromOf = (name) => Object.values(CARDS).find((c) => c.kind === 'pokemon' && c.name === name && c.stage === 1)?.evolvesFrom;
 installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, evolvesFromOf });
-installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH });
+installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS });
 installSwsh(Game, { Mon, shuffle, C, isBasic, MAX_BENCH });
 installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH });
 installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH });
