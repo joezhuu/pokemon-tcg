@@ -920,7 +920,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         bonus += fx.hailBlade.n * n;
       }
       if (fx.discardBenchEnergyBonus) {
-        const all = p.bench.flatMap((m) => m.energy.map((en) => [m, en]));
+        const all = p.bench.flatMap((m) => m.energy.filter((en) => !fx.discardBenchEnergyBonus.basic || basicEnergy(en)).map((en) => [m, en])); // basic: Flashing Spear (Basic Energy only)
         const n = await this.pickNumber(p, 'drawN', Math.min(fx.discardBenchEnergyBonus.max, all.length), 'prompt.q.discardHowManyBench', { c: atk.name }, `How many Energy from your Benched Pokémon do you discard (+${fx.discardBenchEnergyBonus.n} damage each)?`, (k) => k);
         for (const [m, en] of all.slice(0, n)) p.discard.push(...m.energy.splice(m.energy.indexOf(en), 1));
         bonus += fx.discardBenchEnergyBonus.n * n;
@@ -1016,6 +1016,24 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
     async modernAfter(p, o, a, d, atk, fx, dealt) {
       const names = (l) => l.map((x) => x.name).join(', ');
       if (fx.cureSelf && a.conditions().length) { a.status = {}; this.log('log.cured', { m: a.name }, 'heal'); }
+      if (fx.dmgEachOppEx) { // Severe Squall: damage to each of the opponent's Pokémon ex (no Weakness or Resistance)
+        const hits = this.allMons(o).filter((x) => x.card.tags?.includes('ex'));
+        if (hits.length) { await this.spread(a, hits.map((x) => [x, fx.dmgEachOppEx])); this.log('log.benchSnipe', { n: fx.dmgEachOppEx, list: names(hits) }, 'dmg'); }
+      }
+      if (fx.chillCounters && d && o.active === d && !this.effectsBlocked(d)) { d.effects.chill = { n: fx.chillCounters, expires: this.turn + 1 }; this.log('log.chill', { m: d.name, n: fx.chillCounters / 10 }, 'status'); } // Permeating Chill
+      if (fx.koOneWithCounters) { // Euclase: Knock Out 1 of the opponent's Pokémon with exactly N damage counters
+        const t = await this.pickMon(p, 'snipe', this.allMons(o).filter((x) => x.counters === fx.koOneWithCounters), 'prompt.q.euclase', { c: atk.name }, 'Knock Out which of the opponent\'s Pokémon?', (x) => (x.card.prizes || 1) * 10 + (x === o.active ? 1 : 0));
+        if (t) { t.damage = Math.max(t.damage, t.maxHp); this.log('log.terminalPeriod', { m: t.name }, 'dmg'); }
+      }
+      if (fx.pumpShuffle && a.energy.length >= fx.pumpShuffle.n && o.bench.length && (await this.yesNo(p, 'prompt.q.pumpShuffle', { c: atk.name, n: fx.pumpShuffle.n }, `Shuffle ${fx.pumpShuffle.n} Energy from this Pokémon into your deck to do ${fx.pumpShuffle.snipe} damage to a Benched Pokémon?`, 1))) { // Torrential Pump
+        for (let k = 0; k < fx.pumpShuffle.n; k++) {
+          const en = await this.pickCard(p, 'discard', a.energy, 'prompt.q.energyToDeck', { c: atk.name }, 'Choose an Energy to shuffle into your deck.', { unique: false, ai: (x) => (x.special ? -1 : 0) });
+          p.deck.push(...a.energy.splice(a.energy.indexOf(en), 1));
+        }
+        shuffle(p.deck);
+        const t = await this.pickMon(p, 'snipe', o.bench, 'prompt.q.snipe', { c: atk.name, n: fx.pumpShuffle.snipe }, `Do ${fx.pumpShuffle.snipe} damage to which Benched Pokémon?`, (x) => (x.hpLeft <= fx.pumpShuffle.snipe ? 50 : 0) + (x.card.prizes || 1) * 5);
+        if (t) { await this.spread(a, [[t, fx.pumpShuffle.snipe]]); this.log('log.benchSnipe', { n: fx.pumpShuffle.snipe, list: t.name }, 'dmg'); }
+      }
       if (fx.oppNoItems) { o.until.noItems = this.turn + 1; this.log('log.noItems', { P: PL(o) }, 'status'); } // Itchy Pollen
       if (fx.healBenchEach) for (const x of p.bench) if (x.damage) await this.heal(x, fx.healBenchEach); // Moss Agate
       if (fx.attachHandBenchHeal && p.bench.length) { // Leaflet Blessings: a Basic Energy from the hand onto a Benched Pokémon, then heal all its damage

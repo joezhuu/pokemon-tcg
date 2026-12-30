@@ -146,6 +146,7 @@ export class Game {
   powerOn(m, { always = false } = {}) {
     const k = m?.card.powerKind;
     if (!k || m.effects.noPower) return false;
+    if (this.modern && m.card.ruleBox && !m.card.tags?.includes('Future') && this.players.some((q) => q.active && q.active.card.powerKind === 'initialization' && !q.active.effects.noPower && !this.stadiumIs('pathToThePeak'))) return false; // Initialization (Iron Thorns ex in the Active Spot)
     if (this.modern) return !(m.card.ruleBox && this.stadiumIs('pathToThePeak')) && !(m.card.stage > 0 && this.stadiumIs('legendaryPyroduct')) && !(m.card.type === 'Colorless' && this.stadiumIs('trWatchtower')); // Pyroduct: Evolution PokAcmon; Team Rocket's Watchtower: Colorless PokAcmon
     if (!always && (m.status.asleep || m.status.confused || m.status.paralyzed)) return false;
     if (k !== 'toxicGas' && this.players.some((q) => this.allMons(q).some((x) => x.card.powerKind === 'toxicGas' && this.powerOn(x)))) return false;
@@ -1162,9 +1163,20 @@ export class Game {
       case 'stadium':
         if (this.modern ? await this.useModernStadium(p, act) : await this.useStadium(p, act)) return true; // Jubilife Village ends the turn
         break;
-      case 'attack':
+      case 'attack': {
+        const a0 = p.active, d0 = this.opp(p).active;
         await this.attack(p, act.index);
+        // Festival Lead (Seaking): with Festival Grounds in play, a Knock Out lets it attack once more.
+        if (this.modern && !this.winner && a0 && p.active === a0 && a0.card.powerKind === 'festivalLead' && this.powerOn(a0) && this.stadiumIs('festivalGrounds') && d0 && !this.allMons(this.opp(p)).includes(d0) && this.opp(p).active) {
+          const again = this.legalActions(p).filter((x) => x.kind === 'attack');
+          if (again.length && (await this.yesNo(p, 'prompt.q.festivalLead', { c: a0.card.power.name }, 'Attack again with Festival Lead?', 1))) {
+            const pick = again.length === 1 ? again[0] : again[Number(await this.pick(p, 'attack', 'prompt.gen.title', 'prompt.q.festivalLead', again.map((x, k) => ({ id: String(k), label: x.label, en: x.label?.params?.name || '', ai: x.preview?.[0] ?? 0 })), { params: { c: a0.card.power.name } })) || 0];
+            this.log('log.festivalLead', { m: a0.name }, 'status');
+            await this.attack(p, pick.index);
+          }
+        }
         return true;
+      }
       case 'end':
         this.plog(p, 'log.end');
         return true;
@@ -2199,6 +2211,8 @@ export class Game {
     this.phase = 'checkup';
     let any = false;
     // Corrosive Sludge: at the end of this player's turn, the marked PokAcmon and its cards go to the discard pile.
+    // Permeating Chill: at the end of this player's turn, damage counters on the marked Pokémon.
+    if (this.modern) for (const m of this.allMons(p)) if (m.effects.chill?.expires === this.turn) { const n = m.effects.chill.n; delete m.effects.chill; await this.spread(null, [[m, n]], { counters: true }); this.log('log.counters', { n: n / 10, list: m.name }, 'dmg'); }
     if (this.modern) for (const m of this.allMons(p)) if (m.effects.corrosive?.expires === this.turn) { p.discard.push(...this.removeFromPlay(p, m)); this.plog(p, 'log.fossilDiscarded', { m: m.name }); await this.refillActive(); }
     // Sand Stream (Team Rocket's Tyranitar in the Active Spot): 2 damage counters on each of the opponent's Basic PokAcmon.
     if (this.modern) for (const q of this.players) {
