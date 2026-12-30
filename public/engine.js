@@ -813,6 +813,8 @@ export class Game {
       if (fx.minusDefRetreat && foe && foe.active === d) base = Math.max(0, base - fx.minusDefRetreat * this.retreatCost(foe, d)); // Shoulder Throw
       if (fx.bonusIfOppHandLE && foe && foe.hand.length <= fx.bonusIfOppHandLE.max) base += fx.bonusIfOppHandLE.n; // Cursed Slug
       if (fx.plusOwnEvolved && me) base += fx.plusOwnEvolved * this.allMons(me).filter((x) => x.card.stage > 0).length; // Evo-Lariat
+      if (fx.timesDefConditions) base = fx.timesDefConditions * d.conditions().length; // Hazardous Venom
+      if (fx.timesNameHasInPlayBoth) base = fx.timesNameHasInPlayBoth.n * this.players.reduce((t, q) => t + this.allMons(q).filter((x) => fx.timesNameHasInPlayBoth.names.some((s) => x.name.includes(s))).length, 0); // Explode Together Now
       if (fx.bonusIfBenchNameHas && me?.bench.some((x) => x.name.includes(fx.bonusIfBenchNameHas.name))) base += fx.bonusIfBenchNameHas.n; // Love Impact ("Nidoking" in its name)
       if (fx.bonusIfDefStage && d.card.stage === fx.bonusIfDefStage.stage) base += fx.bonusIfDefStage.n; // Giant Rock (Stage 2)
       if (fx.zeroBase) base = 0; // "N×" attacks whose damage all comes from a later step (Lava Burst)
@@ -2151,6 +2153,8 @@ export class Game {
   async checkup(p) {
     this.phase = 'checkup';
     let any = false;
+    // Corrosive Sludge: at the end of this player's turn, the marked PokAcmon and its cards go to the discard pile.
+    if (this.modern) for (const m of this.allMons(p)) if (m.effects.corrosive?.expires === this.turn) { p.discard.push(...this.removeFromPlay(p, m)); this.plog(p, 'log.fossilDiscarded', { m: m.name }); await this.refillActive(); }
     // Sand Stream (Team Rocket's Tyranitar in the Active Spot): 2 damage counters on each of the opponent's Basic PokAcmon.
     if (this.modern) for (const q of this.players) {
       const t = q.active;

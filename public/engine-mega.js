@@ -81,6 +81,16 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
     // The Active Pokémon took damage from an attack: Punk Helmet and Automated Combat hit back.
     async megaOnDamaged(q, d, attacker) {
       if (!attacker || q.active !== d) return;
+      if (d.card.powerKind === 'smogSignals' && this.powerOn(d) && q.bench.length < MAX_BENCH) { // Smog Signals: up to 2 "Koffing" PokAcmon from the deck onto the Bench
+        let n = 0;
+        for (let k = 0; k < 2 && q.bench.length < MAX_BENCH; k++) {
+          const x = await this.pickCard(q, 'search', q.deck.filter((y) => y.kind === 'pokemon' && y.stage === 0 && y.name.includes('Koffing')), 'prompt.q.callFamily', { c: d.card.power.name }, 'Choose a Koffing to put onto your Bench.', { none: true, ai: () => 1 });
+          if (!x) break;
+          await this.benchFromDeck(q, x); n++;
+        }
+        if (n) this.plog(q, 'log.ability', { m: d.name, pw: d.card.power.name });
+        shuffle(q.deck);
+      }
       if (d.card.powerKind === 'poisonPoint' && this.powerOn(d) && this.allMons(this.opp(q)).includes(attacker)) this.applyStatus(attacker, 'poisoned'); // Poison Point
       let n = 0;
       if (tool(d, 'punkHelmet') && d.card.type === 'Darkness') n += 40;

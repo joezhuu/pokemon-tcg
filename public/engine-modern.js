@@ -1059,6 +1059,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const t = await this.pickMon(p, 'promote', p.bench, 'prompt.q.scoopBench', { c: atk.name }, 'Put which Benched PokAcmon (and its cards) into your hand?', (x) => x.damage - x.energy.length * 5);
         if (t) { p.hand.push(...this.removeFromPlay(p, t)); this.plog(p, 'log.toHand', { m: t.name }); }
       }
+      if (fx.corrosive && d && o.active === d && !this.effectsBlocked(d)) { d.effects.corrosive = { expires: this.turn + 1 }; this.log('log.corrosive', { m: d.name }, 'status'); } // Corrosive Sludge
+      if (fx.snipeBenchPerCounters && o.bench.some((x) => x.damage)) { // Strike the Sleeper: 20 per damage counter on that Benched PokAcmon
+        const t = await this.pickMon(p, 'snipe', o.bench.filter((x) => x.damage && !this.effectsBlocked(x)), 'prompt.q.snipeAny', { c: atk.name, n: fx.snipeBenchPerCounters }, "Choose one of the opponent's damaged Benched PokAcmon.", (x) => (x.hpLeft <= x.counters * fx.snipeBenchPerCounters ? 50 : 0) + x.counters);
+        if (t) { const n = fx.snipeBenchPerCounters * t.counters; await this.spread(a, [[t, n]]); this.log('log.benchSnipe', { n, list: t.name }, 'dmg'); }
+      }
       if (fx.evolveTypeFromDeck) { // Dark Awakening: up to N of your PokAcmon of a type evolve from the deck
         const done = new Set();
         for (let k = 0; k < fx.evolveTypeFromDeck.n; k++) {
