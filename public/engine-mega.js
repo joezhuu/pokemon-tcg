@@ -124,7 +124,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       }
       const bomb = d.tools.find((t) => t.card.tool === 'deluxeBomb'); // Deluxe Bomb: 12 damage counters, then it is discarded
       if (bomb) { n += 120; d.tools.splice(d.tools.indexOf(bomb), 1); q.discard.push(bomb.card); this.log('log.toolOff', { m: d.name, c: C(bomb.card) }, 'status'); }
-      if (d.effects.repulsor) n += 80; // Repulsor Axe (Iron Boulder ex): 8 damage counters on the Attacking Pokémon
+      if (d.effects.repulsor) n += d.effects.repulsor.n || 80; // Repulsor Axe (Iron Boulder ex): 8 damage counters on the Attacking Pokémon
       if (d.card.powerKind === 'pummelingPayback' && this.powerOn(d)) n += 20 * d.energyTypes.filter((t) => t === 'Metal').length; // Pummeling Payback (Orthworm ex)
       if (!n) return;
       await this.spread(d, [[attacker, n]], { counters: true });
@@ -578,6 +578,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'accompanyingFlute': if (o.deck.length && o.bench.length < MAX_BENCH && once('flute')) T('accompanyingFlute', {}, "look at the top 5 cards of the opponent's deck and put Basic Pokémon from them onto their Bench."); break;
         case 'enhancedHammer': if (this.allMons(o).some((x) => x.energy.some((en) => en.special)) && once('ehammer')) T('enhancedHammer', {}, "discard a Special Energy from one of the opponent's Pokémon."); break;
         case 'pokeVitalA': for (const m of mons) if (m.damage && once('vital' + m.id)) T('pokeVitalA', { m: m.name }, `heal 150 damage from ${monEn(m)}.`, { target: m }); break;
+        case 'crushingHammer': if (this.allMons(o).some((x) => x.energy.length) && once('chammer')) T('crushingHammer', {}, "flip a coin: heads, discard an Energy from one of the opponent's Pokémon."); break;
         case 'greatHaulNet': if (p.discard.some((x) => (x.kind === 'pokemon' && x.type === 'Water') || (basicEnergy(x) && x.energyType === 'Water')) && once('haulnet')) T('greatHaulNet', {}, 'shuffle up to 3 Water Pokémon and up to 3 Basic Water Energy from your discard pile into your deck.'); break;
         case 'philippe': if (p.discard.some((x) => basicEnergy(x) && x.energyType === 'Metal') && mons.some((x) => x.card.type === 'Metal') && once('philippe')) T('philippe', {}, 'attach up to 2 Basic Metal Energy from your discard pile to 1 of your Metal Pokémon.'); break;
         case 'roxiesPerformance': if (once('roxie')) T('roxiesPerformance', {}, "during the opponent's next turn, their Poisoned Pokémon can't retreat."); break;
@@ -731,6 +732,13 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'megaSignal': { const x = await take((y) => isMega(y), 'prompt.q.searchPokemon', 'Choose a Mega Evolution Pokémon ex.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
         case 'pokeVitalA': await this.heal(m, 150); break;
         case 'antheaConcordia': p.flags.antheaConcordia = true; break;
+        case 'crushingHammer': {
+          if (!(await this.flip('trainer', { c: C(c) }, [{ key: 'coin.o.removeEnergy', params: {} }, { key: 'coin.o.nothing', params: {} }]))) break;
+          const t = await this.pickMon(p, 'snipe', this.allMons(o).filter((x) => x.energy.length), 'prompt.q.chillToy', { c: C(c) }, "Discard an Energy from which of the opponent's Pokémon?", (x) => (x === o.active ? 3 : 0) + x.energy.length);
+          const en = t && (await this.chooseEnergy(p, t, t.energy, 'prompt.q.moveFrom', `Discard which Energy from ${t.name}?`));
+          if (en) { o.discard.push(...t.energy.splice(t.energy.indexOf(en), 1)); this.log('log.energyRemoved', { m: t.name, c: C(en) }); }
+          break;
+        }
         case 'greatHaulNet': {
           let n = 0;
           for (const [ok, en] of [[(x) => x.kind === 'pokemon' && x.type === 'Water', 'Choose a Water Pokémon to shuffle into your deck.'], [(x) => basicEnergy(x) && x.energyType === 'Water', 'Choose a Basic Water Energy to shuffle into your deck.']])

@@ -43,6 +43,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (m.card.powerKind === 'flareFloat' && m.energyTypes.includes('Fire')) c = 0;
       if (m.card.powerKind === 'hungryHurry' && !m.energy.length) c = 0;
       if (m.card.type === 'Metal' && m.energy.some((en) => en.special === 'magneticMetal')) c = 0; // Magnetic Metal Energy
+      if (p.active === m) c += this.allMons(this.opp(p)).filter((x) => x.card.powerKind === 'bindingFlame' && this.powerOn(x)).length; // Binding Flame (Mega Chandelure ex)
       if (m.card.stage === 0 && this.allMons(p).some((x) => x.card.powerKind === 'cottonyCarrier' && this.powerOn(x))) c = 0; // Cottony Carrier
       if (m.card.powerKind === 'punkOut' && this.powerOn(m) && this.allMons(this.opp(p)).some((x) => x.card.tags?.includes('ex'))) c = 0;
       return this.megaRetreat(p, m, c);
@@ -637,6 +638,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'deepSeaDraw': if (usable(mon) && p.deck.length) A('draw a card, then you may put a card from your hand on the bottom of your deck. Once per turn.'); break;
             case 'torrentialHeart': if (usable(mon) && p.active === mon && mon.hpLeft > 50 && !mon.effects.boost) A('put 5 damage counters on this Pokémon: its attacks do 120 more damage to the Active Pokémon this turn. Once per turn.'); break; // Feraligatr (offered only while Active)
             case 'bubbleGathering': if (this.allMons(p).some((x) => x !== mon && x.energy.length)) A('move an Energy from one of your other Pokémon to this Pokémon. As often as you like.'); break; // Azumarill ex
+            case 'destructiveHeadbutting': if (usable(mon) && p.active === mon && o.active?.energy.length && !this.abilityImmune(o.active)) A("flip a coin: heads, discard an Energy from the opponent's Active Pokémon. Once per turn, only while Active."); break; // Rampardos ex
             case 'boisterousWind': if (usable(mon) && o.active?.energy.length && !this.abilityImmune(o.active)) A("flip a coin: heads, put an Energy from the opponent's Active Pokémon into their hand. Once per turn."); break; // Dustox
             case 'lethargicCharge': if (usable(mon) && p.bench.includes(mon) && p.active?.name.startsWith("Larry's") && p.hand.some((x) => x.kind === 'energy')) A("attach an Energy card from your hand to your Active Larry's Pokémon. Once per turn, only from the Bench."); break; // Larry's Komala
             case 'evolutionaryGuidance': if (usable(mon) && mon.energy.length && p.deck.some((x) => x.kind === 'pokemon' && x.stage > 0)) A('search your deck for an Evolution Pokémon and put it into your hand. Once per turn, needs Energy attached.'); break; // Dragonair
@@ -961,6 +963,13 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           const from = await this.pickMon(p, 'discardFrom', this.allMons(p).filter((x) => x !== m && x.energy.length), 'prompt.q.moveFrom', { c: power.name }, 'Move an Energy from which Pokémon?', (x) => (x === p.active ? 0 : 2));
           const en = from && (await this.pickCard(p, 'discard', from.energy, 'prompt.q.energyFromHand', { c: power.name }, 'Which Energy?', { unique: false, ai: () => 1 }));
           if (en) { m.energy.push(...from.energy.splice(from.energy.indexOf(en), 1)); this.log('log.energyMoved', { a: from.name, b: m.name, t: { $type: en.energyType } }); }
+          break;
+        }
+        case 'destructiveHeadbutting': { // Rampardos ex: heads, discard an Energy from the opponent's Active
+          const o = this.opp(p), t = o.active;
+          if (!t?.energy.length || !(await this.flip('power', { pw: power.name }, [{ key: 'coin.o.removeEnergy', params: {} }, { key: 'coin.o.nothing', params: {} }]))) break;
+          const en = await this.pickCard(p, 'discard', t.energy, 'prompt.q.chillToy', { c: power.name }, `Discard which Energy from ${t.name}?`, { unique: false, ai: (x) => (x.special ? 2 : 1) });
+          if (en) { o.discard.push(...t.energy.splice(t.energy.indexOf(en), 1)); this.log('log.energyRemoved', { m: t.name, c: C(en) }); }
           break;
         }
         case 'boisterousWind': { // Dustox: heads, an Energy from the opponent's Active into their hand
@@ -1719,7 +1728,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const hits = this.allMons(o).filter((x) => x.counters && !this.effectsBlocked(x)).map((x) => [x, x.counters * 10]);
         if (hits.length) { await this.spread(a, hits, { counters: true }); this.log('log.counters', { n: hits.reduce((s, h) => s + h[1] / 10, 0), list: hits.map((h) => h[0].name).join(', ') }, 'dmg'); }
       }
-      if (fx.repulsorAxe && this.allMons(p).includes(a)) a.effects.repulsor = { expires: this.turn + 2 }; // Repulsor Axe: during the opponent's next turn
+      if (fx.repulsorAxe && this.allMons(p).includes(a)) a.effects.repulsor = { expires: this.turn + 2, n: fx.repulsorAxe === true ? 80 : fx.repulsorAxe }; // Repulsor Axe: during the opponent's next turn
       if (fx.pollenPrizes && d && o.active === d && this.allMons(o).includes(d)) d.effects.pollen = { turn: this.turn, n: fx.pollenPrizes, expires: this.turn + 3 }; // Plentiful Pollen
       if (fx.attachDiscardAny) await this.attachFromDiscard(p, this.allMons(p), fx.attachDiscardAny.n, (x) => basicEnergy(x) && (!fx.attachDiscardAny.type || x.energyType === fx.attachDiscardAny.type), atk.name, { upTo: /up to/i.test(atk.text || '') });
       if (fx.attachDiscardBench && p.bench.length) await this.attachFromDiscard(p, p.bench, fx.attachDiscardBench.n || 1, (x) => basicEnergy(x) && (!fx.attachDiscardBench.type || x.energyType === fx.attachDiscardBench.type), atk.name, { upTo: !!fx.attachDiscardBench.n, instant: true });
