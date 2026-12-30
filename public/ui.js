@@ -3455,7 +3455,7 @@ function gameHooks(myGame) {
     onLog: (e) => { if (myGame !== gameId) return; log(e); if (room?.role === 'host') roomSend({ t: 'log', e }); },
     onUpdate: (g) => { if (myGame !== gameId) return; render(); if (room?.role === 'host') roomSend({ t: 'state', snap: g.serialize() }); },
     pause: (ms) => sleep(ms),
-    onTurnStart: (p) => { if (myGame === gameId && game?.controllers[p.idx] instanceof HumanController) showYourTurn(); }, // once, as the turn starts (before the draw)
+    onTurnStart: (p) => { if (myGame === gameId && !(game?.controllers[p.idx] instanceof HumanController)) fbNewTurn(); if (myGame === gameId && game?.controllers[p.idx] instanceof HumanController) showYourTurn(); }, // once, as the turn starts (before the draw)
     onCoin: (ctx) => (myGame === gameId ? showCoin(ctx) : stale()),
     onRps: (ctx) => (myGame === gameId ? showRps(ctx) : stale()),
     onAttack: (info) => { recentHits = []; recentKOs = []; return myGame === gameId ? arenaOpen(info) : stale(); },
@@ -3471,7 +3471,7 @@ function gameHooks(myGame) {
     onCheckpoint: (g) => myGame === gameId && !room && saveGame(g),
     onGameOver: (g) => {
       if (myGame !== gameId) return;
-      clearSave(); gameOver(g);
+      clearSave(); fbFlush(g.winner === 'draw' ? 'draw' : (g.winner.idx === view ? 'you' : 'gary')); gameOver(g);
       if (room?.role === 'host') roomSend({ t: 'over', snap: g.serialize(), winner: g.winner === 'draw' ? 'draw' : g.winner.idx, reason: g.winReason });
     },
   };
@@ -3479,6 +3479,7 @@ function gameHooks(myGame) {
 
 async function startGame(deckKey, { self = false, opp = null } = {}) {
   hotseat = self;
+  fbFlush('quit');
   const myGame = ++gameId; view = 0; dropParked(); clearTable();
   // Gary plays a deck from the same format tab (Standard picks only Standard decks).
   const fmtNow = inFormat(deckKey, deckFormat) ? deckFormat : formatOf(deckKey);
@@ -3496,6 +3497,7 @@ async function startGame(deckKey, { self = false, opp = null } = {}) {
 
   game = new Game({ decks: [deckKey, oppDeck], controllers: makeControllers(myGame), hooks: gameHooks(myGame) });
   log({ key: 'log.decks', params: { a: DECKS[deckKey].name, b: DECKS[oppDeck].name }, kind: 'sys' });
+  fbReset();
   render();
   if (room?.role === 'host') roomSend({ t: 'start', decks: [deckKey, oppDeck], snap: game.serialize() });
   await game.run();
@@ -3510,6 +3512,7 @@ async function resumeGame(save, { note = { key: 'ui.restored', params: {} } } = 
   game = Game.restore(save.game, { controllers: makeControllers(myGame), hooks: gameHooks(myGame) });
   log({ ...note, kind: 'sys' });
   renderLog();
+  fbReset();
   if (save.coach) coachMsg(save.coach.key, save.coach.params, save.coach.cls);
   if (save.win) showWin(save.win);
   render();            // restored hand appears in place, without the draw animation
@@ -4425,3 +4428,48 @@ function showYourTurn() {
   document.body.append(el);
   setTimeout(() => el.remove(), 1400);
 }
+
+// ---------------- Comments on Gary's play (saved with the game log) ----------------
+// A note box, bottom left of the board. Notes are kept per turn; the box empties when Gary's turn starts. Each game is saved to feedback/ by the server.
+var fbEntries = [];   // [{ turn, text }]
+var fbCurrent = null; // the entry the box is editing
+var fbSaved = true;   // the current game has been written out
+var fbDecks = null;
+function fbActive() { return !!game && !room && !hotseat && !webOnly && !inApp; }
+function fbSync() {
+  const on = fbActive();
+  $('#btn-comment').hidden = !on;
+  if (!on) setComment(false);
+}
+function setComment(open) {
+  $('#comment-panel').hidden = !open;
+  $('#btn-comment').setAttribute('aria-pressed', String(open));
+  if (open) $('#comment-text').focus();
+}
+$('#btn-comment').onclick = () => setComment($('#comment-panel').hidden);
+$('#comment-text').addEventListener('input', () => {
+  const text = $('#comment-text').value;
+  if (!fbCurrent) { fbCurrent = { turn: game?.turn ?? 0, text: '' }; fbEntries.push(fbCurrent); }
+  fbCurrent.text = text;
+});
+// Gary's turn starts: the box empties; what was written stays in fbEntries.
+function fbNewTurn() { fbCurrent = null; $('#comment-text').value = ''; }
+function fbReset() { fbEntries = []; fbCurrent = null; fbSaved = false; $('#comment-text').value = ''; setComment(false); fbSync(); }
+function fbPayload(result) {
+  return {
+    savedAt: new Date().toISOString(),
+    result,
+    decks: game ? game.players.map((p) => ({ key: p.deckKey, name: DECKS[p.deckKey]?.name || p.deckKey })) : fbDecks,
+    turns: game?.turn ?? 0,
+    comments: fbEntries.filter((c) => c.text.trim()),
+    log: logEntries.filter((e) => e.kind !== 'rule').map((e) => ({ kind: e.kind, text: t(e.key, e.params) })),
+  };
+}
+// Write the game out once: at game over, when a new game starts, or when the page closes.
+function fbFlush(result, { beacon = false } = {}) {
+  if (fbSaved || !game || !fbActive()) return;
+  fbSaved = true;
+  const body = JSON.stringify(fbPayload(result));
+  fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: beacon }).catch(() => {});
+}
+window.addEventListener('pagehide', () => fbFlush('quit', { beacon: true }));

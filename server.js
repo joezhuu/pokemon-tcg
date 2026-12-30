@@ -7,7 +7,7 @@
 //           (Kev via its own repo, Laya via uvx). Weights download on first start.
 import { createServer } from 'node:http';
 import { spawn, execFile } from 'node:child_process';
-import { readFile, writeFile, readdir, stat } from 'node:fs/promises';
+import { readFile, writeFile, readdir, stat, mkdir } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { extname, join, normalize, resolve } from 'node:path';
 import { homedir } from 'node:os';
@@ -262,6 +262,20 @@ const server = createServer(async (req, res) => {
   // Visitors from the internet come through Cloudflare (it adds cf-connecting-ip): they may not change the
   // engine, or start a model on this computer. Only this PC (localhost) can.
   const remote = Boolean(req.headers['cf-connecting-ip']);
+  if (url.pathname === '/api/feedback' && req.method === 'POST') {
+    if (remote) return send(res, 403, { error: 'Local only.' });
+    try {
+      const data = await readBody(req, 5 * 1024 * 1024);
+      const dir = join(import.meta.dirname, 'feedback');
+      await mkdir(dir, { recursive: true });
+      const d = new Date(); const pad = (n) => String(n).padStart(2, '0');
+      const slug = (s) => String(s || 'deck').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'deck';
+      const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+      const name = `${stamp}-${slug(data.decks?.[0]?.name)}-vs-${slug(data.decks?.[1]?.name)}.json`;
+      await writeFile(join(dir, name), JSON.stringify(data, null, 2));
+      return send(res, 200, { ok: true, file: name });
+    } catch (err) { return send(res, 400, { error: err.message }); }
+  }
   if (remote && url.pathname.startsWith('/api/engine') && req.method === 'POST') return send(res, 403, { error: 'The engine can only be changed on the host computer.' });
   if (url.pathname === '/api/engine' && req.method === 'POST') return setEngine(req, res);
   if (url.pathname === '/api/engine/stop' && req.method === 'POST') { stopLocal(); return send(res, 200, await engineState()); }

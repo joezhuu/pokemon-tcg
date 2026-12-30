@@ -1956,3 +1956,14 @@ body.log-open .undo-split { visibility: hidden; }
 #preview .pv-nav .pv-l { left: 4px; }
 #preview .pv-nav .pv-r { right: 4px; }
 #preview .pv-nav .pv-n { position: absolute; left: 6px; right: 6px; bottom: 6px; text-align: center; font-size: 12px; font-weight: 700; color: #fff; background: rgba(9, 18, 44, .78); border-radius: 99px; padding: 2px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Comment button (games vs Gary): bottom left, level with Game log. Opens a note box for the current turn. */
+.ic-message-square { --i: url(vendor/lucide/book-open.svg); }
+#btn-comment { position: absolute; left: 12px; bottom: 10px; z-index: 8; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 10px; padding: 8px 14px; font: inherit; font-size: 14px; font-weight: 800; color: #fff; background: rgba(8, 14, 34, .88); box-shadow: 0 4px 12px rgba(0,0,0,.45); cursor: pointer; }
+#btn-comment[hidden] { display: none; }
+#btn-comment:hover { background: rgba(20, 32, 70, .95); }
+#btn-comment[aria-pressed="true"] { background: var(--yellow); color: var(--navy); }
+#board > #comment-panel { position: absolute; left: 12px; bottom: 58px; z-index: 9; width: 320px; padding: 10px 12px; border-radius: 12px; background: var(--panel); color: var(--navy); box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+#board > #comment-panel[hidden] { display: none; }
+#board > #comment-panel h2 { margin: 0 0 6px; }
+#comment-text { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 8px; border: 1px solid #b8c2dc; }

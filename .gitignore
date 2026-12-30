@@ -28,3 +28,5 @@ tcg.db-*
 user-decks.json
 card-requests.json
 user-cards.json
+
+feedback/

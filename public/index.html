@@ -60,6 +60,11 @@
         <span id="hand-count" title="Cards in your hand">0</span>
       </div>
       <button id="btn-log" type="button" aria-pressed="false"><i class="ic ic-history"></i> <span data-i18n="ui.log"></span></button>
+      <button id="btn-comment" type="button" aria-pressed="false" hidden><i class="ic ic-message-square"></i> <span>Comment</span></button>
+      <div class="panel" id="comment-panel" hidden>
+        <h2>Comment on this turn</h2>
+        <textarea id="comment-text" rows="5" placeholder="What was wrong or good about PoryZero's move?"></textarea>
+      </div>
       <div class="panel" id="log-panel">
         <h2 data-i18n="ui.log"></h2>
         <div id="log"></div>
