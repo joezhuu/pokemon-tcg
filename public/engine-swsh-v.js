@@ -291,6 +291,11 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
         if (x) { say(); p.deck.push(this.pullFromDiscard(p, x)); this.plog(p, 'log.onTop', { c: C(x) }); }
         return true;
       }
+      if (k === 'suddenShearing') { // Durant ex: may discard the top card of the opponent's deck
+        const o = this.opp(p);
+        if (o.deck.length && (await this.yesNo(p, 'prompt.q.suddenShearing', { c: pw }, "Discard the top card of the opponent's deck?", 1))) { const x = o.deck.pop(); o.discard.push(x); say(); this.plog(o, 'log.milledCard', { c: C(x) }); }
+        return true;
+      }
       if (k === 'cruelCharge' || k === 'battleHardened') { // Battle-Hardened (Bloodmoon Ursaluna PRE): Basic Fighting Energy instead
         let n = 0;
         const ty = k === 'battleHardened' ? 'Fighting' : 'Psychic';

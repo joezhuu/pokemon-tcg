@@ -949,7 +949,7 @@ export class Game {
       if (fx.returnEnergyBonus) return [base, base + (a.energyTypes.includes(fx.returnEnergyBonus.type) ? fx.returnEnergyBonus.bonus : 0)];
       if (fx.flipUntilTailsBonus) return [base, base + fx.flipUntilTailsBonus * 3];
       if (fx.optionalDiscardBonus) return [base, base + fx.optionalDiscardBonus.bonus];
-      if (fx.hailBlade) return [0, fx.hailBlade.n * (me ? this.allMons(me).reduce((s, m) => s + m.energyTypes.filter((t) => t === fx.hailBlade.type).length, 0) : 0)];
+      if (fx.hailBlade) return [0, fx.hailBlade.n * (me ? this.allMons(me).reduce((s, m) => s + (fx.hailBlade.type ? m.energyTypes.filter((t) => t === fx.hailBlade.type).length : m.energy.filter((en) => !en.special).length), 0) : 0)];
       if (fx.discardBenchEnergyBonus) return [base, base + fx.discardBenchEnergyBonus.n * fx.discardBenchEnergyBonus.max];
       if (fx.discardBenchNamedTimes) return [0, fx.discardBenchNamedTimes.n * (me ? me.bench.filter((x) => x.name === fx.discardBenchNamedTimes.name).length : 0)];
       if (fx.flipEachOpp) return [0, fx.flipEachOpp];
@@ -1852,7 +1852,7 @@ export class Game {
     let dealt = 0, fled = false;
     // Agility / Detect / Luminous Barrier: no damage or effects. Damage that "isn't affected by any effects on your
     // opponent's Active Pokémon" (G-Max One Blow, Max Miracle, modern Swift) still goes through, the effects don't.
-    const ignoreDef = fx.ignoreDefEffects || (this.modern && fx.noWR);
+    const ignoreDef = fx.ignoreDefEffects || (this.modern && fx.noWR) || (this.modern && a.card.powerKind === 'azureSeas' && this.powerOn(a)); // Azure Seas (Walking Wake ex)
     const shielded = d.effects.shield?.kind === 'all' || (this.modern && this.smBarrier(a, d));
     const barrier = shielded && !ignoreDef;
     if (barrier) {
@@ -1860,7 +1860,7 @@ export class Game {
       this.log('log.barrier', { m: d.name }, 'status');
     } else {
       if (base > 0) {
-        let { dmg, notes } = fx.mirrorMove ? { dmg: base, notes: [] } : this.finalDamage(a, d, base, { noWR: fx.noWR, noWROnly: fx.noWROnly, noRes: fx.noRes, ignoreDef: fx.ignoreDefEffects, noWeakness: fx.noWeakness });
+        let { dmg, notes } = fx.mirrorMove ? { dmg: base, notes: [] } : this.finalDamage(a, d, base, { noWR: fx.noWR, noWROnly: fx.noWROnly, noRes: fx.noRes, ignoreDef: fx.ignoreDefEffects || (ignoreDef && !fx.noWR), noWeakness: fx.noWeakness });
         if (surge > 0 && dmg > 0) dmg += 10;
         if (this.modern && dmg > 0 && !ignoreDef) dmg = await this.swshBeforeDamage(a, d, dmg, notes); // Infiltrator
         if (this.modern && dmg > 0 && a.card.type === 'Dragon' && d.tools.some((t) => t.card.tool === 'habanBerry')) { // Haban Berry: 60 less from a Dragon attacker, then it is discarded

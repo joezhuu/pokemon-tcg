@@ -623,6 +623,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'runErrand': if (usable(mon) && !p.flags.runErrand && p.active === mon && p.deck.length) A('draw 2 cards. Once per turn, only while Active (only 1 Run Errand each turn).'); break;
             case 'deepSeaDraw': if (usable(mon) && p.deck.length) A('draw a card, then you may put a card from your hand on the bottom of your deck. Once per turn.'); break;
             case 'oceanicGain': if (usable(mon) && p.active === mon && mon.damage) A('heal 50 damage from this PokAcmon. Once per turn, only while Active.'); break;
+            case 'subjugatingChains': if (usable(mon) && !p.flags.chains && p.bench.some((x) => x.card.type === 'Darkness' && x.name !== 'Pecharunt ex')) A('switch a Benched Darkness Pokémon (not Pecharunt ex) into the Active Spot; it becomes Poisoned.', { pkind: 'weedOut', chains: true }); break; // bot: weedOut's low score
             case 'runAwayDraw': if (usable(mon) && p.deck.length && (mon !== p.active || p.bench.length)) A('draw 3 cards, then shuffle this Pokémon and its cards into your deck.'); break;
             case 'fanCall': if (usable(mon) && this.turn <= 2 && !p.flags.fanCall && p.deck.some((x) => x.kind === 'pokemon' && x.type === 'Colorless' && x.hp <= 100)) A('take up to 3 Colorless Pokémon with 100 HP or less from your deck (first turn only).'); break;
             case 'adrenaBrain': if (usable(mon) && mon.energyTypes.some((t) => t === 'Darkness' || t === 'Any') && this.allMons(p).some((x) => x.damage)) A("move up to 3 damage counters from one of your Pokémon to one of the opponent's Pokémon. Once per turn."); break;
@@ -659,6 +660,18 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
     },
 
     async useAbility(p, act) {
+      if (act.chains) { // Subjugating Chains (Pecharunt ex): a Benched Darkness Pokémon into the Active Spot, then Poisoned
+        const m = act.target;
+        p.flags.powers[m.id] = true; p.flags.chains = true;
+        this.plog(p, 'log.ability', { m: m.name, pw: m.card.power.name });
+        const t = await this.pickMon(p, 'promote', p.bench.filter((x) => x.card.type === 'Darkness' && x.name !== 'Pecharunt ex'), 'prompt.q.switchSelf', { c: m.card.power.name }, 'Which Benched Darkness Pokémon becomes Active?', (x) => x.energy.length * 5 + x.hpLeft / 10);
+        if (!t) return;
+        this.swapActive(p, t);
+        this.plog(p, 'log.t.switched', { m: p.active.name });
+        await this.becameActive(p);
+        this.applyStatus(p.active, 'poisoned');
+        return;
+      }
       if (act.showtime) { // Showtime (Meowscarada): from the Bench into the Active Spot
         const m = act.target;
         p.flags.powers[m.id] = true;
@@ -945,14 +958,14 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         if (id === 'yes') { p.discard.push(...a.energy.splice(-fx.optionalDiscardBonus.n)); bonus += fx.optionalDiscardBonus.bonus; }
       }
       if (fx.hailBlade) {
-        const all = this.allMons(p).flatMap((m) => m.energy.filter((en) => en.energyType === fx.hailBlade.type).map((en) => [m, en]));
+        const all = this.allMons(p).flatMap((m) => m.energy.filter((en) => (fx.hailBlade.type ? en.energyType === fx.hailBlade.type : !en.special)).map((en) => [m, en]));
         const n = await this.pickNumber(p, 'drawN', all.length, 'prompt.q.discardHowMany', { c: atk.name, t: { $type: fx.hailBlade.type } }, `How many ${fx.hailBlade.type} Energy do you discard (${fx.hailBlade.n} damage each)?`, (k) => k);
         // The player picks where each one comes from (the AI takes them from the Bench first, keeping the attacker's).
         for (let k = 0; k < n; k++) {
-          const from = this.allMons(p).filter((m) => m.energy.some((en) => en.energyType === fx.hailBlade.type));
+          const from = this.allMons(p).filter((m) => m.energy.some((en) => (fx.hailBlade.type ? en.energyType === fx.hailBlade.type : !en.special)));
           const m = await this.pickMon(p, 'discardFrom', from, 'prompt.q.discardFromWhich', { c: atk.name, t: { $type: fx.hailBlade.type } }, `Discard a ${fx.hailBlade.type} Energy from which Pokémon?`, (x) => (x === a ? 0 : 2) + x.energy.length / 10);
           if (!m) break;
-          const en = m.energy.findLast((y) => y.energyType === fx.hailBlade.type);
+          const en = m.energy.findLast((y) => (fx.hailBlade.type ? y.energyType === fx.hailBlade.type : !y.special));
           p.discard.push(...m.energy.splice(m.energy.indexOf(en), 1));
         }
         bonus += fx.hailBlade.n * n;
@@ -1072,6 +1085,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const t = await this.pickMon(p, 'snipe', o.bench, 'prompt.q.snipe', { c: atk.name, n: fx.pumpShuffle.snipe }, `Do ${fx.pumpShuffle.snipe} damage to which Benched Pokémon?`, (x) => (x.hpLeft <= fx.pumpShuffle.snipe ? 50 : 0) + (x.card.prizes || 1) * 5);
         if (t) { await this.spread(a, [[t, fx.pumpShuffle.snipe]]); this.log('log.benchSnipe', { n: fx.pumpShuffle.snipe, list: t.name }, 'dmg'); }
       }
+      if (fx.handDiscardDraw) { p.discard.push(...p.hand.splice(0)); this.plog(p, 'log.t.newHand', { n: this.draw(p, fx.handDiscardDraw) }); } // Burst Roar
       if (fx.oppNoItems) { o.until.noItems = this.turn + 1; this.log('log.noItems', { P: PL(o) }, 'status'); } // Itchy Pollen
       if (fx.healBenchEach) for (const x of p.bench) if (x.damage) await this.heal(x, fx.healBenchEach); // Moss Agate
       if (fx.attachHandBenchHeal && p.bench.length) { // Leaflet Blessings: a Basic Energy from the hand onto a Benched Pokémon, then heal all its damage
@@ -1509,7 +1523,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           pool.splice(pool.indexOf(t), 1);
           picked.push(t);
         }
-        await this.spread(a, picked.map((x) => [x, x === o.active ? this.finalDamage(a, x, fx.snipeMulti.n).dmg : fx.snipeMulti.n]));
+        await this.spread(a, picked.map((x) => [x, x === o.active && !fx.snipeMulti.noWR ? this.finalDamage(a, x, fx.snipeMulti.n).dmg : fx.snipeMulti.n]));
         this.log('log.benchSnipe', { n: fx.snipeMulti.n, list: names(picked) }, 'dmg');
       }
       if (fx.moonglowReverse) {

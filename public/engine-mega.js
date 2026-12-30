@@ -22,6 +22,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       if (q && a.name.startsWith("Cynthia's")) n += 30 * this.allMons(q).filter((x) => x.card.powerKind === 'cheerOnToGlory' && this.powerOn(x)).length; // Cheer On to Glory
       if (a.card.type === 'Fighting' && q) n += 30 * this.allMons(q).filter((x) => x.card.powerKind === 'powerfulASalt' && this.powerOn(x)).length; // Powerful a-Salt
       if (a.name.startsWith("Hop's") && this.stadiumIs('postwick')) n += 30; // Postwick
+      if (q && tagged(a.card, 'Future') && a.name !== 'Iron Crown ex') n += 20 * this.allMons(q).filter((x) => x.card.powerKind === 'cobaltCommand' && this.powerOn(x)).length; // Cobalt Command
       if (a.name.startsWith("Hop's") && tool(a, 'hopsChoiceBand')) n += 30; // Hop's Choice Band
       if (q && a.name.startsWith("Hop's") && this.allMons(q).some((x) => x.card.powerKind === 'extraHelpings' && this.powerOn(x))) n += 30; // Extra Helpings (Hop's Snorlax): doesn't stack
       if (a.card.type === 'Lightning') n += 20 * a.energy.filter((en) => en.special === 'voltaic').length; // Voltaic Lightning Energy
