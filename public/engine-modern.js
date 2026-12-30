@@ -950,6 +950,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
     // Choices made before the damage (they add to it).
     async modernPreDamage(p, a, atk, fx) {
       let bonus = 0;
+      if (fx.discardAllTypeSelf) { const out = a.energy.filter((en) => en.energyType === fx.discardAllTypeSelf); if (out.length) { a.energy = a.energy.filter((en) => !out.includes(en)); p.discard.push(...out); this.log('log.discardedAll', { m: a.name, n: out.length }, 'status'); } } // Crimson Blaster
       if (fx.discardAllIfDefEvolved && this.opp(p).active?.card.stage > 0 && a.energy.length) { const n = a.energy.length; p.discard.push(...a.energy.splice(0)); this.log('log.discardedAll', { m: a.name, n }, 'status'); } // Dynamic Blaze
       if (fx.optionalDiscardBonus && a.energy.length >= fx.optionalDiscardBonus.n) {
         const id = await this.pick(p, 'yesno', 'prompt.gen.title', 'prompt.q.discardForBonus', [
@@ -1084,6 +1085,16 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         shuffle(p.deck);
         const t = await this.pickMon(p, 'snipe', o.bench, 'prompt.q.snipe', { c: atk.name, n: fx.pumpShuffle.snipe }, `Do ${fx.pumpShuffle.snipe} damage to which Benched Pokémon?`, (x) => (x.hpLeft <= fx.pumpShuffle.snipe ? 50 : 0) + (x.card.prizes || 1) * 5);
         if (t) { await this.spread(a, [[t, fx.pumpShuffle.snipe]]); this.log('log.benchSnipe', { n: fx.pumpShuffle.snipe, list: t.name }, 'dmg'); }
+      }
+      if (fx.benchSnipeIfDeckLE && p.deck.length <= fx.benchSnipeIfDeckLE.max && o.bench.length) { // Hazardous Greed: 3 or fewer cards in your deck
+        const picked = [];
+        for (let k = 0; k < fx.benchSnipeIfDeckLE.count; k++) {
+          const pool = o.bench.filter((x) => !picked.includes(x));
+          if (!pool.length) break;
+          picked.push(await this.pickMon(p, 'snipe', pool, 'prompt.q.snipe', { c: atk.name, n: fx.benchSnipeIfDeckLE.n }, `Which Benched Pokémon takes ${fx.benchSnipeIfDeckLE.n} damage?`, (x) => (x.hpLeft <= fx.benchSnipeIfDeckLE.n ? 50 : 0) + (x.card.prizes || 1) * 5));
+        }
+        await this.spread(a, picked.map((x) => [x, fx.benchSnipeIfDeckLE.n]));
+        this.log('log.benchSnipe', { n: fx.benchSnipeIfDeckLE.n, list: names(picked) }, 'dmg');
       }
       if (fx.handDiscardDraw) { p.discard.push(...p.hand.splice(0)); this.plog(p, 'log.t.newHand', { n: this.draw(p, fx.handDiscardDraw) }); } // Burst Roar
       if (fx.oppNoItems) { o.until.noItems = this.turn + 1; this.log('log.noItems', { P: PL(o) }, 'status'); } // Itchy Pollen

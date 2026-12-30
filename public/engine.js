@@ -799,9 +799,10 @@ export class Game {
     // Cinnabar City Gym: Water Pokémon ignore the Weakness of Blaine's Pokémon. Pewter City Gym: Brock's Pokémon ignore Resistance.
     const noWeak = this.stadiumIs('cinnabar') && attacker.card.type === 'Water' && defender.name.includes('Blaine');
     const weak = this.modern && !ignoreDef ? this.weaknessOf(defender) : defender.card.weakness;
-    if (d > 0 && weak === attacker.card.type && !noWeak && !noWeakness) { d *= 2; notes.push('weakness'); }
+    const isT = (t) => t && (t === attacker.card.type || (this.modern && attacker.card.powerKind === 'doubleType' && attacker.card.types?.includes(t) && this.powerOn(attacker))); // Double Type (Scovillain ex)
+    if (d > 0 && isT(weak) && !noWeak && !noWeakness) { d *= 2; notes.push('weakness'); }
     const resOff = noRes || (this.stadiumIs('pewter') && attacker.name.includes('Brock'));
-    if (d > 0 && defender.card.resistance === attacker.card.type && !resOff) { d = Math.max(0, d - 30); notes.push('resistance'); }
+    if (d > 0 && isT(defender.card.resistance) && !resOff) { d = Math.max(0, d - 30); notes.push('resistance'); }
     return { d, notes };
   }
 
@@ -842,6 +843,7 @@ export class Game {
       if (fx.plusDiscardEnergy && me) base += fx.plusDiscardEnergy * me.discard.filter((x) => x.kind === 'energy').length; // Abyssal Flames
       if (fx.plusDiscardAncient && me) base += fx.plusDiscardAncient * me.discard.filter((x) => x.tags?.includes('Ancient') || x.tag === 'Ancient').length; // Vengeance Fletching
       if (fx.bonusIfDefTera && d.card.tera) base += fx.bonusIfDefTera; // Jewel Breaker
+      if (fx.bonusIfBenchTera && me?.bench.some((x) => x.card.tera)) base += fx.bonusIfBenchTera; // Shining Blaze
       if (fx.timesOwnBench && me) base = fx.timesOwnBench * me.bench.length; // Unified Beatdown
       if (fx.timesSelfEnergy) base = fx.timesSelfEnergy * a.energyTypes.length; // Energy Feather
       if (fx.plusBothActiveEnergy) base += fx.plusBothActiveEnergy * this.players.reduce((t, q) => t + (q.active ? q.active.energyTypes.length : 0), 0); // Myriad Leaf Shower
