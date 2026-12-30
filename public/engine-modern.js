@@ -42,6 +42,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (tool(m, 'rescueBoard')) c = m.hpLeft <= 30 ? 0 : c - 1;
       if (m.card.powerKind === 'flareFloat' && m.energyTypes.includes('Fire')) c = 0;
       if (m.card.powerKind === 'hungryHurry' && !m.energy.length) c = 0;
+      if (m.card.type === 'Metal' && m.energy.some((en) => en.special === 'magneticMetal')) c = 0; // Magnetic Metal Energy
       if (m.card.stage === 0 && this.allMons(p).some((x) => x.card.powerKind === 'cottonyCarrier' && this.powerOn(x))) c = 0; // Cottony Carrier
       if (m.card.powerKind === 'punkOut' && this.powerOn(m) && this.allMons(this.opp(p)).some((x) => x.card.tags?.includes('ex'))) c = 0;
       return this.megaRetreat(p, m, c);

@@ -472,6 +472,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       // stadium: 'jubilifeVillage' only borrows the bot's "ends your turn" score; megaUseStadium checks fanfare first.
       // stadium: 'jubilifeVillage' only borrows the bot's "when it can't attack" score; megaUseStadium checks academy first.
       if (s === 'communityCenter' && p.flags.supporter && this.allMons(p).some((x) => x.damage)) S('communityCenter', 'heal 10 damage from each of your Pokémon (you played a Supporter this turn). Once per turn.');
+      if (s === 'prismTower' && p.hand.length >= 2 && p.deck.length) S('prismTower', 'discard 2 cards from your hand to draw a card. Once per turn.', { stadium: 'jubilifeVillage', prism: true });
       if (s === 'academyAtNight' && p.hand.length) S('academyAtNight', 'put a card from your hand on top of your deck. Once per turn.', { stadium: 'jubilifeVillage', academy: true });
       if (s === 'grandTree' && this.turn > 2 && this.grandTreeTargets(p).length) S('grandTree', 'evolve one of your Basic Pokémon from your deck into a Stage 1, then maybe into a Stage 2. Once per turn.');
       if (s === 'levincia' && p.discard.some(ofType('Lightning'))) S('levincia', 'put up to 2 basic Lightning Energy from your discard pile into your hand. Once per turn.');
@@ -488,6 +489,11 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
     async megaUseStadium(p, act) {
       const s = this.stadium.card;
       if (act.stadium === 'communityCenter') { for (const x of this.allMons(p)) if (x.damage) await this.heal(x, 10); return false; }
+      if (act.prism) { // Prism Tower: discard 2 cards from the hand, draw 1
+        for (let k = 0; k < 2; k++) { const x = await this.pickCard(p, 'discard', p.hand, 'prompt.q.discard1', { c: C(s) }, 'Choose a card from your hand to discard.', { unique: false, ai: (y) => (y.kind === 'energy' ? 1 : 0) }); if (x) p.discard.push(this.takeFromHand(p, x)); }
+        this.plog(p, 'log.t.drewN', { n: this.draw(p, 1) });
+        return false;
+      }
       if (act.academy) { // Academy at Night: a card from the hand on top of the deck
         const x = await this.pickCard(p, 'discard', p.hand, 'prompt.q.academy', { c: C(s) }, 'Choose a card from your hand to put on top of your deck.', { unique: false, ai: (y) => (y.kind === 'energy' ? 1 : 0) });
         if (x) { p.deck.push(this.takeFromHand(p, x)); this.plog(p, 'log.academy', { c: C(s) }); }
@@ -572,6 +578,11 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'accompanyingFlute': if (o.deck.length && o.bench.length < MAX_BENCH && once('flute')) T('accompanyingFlute', {}, "look at the top 5 cards of the opponent's deck and put Basic Pokémon from them onto their Bench."); break;
         case 'enhancedHammer': if (this.allMons(o).some((x) => x.energy.some((en) => en.special)) && once('ehammer')) T('enhancedHammer', {}, "discard a Special Energy from one of the opponent's Pokémon."); break;
         case 'pokeVitalA': for (const m of mons) if (m.damage && once('vital' + m.id)) T('pokeVitalA', { m: m.name }, `heal 150 damage from ${monEn(m)}.`, { target: m }); break;
+        case 'greatHaulNet': if (p.discard.some((x) => (x.kind === 'pokemon' && x.type === 'Water') || (basicEnergy(x) && x.energyType === 'Water')) && once('haulnet')) T('greatHaulNet', {}, 'shuffle up to 3 Water Pokémon and up to 3 Basic Water Energy from your discard pile into your deck.'); break;
+        case 'philippe': if (p.discard.some((x) => basicEnergy(x) && x.energyType === 'Metal') && mons.some((x) => x.card.type === 'Metal') && once('philippe')) T('philippe', {}, 'attach up to 2 Basic Metal Energy from your discard pile to 1 of your Metal Pokémon.'); break;
+        case 'roxiesPerformance': if (once('roxie')) T('roxiesPerformance', {}, "during the opponent's next turn, their Poisoned Pokémon can't retreat."); break;
+        case 'transformationTome': if (p.hand.filter((x) => x.tkind === 'transformationTome').length >= 2 && p.discard.some((x) => x.kind === 'pokemon' && x.stage === 0 && !x.fossil) && mons.some((x) => x.stack.length === 1 && !x.card.fossil) && once('tome')) T('transformationTome', {}, 'play 2 Transformation Tome: swap a Basic Pokémon in your discard pile with 1 of your Basic Pokémon in play (everything attached stays).'); break;
+        case 'jumboIceCream': if (p.active?.damage && p.active.energy.length >= 3 && once('icecream')) T('jumboIceCream', {}, 'heal 80 damage from your Active Pokémon (it has 3 or more Energy).'); break;
         case 'azsTranquility': if (p.bench.length && once('azt')) T('azsTranquility', {}, 'switch your Active Pokémon with a Benched one; a Pokémon ex moved to the Bench heals 80.'); break;
         case 'emma': if (p.deck.length && once('emma')) T('emma', {}, "the opponent reveals their hand; draw a card for each Pokémon there."); break;
         case 'antheaConcordia': if (["N's Darmanitan", "N's Zoroark ex", "N's Vanilluxe", "N's Klinklang", "N's Reshiram", "N's Zekrom"].every((nm) => mons.some((x) => x.name === nm)) && once('anthea')) T('antheaConcordia', {}, "this turn, a Knock Out of the opponent's Active by your N's Pokémon's attack takes 3 more Prize cards."); break;
@@ -720,6 +731,28 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'megaSignal': { const x = await take((y) => isMega(y), 'prompt.q.searchPokemon', 'Choose a Mega Evolution Pokémon ex.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
         case 'pokeVitalA': await this.heal(m, 150); break;
         case 'antheaConcordia': p.flags.antheaConcordia = true; break;
+        case 'greatHaulNet': {
+          let n = 0;
+          for (const [ok, en] of [[(x) => x.kind === 'pokemon' && x.type === 'Water', 'Choose a Water Pokémon to shuffle into your deck.'], [(x) => basicEnergy(x) && x.energyType === 'Water', 'Choose a Basic Water Energy to shuffle into your deck.']])
+            for (let k = 0; k < 3; k++) { const x = await this.pickCard(p, 'search', p.discard.filter(ok), 'prompt.q.fromDiscard', { c: C(c) }, en, { none: true, ai: () => 1 }); if (!x) break; p.deck.push(this.pullFromDiscard(p, x)); n++; }
+          shuffle(p.deck); this.plog(p, 'log.t.shuffledBack', { c: C(c), n });
+          break;
+        }
+        case 'philippe': {
+          const t = await this.pickMon(p, 'attachTo', this.allMons(p).filter((x) => x.card.type === 'Metal'), 'prompt.q.attachTo', { c: C(c) }, 'Attach the Energy to which Metal Pokémon?', (x) => (x === p.active ? 2 : 0) - x.energy.length * 0.2);
+          if (t) await this.attachFromDiscard(p, [t], 2, (x) => basicEnergy(x) && x.energyType === 'Metal', C(c), { upTo: true });
+          break;
+        }
+        case 'roxiesPerformance': o.until.roxie = this.turn + 1; break;
+        case 'transformationTome': {
+          const t2 = p.hand.find((x) => x.tkind === 'transformationTome');
+          if (t2) p.discard.push(this.takeFromHand(p, t2)); // the second Tome goes too
+          const nb = await this.pickCard(p, 'search', p.discard.filter((x) => x.kind === 'pokemon' && x.stage === 0 && !x.fossil), 'prompt.q.fromDiscard', { c: C(c) }, 'Choose a Basic Pokémon from your discard pile.', { ai: (y) => y.hp + (y.prizes || 1) * 20 });
+          const t = nb && (await this.pickMon(p, 'promote', this.allMons(p).filter((x) => x.stack.length === 1 && !x.card.fossil), 'prompt.q.switchSelf', { c: C(c) }, `Switch ${nb.name} with which of your Basic Pokémon?`, (x) => -x.card.hp));
+          if (t) { const old = t.stack[0]; t.stack[0] = this.pullFromDiscard(p, nb); p.discard.push(old); this.plog(p, 'log.t.transformed', { a: old.name, b: nb.name }); }
+          break;
+        }
+        case 'jumboIceCream': await this.heal(p.active, 80); break;
         case 'azsTranquility': {
           const old = p.active;
           const t = await this.pickMon(p, 'promote', p.bench, 'prompt.q.switchSelf', { c: C(c) }, 'Choose which Benched Pokémon becomes Active.', (x) => x.hpLeft / 10 + x.energy.length * 5);

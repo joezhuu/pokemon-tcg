@@ -578,7 +578,7 @@ export class Game {
     const a = p.active;
     const cost = a ? this.retreatCost(p, a) : 0;
     const stuck = a && (a.status.asleep || a.status.paralyzed) && !(this.modern && this.canRetreatStuck(a)); // Escape Board
-    if (a && !p.flags.retreat && p.bench.length && !stuck && !a.effects.noRetreat && a.energyTypes.length >= cost)
+    if (a && !p.flags.retreat && p.bench.length && !stuck && !a.effects.noRetreat && !(p.until.roxie === this.turn && a.status.poisoned) && a.energyTypes.length >= cost) // Roxie's Performance
       for (const b of p.bench)
         add('retreat', lbl('retreat', { from: a.name, to: b.name }),
           `Retreat: discard ${cost} Energy from ${a.name} to move it to the Bench; ${monEn(b)} becomes Active. Once per turn.`, { target: b });
