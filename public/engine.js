@@ -142,7 +142,7 @@ export class Game {
   powerOn(m, { always = false } = {}) {
     const k = m?.card.powerKind;
     if (!k || m.effects.noPower) return false;
-    if (this.modern) return !(m.card.ruleBox && this.stadiumIs('pathToThePeak')) && !(m.card.stage > 0 && this.stadiumIs('legendaryPyroduct')); // Pyroduct: Evolution PokAcmon
+    if (this.modern) return !(m.card.ruleBox && this.stadiumIs('pathToThePeak')) && !(m.card.stage > 0 && this.stadiumIs('legendaryPyroduct')) && !(m.card.type === 'Colorless' && this.stadiumIs('trWatchtower')); // Pyroduct: Evolution PokAcmon; Team Rocket's Watchtower: Colorless PokAcmon
     if (!always && (m.status.asleep || m.status.confused || m.status.paralyzed)) return false;
     if (k !== 'toxicGas' && this.players.some((q) => this.allMons(q).some((x) => x.card.powerKind === 'toxicGas' && this.powerOn(x)))) return false;
     return true;

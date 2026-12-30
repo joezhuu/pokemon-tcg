@@ -445,6 +445,12 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         case 'tateLizasTraining': if (p.deck.length && once('tateliza')) T('tateLizasTraining', {}, `draw 2 cards${this.stadium?.card.name.includes('Legendary') ? '; this card goes back to your hand (a Legendary Stadium is in play)' : ''}.`); break;
         case 'fossil': if (p.bench.length < MAX_BENCH && once('fossil' + c.name)) T('fossil', {}, `put ${C(c).$card.name} onto your Bench as a ${c.hp}-HP Basic Colorless PokAcmon (it can't retreat).`); break;
         case 'energyCoin': if (deckHas(basicEnergy) && once('ecoin')) T('energyCoin', {}, 'flip 2 coins; if both are heads, attach a basic Energy from your deck to one of your PokAcmon.'); break;
+        case 'ethansAdventure': if (once('ethanadv')) T('ethansAdventure', {}, "take up to 3 Ethan's PokAcmon and/or basic Fire Energy from your deck."); break;
+        case 'sacredAsh': if (p.discard.some((x) => x.kind === 'pokemon') && once('sash')) T('sacredAsh', {}, 'shuffle up to 5 PokAcmon from your discard pile into your deck.'); break;
+        case 'trGreatBall': if (once('trball')) T('trGreatBall', {}, "flip: heads, an Evolution Team Rocket's PokAcmon from your deck; tails, a Basic Team Rocket's PokAcmon."); break;
+        case 'trVentureBomb': if (p.active && once('tvb')) T('trVentureBomb', {}, "flip: heads, 2 damage counters on one of the opponent's PokAcmon; tails, 2 on your Active PokAcmon."); break;
+        case 'tmMachine': if (deckHas((x) => x.ttype === 'tool' && x.name.includes('Technical Machine')) && once('tmm')) T('tmMachine', {}, 'take up to 3 Technical Machine Tools from your deck.'); break;
+        case 'trBotherBot': if (o.prizes.length && o.hand.length && once('bbot')) T('trBotherBot', {}, "see one of the opponent's Prize cards and a random card from their hand; you may switch them."); break;
         case 'harlequin': if (once('harlequin')) T('harlequin', {}, 'both players shuffle their hands into their decks; flip: heads you draw 5 and they draw 3, tails you draw 3 and they draw 5.'); break;
         case 'arvensSandwich': if (p.active?.damage && once('sandwich')) T('arvensSandwich', { m: p.active.name }, `heal ${p.active.name.startsWith("Arven's") ? 100 : 30} damage from your Active ${p.active.name}.`); break;
         case 'fennel': if (mons.some((x) => x.damage) && once('fennel')) T('fennel', {}, 'heal 40 damage from each of your PokAcmon.'); break;
@@ -602,6 +608,63 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         }
         case 'fennel': for (const x of this.allMons(p)) await this.heal(x, 40); break;
         case 'arvensSandwich': L('heal', { m: p.active.name, n: await this.heal(p.active, p.active.name.startsWith("Arven's") ? 100 : 30) }); break;
+        case 'ethansAdventure': {
+          let n = 0;
+          for (let k = 0; k < 3; k++) {
+            const x = await take((y) => (y.kind === 'pokemon' && y.name.startsWith("Ethan's")) || ofType('Fire')(y), 'prompt.q.searchAny', "Choose an Ethan's PokAcmon or a basic Fire Energy.", { none: true, ai: (y) => (y.kind === 'pokemon' ? 2 + y.stage : 1) });
+            if (!x) break;
+            n++;
+          }
+          shuffle(p.deck);
+          L('gotN', { n });
+          break;
+        }
+        case 'sacredAsh': {
+          let n = 0;
+          for (let k = 0; k < 5; k++) {
+            const x = await this.pickCard(p, 'search', p.discard.filter((y) => y.kind === 'pokemon'), 'prompt.q.fromDiscard', { c: C(c) }, 'Choose a PokAcmon from your discard pile to shuffle into your deck.', { of: 5, none: k > 0, unique: false, ai: (y) => y.stage + (y.prizes || 0) });
+            if (!x) break;
+            p.deck.push(this.pullFromDiscard(p, x)); n++;
+          }
+          shuffle(p.deck);
+          L('shuffledBack', { n });
+          break;
+        }
+        case 'trGreatBall': {
+          const h = await this.flip('trainer', { c: C(c) }, [{ key: 'coin.o.trEvo', params: {} }, { key: 'coin.o.trBasic', params: {} }]);
+          const ok = (y) => y.kind === 'pokemon' && y.name.startsWith("Team Rocket's") && (h ? y.stage > 0 : y.stage === 0);
+          const x = await take(ok, 'prompt.q.searchPokemon', "Choose a Team Rocket's PokAcmon.");
+          shuffle(p.deck);
+          if (x) L('got', { got: C(x) });
+          break;
+        }
+        case 'trVentureBomb': {
+          const h = await this.flip('trainer', { c: C(c) }, [{ key: 'coin.o.bombOpp', params: {} }, { key: 'coin.o.bombSelf', params: {} }]);
+          const t = h ? await this.pickMon(p, 'snipe', this.allMons(o), 'prompt.q.counters', { c: C(c), n: 2 }, "Put 2 damage counters on which of the opponent's PokAcmon?", (x) => (x.hpLeft <= 20 ? 50 : 0) - x.hpLeft / 10) : p.active;
+          if (t) { await this.spread(null, [[t, 20]], { counters: true }); this.log('log.counters', { n: 2, list: t.name }, 'dmg'); }
+          break;
+        }
+        case 'tmMachine': {
+          let n = 0;
+          for (let k = 0; k < 3; k++) {
+            const x = await take((y) => y.ttype === 'tool' && y.name.includes('Technical Machine'), 'prompt.q.searchAny', 'Choose a Technical Machine.', { none: true, ai: () => 1 });
+            if (!x) break;
+            n++;
+          }
+          shuffle(p.deck);
+          L('gotN', { n });
+          break;
+        }
+        case 'trBotherBot': { // look at 1 Prize card and a random hand card of the opponent; you may switch them
+          const pi = Math.floor(Math.random() * o.prizes.length), hi = Math.floor(Math.random() * o.hand.length);
+          const prize = o.prizes[pi], hand = o.hand[hi];
+          this.plog(p, 'log.botherBot', { a: C(prize), b: C(hand) });
+          if (await this.yesNo(p, 'prompt.q.botherBot', { a: C(prize), b: C(hand) }, `Switch the opponent's Prize card ${prize.name} with ${hand.name} from their hand?`, hand.ttype === 'supporter' || (hand.kind === 'pokemon' && hand.stage > 0) ? 1 : -1)) {
+            o.prizes[pi] = hand; o.hand[hi] = prize;
+            this.plog(o, 'log.botherBotSwap', {});
+          }
+          break;
+        }
         case 'harlequin': {
           for (const q of [p, o]) this.shuffleHandIn(q);
           const h = await this.flip('trainer', { c: C(c) }, [{ key: 'coin.o.harlequinH', params: {} }, { key: 'coin.o.harlequinT', params: {} }]);
