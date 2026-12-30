@@ -824,6 +824,7 @@ export class Game {
       if (fx.plusBenchNamed) base += fx.plusBenchNamed.n * (me ? me.bench.filter((x) => x.name === fx.plusBenchNamed.name).length : 0);
       if (fx.plusDiscardNamed) base += fx.plusDiscardNamed.n * (me ? me.discard.filter((x) => x.name === fx.plusDiscardNamed.name).length : 0);
       if (fx.plusDefRetreat && foe && foe.active === d) base += fx.plusDefRetreat * this.retreatCost(foe, d);
+      if (fx.plusBothActiveEnergy) base += fx.plusBothActiveEnergy * this.players.reduce((t, q) => t + (q.active ? q.active.energyTypes.length : 0), 0); // Myriad Leaf Shower
       if (fx.timesOppEx) base = fx.timesOppEx * (foe ? this.allMons(foe).filter((x) => x.card.tags?.includes('ex')).length : 0); // Tenacious Tail
       if (fx.plusBenchStage2) base += fx.plusBenchStage2 * (me ? me.bench.filter((x) => x.card.stage === 2).length : 0); // Rumbling March
       if (fx.timesDefRetreat && foe && foe.active === d) base = fx.timesDefRetreat * this.retreatCost(foe, d); // Shadowy Knot

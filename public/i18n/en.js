@@ -307,6 +307,7 @@ export const STRINGS = {
   'reason.prizes': '{P}: took every Prize card.',
   'reason.victorySymbol': '{P}: used Victory Symbol with exactly 1 Prize card left.',
   'log.shuffledFromHand': '{P}: shuffled {n} cards from the hand into the deck.',
+  'log.noItems': "{P} can't play Item cards during their next turn.",
   'log.t.newPrizes': '{P}: put {n} Prize cards on the bottom of the deck and took {n} new ones.',
   'prompt.q.ruffian': "{c}: discard a Pokémon Tool and a Special Energy from which of the opponent's Pokémon?",
   'log.boostEx': "{P}: this turn, attacks do {n} more damage to the opponent's Active Pokémon ex.",

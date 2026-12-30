@@ -81,6 +81,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (tt === 'stadium' && (p.flags.stadiumPlayed || this.stadium?.card.name === c.name || p.until.noSpecialStadium === this.turn)) return; // Shadow Mist
       if ((tt === 'item' || tt === 'tool') && o.active?.card.powerKind === 'oceanicCurse' && this.powerOn(o.active)) return; // Oceanic Curse (Jellicent ex)
       if (tt === 'item' && o.active?.card.powerKind === 'dauntingGaze' && this.powerOn(o.active)) return; // Daunting Gaze (Tyranitar JTG)
+      if (tt === 'item' && p.until.noItems === this.turn) return; // Itchy Pollen
       const deckHas = (f) => p.deck.some(f);
       const bench = p.bench.length < MAX_BENCH;
       switch (c.tkind) {
@@ -614,6 +615,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'runErrand': if (usable(mon) && !p.flags.runErrand && p.active === mon && p.deck.length) A('draw 2 cards. Once per turn, only while Active (only 1 Run Errand each turn).'); break;
             case 'deepSeaDraw': if (usable(mon) && p.deck.length) A('draw a card, then you may put a card from your hand on the bottom of your deck. Once per turn.'); break;
             case 'oceanicGain': if (usable(mon) && p.active === mon && mon.damage) A('heal 50 damage from this PokAcmon. Once per turn, only while Active.'); break;
+            case 'ripeningCharge': if (usable(mon) && handEnergy('Grass')) A('attach a basic Grass Energy from your hand to one of your Pokémon and heal 30 damage from it. Once per turn.'); break;
+            case 'tealDance': if (usable(mon) && handEnergy('Grass')) A('attach a basic Grass Energy from your hand to this Pokémon, then draw a card. Once per turn.'); break;
             case 'clairvoyantSense': if (usable(mon) && p.bench.length && handEnergy('Psychic')) A('attach a basic Psychic Energy from your hand to one of your Benched Pokémon, then draw 2 cards. Once per turn.'); break;
             case 'reconDirective': if (usable(mon) && p.deck.length) A('look at the top 2 cards of your deck, put 1 into your hand and the other on the bottom. Once per turn.'); break;
             case 'attractCustomers': if (usable(mon) && p.active === mon && p.deck.length) A('look at the top 6 cards of your deck and take a Supporter from them. Once per turn, only while Active.'); break;
@@ -698,6 +701,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         t.energy.push(this.takeFromHand(p, en));
         this.plog(p, 'log.energy', { c: C(en), m: t.name });
         await this.oldCemetery(t);
+        return t;
       };
       const anyCard = async (kind) => {
         const x = await this.pickCard(p, 'search', p.deck, 'prompt.q.searchAny', { c: power.name }, 'Choose any card from your deck to put into your hand.', { ai: (y) => (y.tkind === 'rareCandy' ? 5 : y.ttype === 'supporter' ? 4 : y.kind === 'pokemon' && y.stage > 0 ? 3 : 1) });
@@ -717,6 +721,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'infernoFandango': await attachFromHand('Fire', this.allMons(p)); p.flags.powers[m.id] = false; break;
         case 'electricStreamer': await attachFromHand('Lightning', this.allMons(p).filter((x) => x.name.startsWith("Iono's"))); p.flags.powers[m.id] = false; break;
         case 'flashingDraw': { const en = m.energy.find((y) => basicEnergy(y) && y.energyType === 'Lightning'); p.discard.push(...m.energy.splice(m.energy.indexOf(en), 1)); this.plog(p, 'log.t.drewN', { n: this.draw(p, Math.max(0, 6 - p.hand.length)) }); break; }
+        case 'ripeningCharge': { const t = await attachFromHand('Grass', this.allMons(p)); if (t?.damage) await this.heal(t, 30); break; } // Hydrapple ex
+        case 'tealDance': await attachFromHand('Grass', [m]); this.plog(p, 'log.t.drewN', { n: this.draw(p, 1) }); break; // Teal Mask Ogerpon ex
         case 'clairvoyantSense': await attachFromHand('Psychic', p.bench); this.plog(p, 'log.t.drewN', { n: this.draw(p, 2) }); break;
         case 'tandemUnit':
           for (let k = 0; k < 2 && p.bench.length < MAX_BENCH; k++) {
@@ -893,6 +899,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
     // Choices made before the damage (they add to it).
     async modernPreDamage(p, a, atk, fx) {
       let bonus = 0;
+      if (fx.discardAllIfDefEvolved && this.opp(p).active?.card.stage > 0 && a.energy.length) { const n = a.energy.length; p.discard.push(...a.energy.splice(0)); this.log('log.discardedAll', { m: a.name, n }, 'status'); } // Dynamic Blaze
       if (fx.optionalDiscardBonus && a.energy.length >= fx.optionalDiscardBonus.n) {
         const id = await this.pick(p, 'yesno', 'prompt.gen.title', 'prompt.q.discardForBonus', [
           { id: 'yes', label: { key: 'opt.yes' }, en: `Discard ${fx.optionalDiscardBonus.n} Energy for +${fx.optionalDiscardBonus.bonus} damage.`, ai: 1 },
@@ -1009,6 +1016,27 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
     async modernAfter(p, o, a, d, atk, fx, dealt) {
       const names = (l) => l.map((x) => x.name).join(', ');
       if (fx.cureSelf && a.conditions().length) { a.status = {}; this.log('log.cured', { m: a.name }, 'heal'); }
+      if (fx.oppNoItems) { o.until.noItems = this.turn + 1; this.log('log.noItems', { P: PL(o) }, 'status'); } // Itchy Pollen
+      if (fx.healBenchEach) for (const x of p.bench) if (x.damage) await this.heal(x, fx.healBenchEach); // Moss Agate
+      if (fx.attachHandBenchHeal && p.bench.length) { // Leaflet Blessings: a Basic Energy from the hand onto a Benched Pokémon, then heal all its damage
+        const en = await this.pickCard(p, 'discard', p.hand.filter((x) => basicEnergy(x) && x.energyType === fx.attachHandBenchHeal.type), 'prompt.q.energyFromHand', { c: atk.name }, `You may attach a Basic ${fx.attachHandBenchHeal.type} Energy from your hand to a Benched Pokémon.`, { none: true, unique: false, ai: () => 1 });
+        if (en) {
+          const t = await this.pickMon(p, 'attachTo', p.bench, 'prompt.q.attachTo', { c: atk.name }, 'Attach it to which Benched Pokémon?', (x) => x.damage);
+          await this.attachHandCard(p, en, t);
+          if (t.damage) await this.heal(t, t.damage);
+        }
+      }
+      if (fx.searchAttachOneMon && p.deck.some(basicEnergy)) { // Burning Charge: up to N Basic Energy from the deck onto 1 of your Pokémon
+        const t = await this.pickMon(p, 'attachTo', this.allMons(p), 'prompt.q.attachTo', { c: atk.name }, 'Attach the Energy to which Pokémon?', (x) => (x === a ? 1 : 0) + (x.card.prizes ? 1 : 0));
+        for (let k = 0; k < fx.searchAttachOneMon.n; k++) {
+          const en = await this.pickCard(p, 'search', p.deck.filter(basicEnergy), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose a basic Energy to attach.', { of: fx.searchAttachOneMon.n, none: true, ai: () => 1 });
+          if (!en) break;
+          await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: en });
+          t.energy.push(this.searchDeck(p, en));
+          this.plog(p, 'log.energy', { c: C(en), m: t.name });
+        }
+        shuffle(p.deck);
+      }
       if (fx.winIfOnePrize && p.prizes.length === 1) return this.setWinner(p, 'reason.victorySymbol', { P: PL(p) }); // Victory Symbol
       if (fx.oppShuffleFromHand && o.hand.length) { // Cursed Words: the opponent chooses cards from their hand and shuffles them into their deck
         const val = (y) => (y.kind === 'energy' ? -1 : y.kind === 'pokemon' && y.stage > 0 ? -2 : y.ttype === 'supporter' ? -4 : -3);
