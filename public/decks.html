@@ -148,6 +148,7 @@
     .deck-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
     .deck-grid .deck { position: relative; }
     .create-tile { align-items: center; justify-content: center; min-height: 300px; background: #3d4b6b; color: #fff; cursor: pointer; border: 0; }
+    .create-tile:disabled { opacity: .55; cursor: not-allowed; }
     .create-tile .plus { font-size: 56px; line-height: 1; }
     .create-tile .label { margin-top: 10px; background: #fff; color: #3d4b6b; border-radius: 6px; padding: 4px 10px; font-weight: 700; font-size: 13px; }
     .deck .warn { position: absolute; top: 8px; left: 8px; z-index: 3; color: #d7262e; font-size: 22px; line-height: 1; text-shadow: 0 0 3px #fff; }
@@ -201,6 +202,7 @@
 
     async function load() {
       await loadBuiltins().catch(() => {});
+      loggedIn = !!(await (await fetch('/api/auth/me')).json().catch(() => ({}))).user;
       const res = await fetch('/api/decks');
       if (!res.ok) { document.getElementById('status').textContent = 'Log in to see your decks.'; decks = []; }
       else decks = await res.json();
@@ -214,6 +216,7 @@
 
     // ---------------- tabs: My Deck, Standard (later), Battle And Theme (the Play page's built-in decks)
     let tab = 'mine';
+    let loggedIn = false;
     let builtins = null;
     let descriptions = {};
     const TABS = [['mine', 'My Deck'], ['standard', 'Standard'], ['battle', 'Battle And Theme']];
@@ -280,11 +283,13 @@
 
     function render() {
       renderTabs();
-      const createTile = '<button class="deck create-tile" id="create"><div class="plus">+</div><div class="label">Create a Deck</div></button>';
+      const createTile = loggedIn
+        ? '<button class="deck create-tile" id="create"><div class="plus">+</div><div class="label">Create a Deck</div></button>'
+        : '<button class="deck create-tile" id="create" disabled aria-disabled="true"><div class="plus">+</div><div class="label">Log in to create your own deck</div></button>';
       if (tab === 'mine') {
         grid.innerHTML = `<div class="deck-group"><span>My decks</span></div>`
           + `<div class="deck-grid">${createTile}${decks.map(myTile).join('')}</div>`;
-        document.getElementById('create').onclick = openCreate;
+        if (loggedIn) document.getElementById('create').onclick = openCreate;
         grid.querySelectorAll('.deck[data-key]').forEach((t) => {
           t.onclick = (e) => {
             const act = e.target.closest('[data-act]')?.dataset.act;
