@@ -2178,7 +2178,10 @@ function addStackNav(el) {
   nav.querySelector('.pv-l').onclick = (e) => { e.stopPropagation(); i = (i + list.length - 1) % list.length; show(); };
   nav.querySelector('.pv-r').onclick = (e) => { e.stopPropagation(); i = (i + 1) % list.length; show(); };
   pv.append(nav);
+  const fit = () => { nav.style.height = `px`; nav.style.width = `px`; };
+  img.addEventListener('load', fit);
   show();
+  fit();
 }
 document.addEventListener('mouseleave', () => { if (!previewPinned) inspect(null); });
 window.addEventListener('blur', () => { if (!previewPinned) inspect(null); });
