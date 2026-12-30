@@ -91,6 +91,14 @@
     .pc { position: relative; background: #eef1f7; border: 1px solid #d5dbe8; border-radius: 8px; padding: 4px; cursor: pointer; }
     .pc img { width: 100%; display: block; border-radius: 4px; aspect-ratio: 240 / 330; object-fit: cover; background: #dfe4ef; }
     .pc .nimg { display: block; font-size: 12px; padding: 40px 4px; text-align: center; }
+    /* The deck on the right: a red hexagon with the copies (like the deck view); round - and + show on hover. */
+    .side .pc { cursor: default; }
+    .side .pc .cnt { position: absolute; left: 50%; bottom: 8%; top: auto; right: auto; transform: translateX(-50%); width: 30px; height: 34px; padding: 0; display: flex; align-items: center; justify-content: center; background: #c8102e; color: #fff; font-weight: 800; font-size: 16px; border-radius: 0; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+    .side .pc .adj { position: absolute; bottom: calc(8% + 5px); width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 2px solid #fff; background: #14161f; color: #fff; font-size: 17px; font-weight: 800; line-height: 1; display: none; align-items: center; justify-content: center; cursor: pointer; }
+    .side .pc .adj.minus { left: calc(50% - 44px); }
+    .side .pc .adj.plus { left: calc(50% + 20px); }
+    .side .pc:hover .adj { display: flex; }
+    .side .pc .adj:hover { background: #2c3350; }
     .pc .cnt { position: absolute; top: 4px; right: 4px; background: #1d2a4d; color: #fff; border-radius: 10px; padding: 0 7px; font-weight: 700; font-size: 12px; }
     .builder .side { display: flex; flex-direction: column; padding: 12px; min-height: 0; }
     .side-head input { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid #b8c0d4; border-radius: 8px; font-weight: 700; }
@@ -518,7 +526,7 @@
           const keepTop = libEl.scrollTop;
           libEl.innerHTML = hits.map((c) => `<button class="pc" data-id="${esc(c.id)}" title="${esc(c.name)}">
               ${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : `<span class="nimg">${esc(c.name)}</span>`}
-              ${state.get(c.id) ? `<span class="cnt">${state.get(c.id)}</span>` : ''}</button>`).join('')
+              </button>`).join('')
             + (pool.length && !hits.length ? '<p class="empty-s">No card has that name.</p>' : '');
           document.querySelectorAll('#b-lib .pc').forEach((b) => (b.onclick = () => add(byId.get(b.dataset.id))));
           libEl.scrollTop = keepTop;
@@ -571,11 +579,12 @@
           };
           const ordered = rows.map(([c, n]) => [c, n]).sort((x, y) => cmpCard(x[0], y[0]));
           // One picture per card, with its copy count. Click one to remove a copy.
-          document.getElementById('b-list').innerHTML = ordered.map(([c, n]) => `<div class="pc" data-remove="${esc(c.id)}" data-id="${esc(c.id)}" title="${esc(c.name)} x${n} - click to remove one">
+          document.getElementById('b-list').innerHTML = ordered.map(([c, n]) => `<div class="pc" data-remove="${esc(c.id)}" data-id="${esc(c.id)}" title="${esc(c.name)}">
               ${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : `<span class="nimg">${esc(c.name)}</span>`}
-              <span class="cnt">${n}</span></div>`).join('')
+              <span class="cnt">${n}</span><button class="adj minus" data-minus="${esc(c.id)}" aria-label="Remove one">&minus;</button><button class="adj plus" data-plus="${esc(c.id)}" aria-label="Add one">+</button></div>`).join('')
             || '<p class="empty-s">Click cards on the left to add them.</p>';
-          document.querySelectorAll('[data-remove]').forEach((b) => (b.onclick = () => change(b.dataset.remove, -1)));
+          document.querySelectorAll('#b-list [data-minus]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); change(b.dataset.minus, -1); }));
+          document.querySelectorAll('#b-list [data-plus]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); change(b.dataset.plus, +1); }));
         }
 
         function change(id, d) {
