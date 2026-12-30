@@ -2084,3 +2084,5 @@ body.log-open .undo-split { visibility: hidden; }
 /* Both side columns get the same width, so the Active and the Bench sit in the exact middle on both mats,
    even when the Prizes are wider than their column (full screen). */
 @media (min-width: 901px) { #board > .mat { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); } }
+/* Hand size: on the top right corner of the hand area, above the cards, so a big hand never hides it. */
+#hand-count { top: -10px; right: -8px; bottom: auto; z-index: 31; }

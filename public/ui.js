@@ -1565,7 +1565,7 @@ function render() {
   // the opponent's hand: card backs held upside down along the top edge, fanned like a real hand seen from across the table.
   const n = opp.hand.length, mid = (n - 1) / 2;
   $('#opp-hand').innerHTML = `<div class="ofan">${opp.hand.map((hc, i) =>
-    `<div class="ocard ${oppArriving.has(i + 1) ? 'arriving' : ''}" style=""--r:${((i - mid) * Math.min(4, 24 / Math.max(n, 1))).toFixed(2)}deg;--y:${(Math.abs(i - mid) * 1.5).toFixed(1)}px">${$('#opt-showopphand')?.checked && hc.img ? `<img src="${hc.img}" alt="" draggable="false">` : backImg()}</div>`).join('')}</div>
+    `<div class="ocard ${oppArriving.has(i + 1) ? 'arriving' : ''}" style=""--r:${((i - mid) * Math.min(4, 24 / Math.max(n, 1))).toFixed(2)}deg;--y:${(Math.abs(i - mid) * 1.5).toFixed(1)}px">${$('#opt-showopphand')?.checked && hc.img ? (inspectables.set('o' + hc.uid, hc), `<img src="${hc.img}" alt="" draggable="false" data-hov="o${hc.uid}">`) : backImg()}</div>`).join('')}</div>
     <span class="ocount" title="${esc(t('ui.handCount'))}">${n}</span>`;
 
   const newCards = you.hand.filter((c) => !seenHand.has(c.uid));
@@ -2249,6 +2249,10 @@ function hovPlace() {
     const r = hovEl.getBoundingClientRect();
     left = r.left + r.width / 2 - w / 2;
     top = r.top - h - 12;
+  } else if (hovEl.closest('#opp-hand')) { // the opponent's face-up hand: below the card
+    const r = hovEl.getBoundingClientRect();
+    left = r.left + r.width / 2 - w / 2;
+    top = r.bottom + 12;
   } else {
     left = hovCard.dataset.side === 'right' ? table.right - w - 12 : table.left + 12;
     top = (innerHeight - h) / 2;
