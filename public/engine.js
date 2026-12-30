@@ -179,6 +179,10 @@ export class Game {
       if (i >= 0) cost.splice(i, 1);
       return { ...a, cost };
     });
+    if (this.modern && m.tools.some((t) => t.card.tool === 'counterGain')) { // Counter Gain: 1 Colorless less while you have more Prize cards left
+      const q = this.ownerOf(m);
+      if (q && q.prizes.length > this.opp(q).prizes.length) own = own.map((a) => { const cost = [...a.cost], i = cost.lastIndexOf('Colorless'); if (i >= 0) cost.splice(i, 1); return { ...a, cost }; });
+    }
     if (this.modern && m.card.tera && m.tools.some((t) => t.card.tool === 'sparklingCrystal')) own = own.map((a) => { // Sparkling Crystal: 1 Energy less (any type)
       if (!a.cost.length) return a;
       const cost = [...a.cost], i = cost.lastIndexOf('Colorless');
@@ -1878,7 +1882,7 @@ export class Game {
         let { dmg, notes } = fx.mirrorMove ? { dmg: base, notes: [] } : this.finalDamage(a, d, base, { noWR: fx.noWR, noWROnly: fx.noWROnly, noRes: fx.noRes, ignoreDef: fx.ignoreDefEffects || (ignoreDef && !fx.noWR), noWeakness: fx.noWeakness });
         if (surge > 0 && dmg > 0) dmg += 10;
         if (this.modern && dmg > 0 && !ignoreDef) dmg = await this.swshBeforeDamage(a, d, dmg, notes); // Infiltrator
-        const berry = a.card.type === 'Dragon' ? 'habanBerry' : a.card.type === 'Metal' ? 'babiriBerry' : null; // Haban Berry (Dragon), Babiri Berry (Metal)
+        const berry = { Dragon: 'habanBerry', Metal: 'babiriBerry', Darkness: 'colburBerry' }[a.card.type]; // Haban (Dragon), Babiri (Metal), Colbur (Darkness) Berry
         if (this.modern && dmg > 0 && berry && d.tools.some((t) => t.card.tool === berry)) { // 60 less, then the Berry is discarded
           dmg = Math.max(0, dmg - 60); notes.push('reduce');
           const hb = d.tools.find((t) => t.card.tool === berry); d.tools.splice(d.tools.indexOf(hb), 1); this.ownerOf(d)?.discard.push(hb.card);

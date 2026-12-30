@@ -468,6 +468,12 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'fightingGong': if (deckHas((x) => ofType('Fighting')(x) || (isBasic(x) && x.type === 'Fighting')) && once('gong')) T('fightingGong', {}, 'take a basic Fighting Energy or a Basic Fighting Pokémon from your deck.'); break;
         case 'lilliesDetermination': if (once('lillie')) T('lilliesDetermination', {}, `shuffle your hand into your deck and draw ${p.prizes.length === 6 ? 8 : 6} cards.`); break;
         case 'megaSignal': if (deckHas((x) => isMega(x)) && once('msig')) T('megaSignal', {}, 'take a Mega Evolution Pokémon ex from your deck.'); break;
+        case 'clemontsQuickWit': if (mons.some((x) => x.card.type === 'Lightning' && x.damage) && once('clemont')) T('clemontsQuickWit', {}, 'heal 60 damage from each of your Lightning Pokémon.'); break;
+        case 'cyrano': if (deckHas((x) => x.kind === 'pokemon' && x.tags?.includes('ex')) && once('cyrano')) T('cyrano', {}, 'take up to 3 Pokémon ex from your deck.'); break;
+        case 'deductionKit': if (p.deck.length && once('deduction')) T('deductionKit', {}, 'look at the top 3 cards of your deck: put them back in any order, or put them on the bottom.'); break;
+        case 'dragonElixir': if (p.active?.card.type === 'Dragon' && p.active.damage && once('elixir')) T('dragonElixir', { m: p.active.name }, `heal 60 damage from your Active ${p.active.name}.`); break;
+        case 'drasna': if (once('drasna')) T('drasna', {}, 'shuffle your hand into your deck, then flip: heads draw 8, tails draw 3.'); break;
+        case 'duskBall': if (p.deck.length && once('duskball')) T('duskBall', {}, 'take a Pokémon from the bottom 7 cards of your deck.'); break;
         case 'brilliantBlender': if (p.deck.length && once('blender')) T('brilliantBlender', {}, 'discard up to 5 cards of your choice from your deck.'); break;
         case 'callBell': if (this.turn === 2 && deckHas((x) => x.ttype === 'supporter') && once('callbell')) T('callBell', {}, 'take a Supporter card from your deck (going second, first turn only).'); break;
         case 'chillTeaserToy': if (this.turn === 2 && this.allMons(o).some((x) => x.energy.length) && once('chilltoy')) T('chillTeaserToy', {}, "put an Energy attached to one of the opponent's Pokémon into their hand (going second, first turn only)."); break;
@@ -580,6 +586,39 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'fightingGong': { const x = await take((y) => ofType('Fighting')(y) || (isBasic(y) && y.type === 'Fighting'), 'prompt.q.searchAny', 'Choose a basic Fighting Energy or Basic Fighting Pokémon.', { ai: (y) => (y.kind === 'pokemon' ? 2 : 1) }); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
         case 'lilliesDetermination': { const n = p.prizes.length === 6 ? 8 : 6; this.shuffleHandIn(p); L('drew', { n: this.draw(p, n) }); break; }
         case 'megaSignal': { const x = await take((y) => isMega(y), 'prompt.q.searchPokemon', 'Choose a Mega Evolution Pokémon ex.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
+        case 'clemontsQuickWit': for (const x of this.allMons(p)) if (x.card.type === 'Lightning' && x.damage) await this.heal(x, 60); break;
+        case 'cyrano': {
+          let n = 0;
+          for (let k = 0; k < 3; k++) { const x = await take((y) => y.kind === 'pokemon' && y.tags?.includes('ex'), 'prompt.q.searchPokemon', 'Choose a Pokémon ex.', { none: k > 0 }); if (!x) break; n++; }
+          shuffle(p.deck); L('drew', { n });
+          break;
+        }
+        case 'deductionKit': {
+          const top = p.deck.splice(-3);
+          this.plog(p, 'log.t.sawHand', { list: top.map((x) => x.name).reverse().join(', '), c: C(c) });
+          if (await this.yesNo(p, 'prompt.q.deductionBottom', { c: C(c) }, 'Shuffle these cards and put them on the bottom of your deck? (No: put them back on top in an order you choose.)', 0)) { shuffle(top); p.deck.unshift(...top); break; }
+          const order = [];
+          while (top.length) { // pick the top card first
+            const x = top.length === 1 ? top[0] : await this.pickCard(p, 'search', top, 'prompt.q.deductionOrder', { c: C(c), k: order.length + 1 }, 'Which card goes next from the top?', { look: top, unique: false, ai: (y) => (y.ttype === 'supporter' ? 3 : y.kind === 'energy' ? 2 : 1) });
+            order.push(...top.splice(top.indexOf(x), 1));
+          }
+          p.deck.push(...order.reverse()); // the deck's top is its end
+          break;
+        }
+        case 'dragonElixir': await this.heal(p.active, 60); break;
+        case 'drasna': {
+          this.shuffleHandIn(p);
+          const heads = await this.flip('trainer', { c: C(c) }, [{ key: 'coin.o.draw', params: { n: 8 } }, { key: 'coin.o.draw', params: { n: 3 } }]);
+          L('drew', { n: this.draw(p, heads ? 8 : 3) });
+          break;
+        }
+        case 'duskBall': {
+          const bottom = p.deck.slice(0, 7);
+          const x = await this.pickCard(p, 'search', bottom.filter((y) => y.kind === 'pokemon'), 'prompt.q.searchPokemon', { c: C(c) }, 'Choose a Pokémon from the bottom 7 cards of your deck.', { look: bottom, none: true, ai: pokeAi });
+          if (x) { p.hand.push(this.searchDeck(p, x)); L('got', { got: C(x) }); }
+          shuffle(p.deck);
+          break;
+        }
         case 'brilliantBlender': {
           let n = 0;
           for (let k = 0; k < 5 && p.deck.length; k++) {
