@@ -2110,3 +2110,9 @@ body.log-open .undo-split { visibility: hidden; }
 #mon-zoom .en-row.big { bottom: auto; top: calc(100% + 8px); }
 
 #mon-zoom .mz-free { font-style: normal; font-size: .8em; background: #1e5bd8; color: #fff; border-radius: 6px; padding: 1px 6px; margin-left: 6px; }
+
+/* Deck draw: cards wait face up in the middle of the board before going to the hand. */
+.draw-row { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 12px; z-index: 34; pointer-events: none; }
+.draw-slot { width: var(--dw); aspect-ratio: 1 / 1.396; visibility: hidden; }
+.draw-slot.shown { visibility: visible; }
+.draw-slot img { width: 100%; height: 100%; border-radius: 8px; box-shadow: 0 10px 28px rgba(0,0,0,.6); display: block; }

@@ -1498,10 +1498,40 @@ function reveal(uid) {
   });
 }
 
+// Deck draw: each card flies out of the deck and turns face up in a row in the middle of the board,
+// waits a moment there, then all of them fly into the hand together.
+let drawRow = null;
+function drawViaMiddle(cards, deckEl) {
+  cards.forEach((c) => arrivingCards.add(c.uid));
+  drawRow?.remove();
+  const row = drawRow = document.createElement('div');
+  row.className = 'draw-row';
+  const hh = ($('#hand .hcard')?.offsetHeight || 150) * 1.35;
+  const w = Math.min(hh / 1.396, (innerWidth * 0.8 - (cards.length - 1) * 12) / cards.length);
+  row.style.setProperty('--dw', `${w}px`);
+  row.innerHTML = cards.map((c) => `<div class="draw-slot"><img src="${c.img}" alt="${esc(cardName(c))}" draggable="false"></div>`).join('');
+  document.body.append(row);
+  const slots = [...row.children];
+  const landed = cards.map((c, i) => fly(deckEl, slots[i], { front: c.img, delay: i * 140 }).then(() => slots[i].classList.add('shown')));
+  const done = Promise.all(landed).then(() => sleep(window.__drawHoldMs ?? 800)).then(() => Promise.all(cards.map((c, i) => {
+    if (!cardEl(c.uid)) { reveal(c.uid); return null; }
+    const f = fly(slots[i], () => cardEl(c.uid), { front: c.img, faceUp: true, delay: i * 60 }).then(() => reveal(c.uid));
+    setTimeout(() => slots[i].classList.remove('shown'), i * 60 + 16);
+    return f;
+  }))).finally(() => { row.remove(); if (drawRow === row) drawRow = null; });
+  // Never leave a drawn card hidden.
+  setTimeout(() => cards.forEach((c) => arrivingCards.has(c.uid) && reveal(c.uid)), 4500 + cards.length * 200 + (window.__drawHoldMs || 0));
+  return done;
+}
+
 function flyNewCards(you, opp, newCards) {
   const anim = animateDraws && $('#opt-anim').checked;
   if (anim) {
-    newCards.forEach((c, i) => {
+    // Cards drawn from your deck go to the middle of the board first, face up, then into your hand.
+    const fromDeck = newCards.filter((c) => !(prizeFrom?.uid === c.uid && prizeFrom.el.isConnected) && !seenPrizes[view].has(c.uid));
+    const deckEl = $('#you-piles .deck img.top') || $('#you-piles [data-pile="deck"]');
+    if (fromDeck.length && deckEl) drawViaMiddle(fromDeck, deckEl);
+    newCards.filter((c) => !fromDeck.includes(c)).forEach((c, i) => {
       arrivingCards.add(c.uid);
       const staged = prizeFrom?.uid === c.uid && prizeFrom.el.isConnected ? prizeFrom.el : null;
       const from = staged || (seenPrizes[view].has(c.uid) ? $('#you-prizes img') || $('#you-prizes') : $('#you-piles .deck img.top') || $('#you-piles [data-pile="deck"]'));
