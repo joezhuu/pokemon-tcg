@@ -1719,6 +1719,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const sp = x.energy.filter((en) => en.special);
         if (sp.length) { x.energy = x.energy.filter((en) => !sp.includes(en)); o.discard.push(...sp); this.log('log.discardedAll', { m: x.name, n: sp.length }, 'status'); }
       }
+      if (fx.koExtraPrize && d && d.damage >= d.maxHp) d.extraPrize = fx.koExtraPrize; // Mysterious Signal: KO'd by this attack's damage
+      if (fx.devolveOppAll) for (const x of this.allMons(o).filter((y) => y.stack.length > 1 && !this.effectsBlocked(y))) { // Miraculous Shine
+        const top = x.stack.pop(); o.hand.push(top); x.status = {};
+        this.log('log.devolved', { m: top.name, to: x.name }, 'status');
+      }
       if (fx.healAllBoth) for (const x of this.players.flatMap((q) => this.allMons(q))) if (x.damage) await this.heal(x, fx.healAllBoth); // Gentle Light
       if (fx.healBenchTag) { // Supportive Singing: heal 1 of your Benched Pokémon with the tag (Ancient)
         const hurt = p.bench.filter((x) => x.damage && x.card.tags?.includes(fx.healBenchTag.tag));

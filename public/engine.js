@@ -2147,6 +2147,10 @@ export class Game {
         if (fx.snipeAny.noPower && t.card.powerKind) { t.effects.noPower = { expires: this.turn + 1 }; this.log('log.noPower', { m: t.name }, 'status'); }
       }
     }
+    if (fx.spreadOppEx) { // Photon Bullets: damage to each of the opponent's Pokémon ex (W/R only on the Active)
+      const hits = this.allMons(o).filter((x) => x.card.tags?.includes('ex'));
+      if (hits.length) { await this.spread(a, hits.map((x) => [x, x === o.active ? this.finalDamage(a, x, fx.spreadOppEx).dmg : fx.spreadOppEx])); this.log('log.benchSnipe', { n: fx.spreadOppEx, list: hits.map((x) => x.name).join(', ') }, 'dmg'); }
+    }
     if (fx.discardHandEnergySnipe && this.modern) { // Tricolor Pump: up to N Energy cards from the hand, then that many hits on 1 of the opponent's Pokémon
       const sp = fx.discardHandEnergySnipe, have = p.hand.filter((y) => y.kind === 'energy');
       const k = await this.pickNumber(p, 'drawN', Math.min(sp.max, have.length), 'prompt.q.discardHandEnergyHowMany', { c: atk.name, n: sp.n }, `How many Energy cards do you discard from your hand (+${sp.n} each)?`, (x) => x);
