@@ -62,18 +62,29 @@ export function canPay(types, cost) {
 // (moved to the Active Spot: Gale Thrust) stay.
 export const keptEffects = (effects) => Object.fromEntries(Object.entries(effects || {}).filter(([k, v]) => v?.src === 'ability' || k === 'movedActive'));
 
+// A Tool list that looks empty to every read (Jamming Tower) but still takes pushes and removals.
+const JAMMED_WRITES = new Set(['push', 'splice', 'unshift', 'pop', 'shift', 'sort', 'reverse']);
+const NO_TOOLS = [];
+const jammedTools = (real) => new Proxy(real, {
+  get: (t, k) => (k === 'length' ? 0 : JAMMED_WRITES.has(k) ? t[k].bind(t) : Reflect.get(NO_TOOLS, k)),
+});
 export class Mon {
   constructor(card, turn) {
     this.id = nextMonId++;
     this.stack = [card];
     this.energy = [];
-    this.tools = [];     // attached PlusPower / Defender: {card, expires}
+    this._tools = [];    // attached PlusPower / Defender: {card, expires}
     this.damage = 0;
     this.status = {};    // poisoned, asleep, paralyzed, confused
     this.effects = {};   // shield: {kind, expires}, destinyBond, sandAttack
     this.used = {};      // once-per-play attacks (Leek Slap)
     this.playedTurn = turn;
   }
+  // Tools the rules look at. While Jamming Tower is the Stadium in play the Tools stay attached but count as none:
+  // reads see an empty list, and adding or removing still changes the real list. allTools is the real list.
+  get tools() { return liveGame?.stadium?.card.stadium === 'jammingTower' ? jammedTools(this._tools) : this._tools; }
+  set tools(v) { this._tools = v; }
+  get allTools() { return this._tools; }
   get card() { return this.stack[this.stack.length - 1]; }
   get name() { return this.card.name; }
   get maxHp() {
@@ -121,7 +132,7 @@ export class Mon {
   }
   conditions() { return Object.keys(this.status).filter((k) => this.status[k]); }
   toolCount(tkind) { return this.tools.filter((t) => t.card.tkind === tkind).length; }
-  allCards() { return [...this.stack, ...this.energy, ...this.tools.map((t) => t.card)]; }
+  allCards() { return [...this.stack, ...this.energy, ...this.allTools.map((t) => t.card)]; }
 }
 
 export class Game {
@@ -492,7 +503,7 @@ export class Game {
   serialize() {
     const card = (c) => ({ uid: c.uid, id: c.id });
     const mon = (m) => m && {
-      id: m.id, stack: m.stack.map(card), energy: m.energy.map(card), tools: m.tools.map((x) => ({ card: card(x.card), expires: x.expires })),
+      id: m.id, stack: m.stack.map(card), energy: m.energy.map(card), tools: m.allTools.map((x) => ({ card: card(x.card), expires: x.expires })),
       damage: m.damage, status: m.status, effects: m.effects, used: m.used, playedTurn: m.playedTurn,
     };
     return {
@@ -2282,7 +2293,7 @@ export class Game {
       shuffle(p.deck);
       this.plog(p, 'log.shuffledIn', { m: a.name });
     } else if (fx.fadeOut && !(this.modern && this.noHandReturn(p))) { // Mentally Calm stops it
-      const tools = a.tools.map((x) => x.card);
+      const tools = a.allTools.map((x) => x.card);
       const cards = this.removeFromPlay(p, a).filter((x) => !tools.includes(x));
       p.hand.push(...cards);
       p.discard.push(...tools);
@@ -2402,9 +2413,9 @@ export class Game {
     for (const q of this.players) {
       for (const m of this.allMons(q)) {
         for (const k of Object.keys(m.effects)) if (m.effects[k].expires <= this.turn) delete m.effects[k];
-        const expired = m.tools.filter((t) => t.expires <= this.turn);
+        const expired = m.allTools.filter((t) => t.expires <= this.turn);
         if (expired.length) {
-          m.tools = m.tools.filter((t) => t.expires > this.turn);
+          m.tools = m.allTools.filter((t) => t.expires > this.turn);
           q.discard.push(...expired.map((t) => t.card));
           for (const t of expired) this.log('log.toolOff', { c: C(t.card), m: m.name });
         }

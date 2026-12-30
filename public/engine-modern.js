@@ -393,7 +393,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           L('drew', { n: this.draw(p, Math.max(0, 6 - p.hand.length)) });
           break;
         case 'turoScenario': {
-          const tools = m.tools.map((x) => x.card), energy = [...m.energy];
+          const tools = m.allTools.map((x) => x.card), energy = [...m.energy];
           const stack = [...m.stack];
           this.removeFromPlay(p, m);
           p.hand.push(...stack);
@@ -1928,7 +1928,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           { id: 'yes', label: { key: 'opt.yes' }, en: 'Put this Pokémon into your hand.', ai: a.damage > 60 ? 2 : 0 },
           { id: 'no', label: { key: 'opt.no' }, en: 'Leave it in play.', ai: 1 }], { params: { c: atk.name, m: a.name }, en: 'Put this Pokémon back into your hand (its attached cards are discarded)?' });
         if (id === 'yes') {
-          const stack = [...a.stack], rest = [...a.energy, ...a.tools.map((x) => x.card)];
+          const stack = [...a.stack], rest = [...a.energy, ...a.allTools.map((x) => x.card)];
           this.removeFromPlay(p, a);
           p.hand.push(...stack);
           p.discard.push(...rest);

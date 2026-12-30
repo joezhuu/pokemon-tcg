@@ -50,7 +50,7 @@ function monInfo(m, game = null) {
     prize_cards_if_knocked_out: m.card.prizes || 1,
     tags: m.card.tags?.length ? m.card.tags.join(', ') : undefined,
     energy_attached: m.energyTypes,
-    attached_trainers: m.tools.map((t) => t.card.name),
+    attached_trainers: m.allTools.map((t) => t.card.name),
     weakness: m.card.weakness || 'none', resistance: m.card.resistance || 'none',
     retreat_cost: owner ? game.retreatCost(owner, m) : m.card.retreat,
     special_conditions: m.conditions(),

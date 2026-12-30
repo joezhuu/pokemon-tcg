@@ -1230,5 +1230,20 @@ const sm = (c) => /^sm\d|^smp|^sm75|^sm35/.test(c.set || '');
   check('Dan: tie, then rock beats scissors → 2 + 2 cards drawn', before - me.deck.length === 4, before - me.deck.length);
   check('Dan: the UI sees both rounds with both throws', rounds.length === 2 && rounds[0].result === 'tie' && !rounds[0].last && rounds[1].result === 'win' && rounds[1].last && rounds[1].a === 'rock' && rounds[1].b === 'scissors' && rounds[1].p === 0, JSON.stringify(rounds));
 }
-console.log(`scenario checks: ${passed} passed, ${failed} failed`);
+{ // Jamming Tower: Tools stay attached but have no effect while it is the Stadium (both players)
+  const g = newGame(['swsh-charizard', 'swsh-zacian']);
+  const [me, op] = g.players;
+  me.active = mon(g, 'Pawmi', { tools: ['Bravery Charm'] });
+  op.active = mon(g, 'Pawmi', { tools: ['Bravery Charm'] });
+  const hp = me.active.card.hp;
+  check('Jamming Tower: Bravery Charm works before it', me.active.maxHp === hp + 50);
+  g.stadium = { card: { id: 'DRI-243', name: 'Jamming Tower', kind: 'trainer', trainer: 'stadium', ttype: 'stadium', stadium: 'jammingTower', uid: uid++ }, owner: 1 };
+  check('Jamming Tower: my Tool has no effect', me.active.maxHp === hp);
+  check('Jamming Tower: their Tool has no effect', op.active.maxHp === hp);
+  check('Jamming Tower: the Tool is still attached', me.active.allTools.length === 1 && me.active.allCards().length === 2);
+  me.active.tools.push({ card: card('Bravery Charm'), expires: 1e9 });
+  check('Jamming Tower: a Tool can still be attached', me.active.allTools.length === 2);
+  g.stadium = null;
+  check('Jamming Tower gone: Tools work again', me.active.maxHp === hp + 50 && me.active.tools.length === 2);
+}console.log(`scenario checks: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

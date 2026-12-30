@@ -74,12 +74,12 @@ function monTile(m, { active = false, owner }) {
   const ratio = m.hpLeft / m.maxHp;
   const tags = [
     ...m.conditions().map((s) => `<span class="tag-status">${esc(t('st.' + s))}</span>`),
-    ...m.tools.map((x) => `<span class="tag-tool">${esc(x.card.name)}</span>`),
+    ...m.allTools.map((x) => `<span class="tag-tool">${esc(x.card.name)}</span>`),
     ...Object.keys(m.effects).filter((k) => !HIDDEN_EFFECTS.has(k)).map((k) => `<span class="tag-fx">${esc(t('tag.' + k))}</span>`),
   ].join('');
   // Attached Energy and Trainer cards sit tucked under the Pokémon with a strip showing, like on a real table.
   // the opponent's side is mirrored so its tucked cards peek out towards the opponent.
-  const under = [...m.energy, ...m.tools.map((x) => x.card)];
+  const under = [...m.energy, ...m.allTools.map((x) => x.card)];
   const tucked = under.map((c, i) => {
     inspectables.set('u' + c.uid, c);
     const mark = c.kind === 'energy' ? energyIcon(c.energyType) : `<span class="tool-mark">${esc(c.name)}</span>`;
@@ -734,7 +734,7 @@ async function onTrainerDone({ p, card }) {
   inPlay.delete(card.uid);
   // Where the card ends up: the discard pile (Items, Supporters), the Stadium spot, or the Pokémon holding the Tool.
   const me = game?.players[view];
-  const holder = me && [me.active, ...me.bench].find((m) => m?.tools?.some((x) => x.card.uid === card.uid));
+  const holder = me && [me.active, ...me.bench].find((m) => m?.allTools?.some((x) => x.card.uid === card.uid));
   const pile = me?.discard.includes(card) ? document.querySelector('#you-piles [data-pile="discard"]')
     : game?.stadium?.card === card ? document.querySelector('#stadium')
     : holder ? document.querySelector(`[data-mon="${holder.id}"]`) : null;
@@ -1985,7 +1985,7 @@ function explainCard(card, mon = null) {
     // Tools attached, each with what it does; a changed Retreat Cost is shown as the number it is now.
     let rc = null;
     try { rc = owner ? game.retreatCost(owner, mon) : null; } catch { rc = null; }
-    const tools = (mon.tools || []).map((x) => {
+    const tools = (mon.allTools || []).map((x) => {
       const k = x.card.tool || x.card.tkind;
       const what = t(`tr.${k}.what`);
       return `<div class="now-tool">${icon('wrench')} <b>${esc(cardName(x.card))}</b> attached: ${esc(what && what !== `tr.${k}.what` ? what : x.card.text || '')}</div>`;
@@ -2162,7 +2162,7 @@ function addStackNav(el) {
   const key = el.dataset.inspect || '';
   const mon = key.startsWith('m') ? monById(Number(key.slice(1))) : null;
   if (!mon) return;
-  const list = [...mon.stack].reverse().concat(mon.energy, mon.tools.map((x) => x.card));
+  const list = [...mon.stack].reverse().concat(mon.energy, mon.allTools.map((x) => x.card));
   if (list.length < 2) return;
   const pv = $('#preview');
   const img = pv.querySelector('img');
@@ -3854,7 +3854,7 @@ function cardsOf(g) {
   const all = [];
   for (const p of g.players) {
     all.push(...p.deck, ...p.hand, ...p.discard, ...p.prizes, ...(p.lost || []));
-    for (const m of g.allMons(p)) all.push(...m.stack, ...m.energy, ...m.tools.map((x) => x.card));
+    for (const m of g.allMons(p)) all.push(...m.stack, ...m.energy, ...m.allTools.map((x) => x.card));
   }
   if (g.stadium) all.push(g.stadium.card);
   return all;
