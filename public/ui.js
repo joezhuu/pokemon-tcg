@@ -47,6 +47,14 @@ const lastDamage = new Map(); // mon id → damage at last render, to roll the d
 const icon = (name) => `<i class="ic ic-${name}"></i>`;
 const energyIcon = (type) => (type?.includes('|') ? type.split('|').map((x) => energyIcon(x)).join('')
   : `<span class="ei ei-${type}" style="--c:var(--${type})" title="${esc(t('type.' + type))}"><i></i></span>`);
+// Energy symbols along the bottom of a Pokémon card, same types side by side: one per Energy up to 5;
+// past 5, one per type with the count on it.
+const enIcons = (cards) => {
+  const counts = new Map();
+  cards.forEach((c) => counts.set(c.energyType, (counts.get(c.energyType) || 0) + 1));
+  if (cards.length <= 5) return [...counts].map(([k, n]) => energyIcon(k).repeat(n)).join('');
+  return [...counts].map(([k, n]) => `<span class="en-n">${energyIcon(k)}<b>${n}</b></span>`).join('');
+};
 const backImg = () => `<img src="${CARD_BACK}" alt="" draggable="false">`;
 
 // ---------------- Static text ----------------
@@ -74,29 +82,22 @@ function monTile(m, { active = false, owner }) {
   const ratio = m.hpLeft / m.maxHp;
   const tags = [
     ...m.conditions().map((s) => `<span class="tag-status">${esc(t('st.' + s))}</span>`),
-    ...m.tools.map((x) => `<span class="tag-tool">${esc(x.card.name)}</span>`),
     ...Object.keys(m.effects).filter((k) => !HIDDEN_EFFECTS.has(k)).map((k) => `<span class="tag-fx">${esc(t('tag.' + k))}</span>`),
   ].join('');
-  // Attached Energy and Trainer cards sit tucked under the Pokémon with a strip showing, like on a real table.
-  // the opponent's side is mirrored so its tucked cards peek out towards the opponent.
-  const under = [...m.energy, ...m.tools.map((x) => x.card)];
-  const tucked = under.map((c, i) => {
-    inspectables.set('u' + c.uid, c);
-    const mark = c.kind === 'energy' ? energyIcon(c.energyType) : `<span class="tool-mark">${esc(c.name)}</span>`;
-    return `<div class="tucked ${arrivingCards.has(c.uid) ? 'arriving' : ''}" data-cuid="${c.uid}" data-inspect="u${c.uid}" style="--i:${i};z-index:${under.length - i};background-image:url('${c.img}')">${mark}</div>`;
-  }).join('');
+  // Only the Pokémon card shows. Attached Energy and Tools are seen with a right click (the info panel steps through them).
+  [...m.energy, ...m.tools.map((x) => x.card)].forEach((c) => inspectables.set('u' + c.uid, c));
   return `<div class="mon ${active ? 'active' : ''} ${owner.idx !== view ? 'up' : ''} ${arena?.ids.has(m.id) ? 'in-arena' : ''}" data-inspect="m${m.id}" data-mon="${m.id}">
-    <div class="pile-under" style="--n:${under.length};--pkf:${Math.min(1, 3 / Math.max(1, under.length)).toFixed(3)}">
-      ${tucked}
+    <div class="pile-under" style="--n:0">
       <div class="top-card ${arrivingCards.has(m.card.uid) ? 'arriving' : ''}" data-cuid="${m.card.uid}">
         <img class="card-img" src="${m.card.img}" alt="${esc(m.name)}" draggable="false">
+        ${m.tools.length ? `<div class="tool-arts">${m.tools.map((x) => `<div class="tool-art" title="${esc(cardName(x.card))}"><img src="${x.card.img}" alt="${esc(cardName(x.card))}" draggable="false"></div>`).join('')}</div>` : ''}
         ${diceHtml(m)}
-        ${m.energy.length ? `<div class="en-row">${m.energy.map((c) => energyIcon(c.energyType)).join('')}</div>` : ''}
+        ${m.energy.length ? `<div class="en-row">${enIcons(m.energy)}</div>` : ''}
         <div class="tags">${tags}</div>
       </div>
     </div>
     <div class="hpbar ${ratio <= 0.3 ? 'low' : ratio <= 0.6 ? 'mid' : ''}"><div style="width:${ratio * 100}%"></div></div>
-    <div class="hptext">${m.hpLeft}/${m.maxHp} ${t('ui.hp')}</div>
+    <div class="hptext" title="${m.hpLeft}/${m.maxHp} ${t('ui.hp')}">${m.hpLeft}</div>
   </div>`;
 }
 
@@ -801,8 +802,7 @@ async function onAttach({ p, mon, card }) {
   // Phase 1: fly to just past the Pokémon on the side where the tucked strip shows (below on your side,
   // above on Gary's), so the flying card never covers the Pokémon.
   const dir = p === 0 ? 1 : -1;
-  const cardH = monEl.querySelector('.top-card')?.offsetHeight || 120;
-  const approach = dir * cardH * 0.85;
+  const approach = 0; // nothing tucked under the Pokémon now: the card lands on it
   const tucked = () => document.querySelector(`[data-cuid="${card.uid}"]`);
   track(fly(from, () => tucked() || monEl.querySelector('.top-card'), { front: card.img, offsetY: approach }).then(() => {
     // Phase 2: hand over to the real tucked card, which sits behind the Pokémon: the Pokémon lifts a little,
@@ -2138,7 +2138,7 @@ document.addEventListener('click', (e) => {
   const big = mon.card.imgLarge || mon.card.img;
   const zoom = document.createElement('div');
   zoom.id = 'mon-zoom';
-  zoom.innerHTML = `<div class="mz-card"><img src="${big}" alt="${esc(mon.name)}">${mon.energy.length ? `<div class="en-row big">${mon.energy.map((c) => energyIcon(c.energyType)).join('')}</div>` : ''}</div>`;
+  zoom.innerHTML = `<div class="mz-card"><img src="${big}" alt="${esc(mon.name)}">${mon.energy.length ? `<div class="en-row big">${enIcons(mon.energy)}</div>` : ''}</div>`;
   zoom.append(box);
   document.body.append(zoom);
   zoom.addEventListener('click', (ev) => { if (!ev.target.closest('.mz-card, #mon-menu')) closeZoom(); });
@@ -2583,7 +2583,7 @@ function moveEnergyStage({ title, target, sources }) {
       box.style.left = `${Math.round(Math.max(8, Math.min(x, innerWidth - w - 8)))}px`;
       box.style.top = `${Math.round(Math.max(8, Math.min(y, innerHeight - h - 8)))}px`;
     };
-    const icons = (cards) => cards.map((c) => energyIcon(c.energyType)).join('');
+    const icons = (cards) => enIcons(cards);
     const draw = () => {
       for (const x of sources) {
         const el = monEl(x);
@@ -2766,7 +2766,7 @@ function chooseCounters(prompt) {
         // HP left after the planned damage, shown live (never below 0).
         const hpNow = Math.max(0, m.hpLeft - n), ratio = m.maxHp ? hpNow / m.maxHp : 0;
         const hpText = el.querySelector('.hptext');
-        if (hpText) hpText.textContent = `${hpNow}/${m.maxHp} ${t('ui.hp')}`;
+        if (hpText) hpText.textContent = `${hpNow}`;
         const hpBar = el.querySelector('.hpbar');
         if (hpBar) {
           hpBar.classList.toggle('low', ratio <= 0.3);
@@ -4008,7 +4008,7 @@ function renderPlayPanel() {
 // room: { code, token, role: 'host' | 'guest', me, oppName, es, sending }
 let room = null;
 // For testing from the browser console: window.__tcg() shows the live state.
-window.__tcg = () => ({ game, view, decision, room, hotseat });
+window.__tcg = () => ({ game, view, decision, room, hotseat, render });
 const roomPost = async (path, body) => {
   const r = await fetch('/api/rooms' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
