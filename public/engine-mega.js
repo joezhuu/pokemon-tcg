@@ -426,6 +426,8 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       if (s === 'jubilifeVillage') S('jubilifeVillage', 'shuffle your hand into your deck and draw 5 cards. Using this ENDS YOUR TURN.');
       this.swshStadiumActions(p, S);
     },
+    // Mentally Calm (Milotic, TWM): this player's Pokémon in play can't be put into their hand.
+    noHandReturn(p) { return this.allMons(this.opp(p)).some((x) => x.card.powerKind === 'mentallyCalm' && this.powerOn(x)); },
     // Grand Tree: Basic Pokémon (not played this turn) with a Stage 1 for them in the deck.
     grandTreeTargets(p) {
       return this.allMons(p).filter((x) => x.card.stage === 0 && !x.card.fossil && x.playedTurn < this.turn && p.deck.some((y) => y.kind === 'pokemon' && y.stage === 1 && y.evolvesFrom === x.name));
@@ -530,7 +532,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'callBell': if (this.turn === 2 && deckHas((x) => x.ttype === 'supporter') && once('callbell')) T('callBell', {}, 'take a Supporter card from your deck (going second, first turn only).'); break;
         case 'chillTeaserToy': if (this.turn === 2 && this.allMons(o).some((x) => x.energy.length) && once('chilltoy')) T('chillTeaserToy', {}, "put an Energy attached to one of the opponent's Pokémon into their hand (going second, first turn only)."); break;
         case 'rotoStick': if (p.deck.length && once('rotostick')) T('rotoStick', {}, 'look at the top 4 cards of your deck and take any Supporter cards there.'); break;
-        case 'scoopUpCyclone': for (const m of mons) if ((m !== p.active || p.bench.length) && once('cyclone' + m.id)) T('scoopUpCyclone', { m: m.name }, `put ${monEn(m)} and all cards attached to it into your hand.`, { target: m }); break;
+        case 'scoopUpCyclone': if (!this.noHandReturn(p)) for (const m of mons) if ((m !== p.active || p.bench.length) && once('cyclone' + m.id)) T('scoopUpCyclone', { m: m.name }, `put ${monEn(m)} and all cards attached to it into your hand.`, { target: m }); break;
         case 'treasureTracker': if (deckHas((x) => x.ttype === 'tool') && once('tracker')) T('treasureTracker', {}, 'take up to 5 Pokémon Tool cards from your deck.'); break;
         case 'eri': if (o.hand.length && once('eri')) T('eri', {}, "look at the opponent's hand and discard up to 2 Item cards from it."); break;
         case 'tyme': if (p.hand.some((x) => x.kind === 'pokemon') && once('tyme')) T('tyme', {}, 'name a Pokémon in your hand; the opponent guesses its HP (right: they draw 4, wrong: you draw 4).'); break;
@@ -1326,7 +1328,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         }
         shuffle(p.deck);
       }
-      if (fx.selfToHandAll && this.allMons(p).includes(a) && p.bench.length) {
+      if (fx.selfToHandAll && this.allMons(p).includes(a) && p.bench.length && !this.noHandReturn(p)) {
         const cards = this.removeFromPlay(p, a);
         p.hand.push(...cards);
         this.plog(p, 'log.toHand', { m: a.name });

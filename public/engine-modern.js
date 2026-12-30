@@ -628,6 +628,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'runErrand': if (usable(mon) && !p.flags.runErrand && p.active === mon && p.deck.length) A('draw 2 cards. Once per turn, only while Active (only 1 Run Errand each turn).'); break;
             case 'deepSeaDraw': if (usable(mon) && p.deck.length) A('draw a card, then you may put a card from your hand on the bottom of your deck. Once per turn.'); break;
             case 'oceanicGain': if (usable(mon) && p.active === mon && mon.damage) A('heal 50 damage from this PokAcmon. Once per turn, only while Active.'); break;
+            case 'pyroDance': if (usable(mon) && (handEnergy('Fire') || handEnergy('Fighting'))) A('attach a basic Fire Energy, a basic Fighting Energy, or one of each from your hand to your Pokémon. Once per turn.'); break;
             case 'selectiveSlime': if (usable(mon) && o.active) A("flip a coin; if heads, make the opponent's Active Pokémon Burned, Confused or Poisoned (your choice). Once per turn."); break;
             case 'subjugatingChains': if (usable(mon) && !p.flags.chains && p.bench.some((x) => x.card.type === 'Darkness' && x.name !== 'Pecharunt ex')) A('switch a Benched Darkness Pokémon (not Pecharunt ex) into the Active Spot; it becomes Poisoned.', { pkind: 'weedOut', chains: true }); break; // bot: weedOut's low score
             case 'runAwayDraw': if (usable(mon) && p.deck.length && (mon !== p.active || p.bench.length)) A('draw 3 cards, then shuffle this Pokémon and its cards into your deck.'); break;
@@ -751,6 +752,9 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'infernoFandango': await attachFromHand('Fire', this.allMons(p)); p.flags.powers[m.id] = false; break;
         case 'electricStreamer': await attachFromHand('Lightning', this.allMons(p).filter((x) => x.name.startsWith("Iono's"))); p.flags.powers[m.id] = false; break;
         case 'flashingDraw': { const en = m.energy.find((y) => basicEnergy(y) && y.energyType === 'Lightning'); p.discard.push(...m.energy.splice(m.energy.indexOf(en), 1)); this.plog(p, 'log.t.drewN', { n: this.draw(p, Math.max(0, 6 - p.hand.length)) }); break; }
+        case 'pyroDance': // Infernape: a basic Fire, a basic Fighting, or one of each from the hand
+          for (const ty of ['Fire', 'Fighting']) if (p.hand.some((x) => basicEnergy(x) && x.energyType === ty)) await attachFromHand(ty, this.allMons(p));
+          break;
         case 'selectiveSlime': { // Cradily: heads, a Special Condition of your choice on the opponent's Active Pokémon
           if (!(await this.flip('power', { pw: power.name }, [{ key: 'coin.o.slime', params: {} }, { key: 'coin.o.nothing', params: {} }]))) break;
           const has = o.active.status;
@@ -978,7 +982,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       }
       if (fx.hailBlade) {
         const all = this.allMons(p).flatMap((m) => m.energy.filter((en) => (fx.hailBlade.type ? en.energyType === fx.hailBlade.type : !en.special)).map((en) => [m, en]));
-        const n = await this.pickNumber(p, 'drawN', all.length, 'prompt.q.discardHowMany', { c: atk.name, t: { $type: fx.hailBlade.type } }, `How many ${fx.hailBlade.type} Energy do you discard (${fx.hailBlade.n} damage each)?`, (k) => k);
+        const n = await this.pickNumber(p, 'drawN', Math.min(all.length, fx.hailBlade.max ?? 99), 'prompt.q.discardHowMany', { c: atk.name, t: { $type: fx.hailBlade.type } }, `How many ${fx.hailBlade.type} Energy do you discard (${fx.hailBlade.n} damage each)?`, (k) => k);
         // The player picks where each one comes from (the AI takes them from the Bench first, keeping the attacker's).
         for (let k = 0; k < n; k++) {
           const from = this.allMons(p).filter((m) => m.energy.some((en) => (fx.hailBlade.type ? en.energyType === fx.hailBlade.type : !en.special)));
@@ -1142,6 +1146,16 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         if (t && n) { await this.spread(a, [[t, t === o.active ? this.finalDamage(a, t, n).dmg : n]]); this.log('log.benchSnipe', { n, list: t.name }, 'dmg'); }
       }
       if (fx.discardSelfAll && this.allMons(p).includes(a)) { p.discard.push(...this.removeFromPlay(p, a)); this.plog(p, 'log.fossilDiscarded', { m: a.name }); } // Shattering Speed
+      if (fx.reBrew) { // Re-Brew: 2 damage counters per Basic Grass Energy in the discard pile on 1 Pokémon, then those Energy go into the deck
+        const ens = p.discard.filter((x) => basicEnergy(x) && x.energyType === 'Grass');
+        if (ens.length) {
+          const n = ens.length * 20;
+          const t = await this.pickMon(p, 'snipe', this.allMons(o).filter((x) => !this.effectsBlocked(x)), 'prompt.q.counters', { c: atk.name, n: n / 10 }, `Put ${n / 10} damage counters on which of the opponent's Pokémon?`, (x) => (x.hpLeft <= n ? 60 : 0) + (x.card.prizes ? 10 : 0) - x.hpLeft / 10);
+          if (t) { await this.spread(a, [[t, n]], { counters: true }); this.log('log.counters', { n: n / 10, list: t.name }, 'dmg'); }
+          for (const x of ens) p.deck.push(this.pullFromDiscard(p, x));
+          shuffle(p.deck);
+        }
+      }
       if (fx.shuffleOppBench && o.bench.length) { // Slowing Perfume: 1 of the opponent's Benched Pokémon and its cards into their deck
         const t = await this.pickMon(p, 'snipe', o.bench, 'prompt.q.shuffleOpp', { c: atk.name }, "Shuffle which of the opponent's Benched Pokémon into their deck?", (x) => (x.card.prizes || 1) * 10 + x.energy.length * 5 + x.card.stage * 3);
         if (t) { o.deck.push(...this.removeFromPlay(o, t)); shuffle(o.deck); this.plog(o, 'log.shuffledIn', { m: t.name }); }

@@ -988,7 +988,7 @@ export class Game {
       if (fx.returnEnergyBonus) return [base, base + (a.energyTypes.includes(fx.returnEnergyBonus.type) ? fx.returnEnergyBonus.bonus : 0)];
       if (fx.flipUntilTailsBonus) return [base, base + fx.flipUntilTailsBonus * 3];
       if (fx.optionalDiscardBonus) return [base, base + fx.optionalDiscardBonus.bonus];
-      if (fx.hailBlade) return [0, fx.hailBlade.n * (me ? this.allMons(me).reduce((s, m) => s + (fx.hailBlade.type ? m.energyTypes.filter((t) => t === fx.hailBlade.type).length : m.energy.filter((en) => !en.special).length), 0) : 0)];
+      if (fx.hailBlade) return [0, fx.hailBlade.n * Math.min(fx.hailBlade.max ?? 99, me ? this.allMons(me).reduce((s, m) => s + (fx.hailBlade.type ? m.energyTypes.filter((t) => t === fx.hailBlade.type).length : m.energy.filter((en) => !en.special).length), 0) : 0)];
       if (fx.discardBenchEnergyBonus) return [base, base + fx.discardBenchEnergyBonus.n * fx.discardBenchEnergyBonus.max];
       if (fx.discardBenchNamedTimes) return [0, fx.discardBenchNamedTimes.n * (me ? me.bench.filter((x) => x.name === fx.discardBenchNamedTimes.name).length : 0)];
       if (fx.flipEachOpp) return [0, fx.flipEachOpp];
@@ -2200,7 +2200,7 @@ export class Game {
       p.deck.push(...this.removeFromPlay(p, a));
       shuffle(p.deck);
       this.plog(p, 'log.shuffledIn', { m: a.name });
-    } else if (fx.fadeOut) {
+    } else if (fx.fadeOut && !(this.modern && this.noHandReturn(p))) { // Mentally Calm stops it
       const tools = a.tools.map((x) => x.card);
       const cards = this.removeFromPlay(p, a).filter((x) => !tools.includes(x));
       p.hand.push(...cards);

@@ -403,7 +403,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
         case 'greatCatcher':
           if (others >= 2) for (const b of o.bench) if ((tag(b.card, 'GX') || tag(b.card, 'EX')) && once('gc' + b.id)) T('greatCatcher', { m: b.name }, `discard 2 other cards to pull the opponent's Benched ${b.name} (a Pokémon-GX/EX) into the Active Spot.`, { target: b });
           break;
-        case 'scoopUpNet': for (const m of mons) if (!isV(m.card) && !tag(m.card, 'GX') && (m !== p.active || p.bench.length) && once('scoop' + m.id)) T('scoopUpNet', { m: m.name }, `put ${m.name} (and its evolutions) back into your hand; attached cards are discarded.`, { target: m }); break;
+        case 'scoopUpNet': if (!(this.modern && this.noHandReturn(p))) for (const m of mons) if (!isV(m.card) && !tag(m.card, 'GX') && (m !== p.active || p.bench.length) && once('scoop' + m.id)) T('scoopUpNet', { m: m.name }, `put ${m.name} (and its evolutions) back into your hand; attached cards are discarded.`, { target: m }); break;
         case 'switchCart': if (p.active && p.active.card.stage === 0 && p.bench.length && once('cart')) T('switchCart', {}, `switch your Active Basic ${p.active.name} with a Benched Pokémon and heal 30 damage from it.`); break;
         case 'luckyIcePop': if (p.active?.damage && once('icepop')) T('luckyIcePop', {}, `heal 20 damage from your Active ${p.active.name}; on heads, this card goes back to your hand.`); break;
         case 'suspiciousFoodTin': if (mons.some((x) => x.damage && x.energy.some((en) => isType(en.energyType, 'Psychic'))) && once('tin')) T('suspiciousFoodTin', {}, 'heal 80 damage from one of your Pokémon with Psychic Energy, then discard a Psychic Energy from it.'); break;
