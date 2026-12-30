@@ -693,6 +693,7 @@ function onBench({ p, card }) {
 // and stays there while you search or choose. When the card is done, it moves to your discard pile.
 const inPlay = new Set();
 let tableCard = null;
+const searches = (card) => /\bsearch\b/i.test(card?.text || '');
 const onTable = () => true; // every Trainer you play: Item, Supporter, Tool and Stadium
 async function playOnTable(card) {
   if (!onTable(card)) return;
@@ -704,6 +705,8 @@ async function playOnTable(card) {
   el.innerHTML = `<img src="${card.img}" alt="${esc(cardName(card))}" draggable="false">`;
   inspectables.set('t' + card.uid, card);
   el.dataset.inspect = 't' + card.uid;
+  // A card that searches goes straight to its tilted spot right of your Active, and stays there until it is done.
+  if (searches(card)) el.classList.add('tilted');
   placeTableCard(el);
   document.body.append(el);
   tableCard = { el, card };
@@ -719,15 +722,21 @@ function placeTableCard(el) {
   if (!r) return;
   const img = act.querySelector('img');
   const h = img ? img.getBoundingClientRect().height : r.height;
-  el.style.height = `${h}px`;
+  // The card on the table is the size of a card in your hand.
+  const handImg = document.querySelector('#hand img');
+  const ch = handImg?.offsetHeight || h; // offsetHeight: not scaled up by a hover
+  el.style.height = `${ch}px`;
   // Halfway between the right end of your Bench and your Deck/Discard, level with the middle of your side.
   const bench = document.querySelector('#you-bench')?.getBoundingClientRect();
   const piles = document.querySelector('#you-piles')?.getBoundingClientRect();
   const top = img ? img.getBoundingClientRect().top : r.top;
-  const cx = bench && piles ? (bench.right + piles.left) / 2 : r.right + h;
-  const cy = bench ? (top + bench.bottom) / 2 : top + h / 2;
-  el.style.left = `${cx - (h * 63 / 88) / 2}px`;
-  el.style.top = `${cy - h / 2}px`;
+  const ar = (img || act).getBoundingClientRect();
+  // While a search is parked (Show board), the card sits tilted in the open space right of your Active Pokémon.
+  const tilt = el.classList.contains('tilted') && piles;
+  const cx = tilt ? (ar.right + piles.left) / 2 : bench && piles ? (bench.right + piles.left) / 2 : r.right + h;
+  const cy = tilt ? top + h * .38 : bench ? (top + bench.bottom) / 2 : top + h / 2;
+  el.style.left = `${cx - (ch * 63 / 88) / 2}px`;
+  el.style.top = `${cy - ch / 2}px`;
 }
 addEventListener('resize', () => tableCard && placeTableCard(tableCard.el));
 async function onTrainerDone({ p, card }) {
@@ -3238,7 +3247,9 @@ function openPicker({ prompt, slots, picks, pool, noneOk, words = [], done }) {
       const into = /into your hand/.test(t(prompt.text, prompt.params)) && !/ to /.test(what) ? ' to put into your hand' : '';
       return `Choose up to ${slots.length} ${what}${into}.`;
     };
-    const text = slots.length > 1 && allAtOnce ? t(allAtOnce, { ...prompt.params, n: slots.length }) : upTo() || t(prompt.text, prompt.params);
+    // 'searchAny' is a catch-all key ("any card"); the card's own words (Fighting Gong: "a basic Fighting Energy or ...") are exact.
+    const own = prompt.text === 'prompt.q.searchAny' && prompt.en ? prompt.en : null;
+    const text = slots.length > 1 && allAtOnce ? t(allAtOnce, { ...prompt.params, n: slots.length }) : upTo() || own || t(prompt.text, prompt.params);
     const title = t(prompt.title, prompt.params);
     const wordBtn = (o) => `<button class="opt-word" data-word="${esc(o.id)}">${esc(t(o.label.key, o.label.params))}</button>`;
     let root;
@@ -3343,7 +3354,6 @@ let parked = null;
 function parkModal() {
   const body = $('#modal-body');
   if (parked || $('#modal').hidden) return;
-  const deck = $('#you-piles [data-pile="deck"]');
   const frag = document.createDocumentFragment();
   while (body.firstChild) frag.append(body.firstChild);
   parked = { frag, renderer: modalRenderer, cls: body.className };
@@ -3351,23 +3361,17 @@ function parkModal() {
   chip.id = 'parked-chip';
   chip.type = 'button';
   chip.innerHTML = `${icon('layers')} <span>${esc(parked.frag.querySelector('.sa-title')?.textContent || 'Search')}</span><small>Back to search</small>`;
-  // The chip covers the bottom of the Trainer card you played (on the table); with no such card, it sits on your deck.
-  const onCard = tableCard?.el.isConnected ? tableCard.el : null;
-  const r = (onCard || deck)?.getBoundingClientRect();
+  // The chip is a wide bar at the bottom middle of the screen. The Trainer card you played tilts right of your Active.
   chip.onclick = unparkModal;
   document.body.append(chip);
-  if (onCard && r) {
-    chip.classList.add('on-card');
-    chip.style.width = `${r.width}px`;
-    chip.style.left = `${r.left + r.width / 2}px`;
-    chip.style.top = `${r.bottom - chip.offsetHeight / 2}px`;
-  } else if (r) { chip.style.left = `${r.left + r.width / 2}px`; chip.style.top = `${r.top + r.height / 2}px`; }
+  if (tableCard?.el.isConnected) { tableCard.el.classList.add('tilted'); placeTableCard(tableCard.el); }
   parked.chip = chip;
   modalRenderer = null;
   $('#modal').hidden = true;
   body.className = 'dialog';
-  if (r) chip.animate([{ transform: 'translate(-50%,-50%) scale(4)', opacity: 0.2 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }], { duration: 260, easing: 'ease-out' });
+  chip.animate([{ transform: 'translate(-50%, 100%)', opacity: 0 }, { transform: 'translate(-50%, 0)', opacity: 1 }], { duration: 220, easing: 'ease-out' });
 }
+function untiltTableCard() { if (tableCard?.el.classList.contains('tilted') && !searches(tableCard.card)) { tableCard.el.classList.remove('tilted'); placeTableCard(tableCard.el); } }
 function unparkModal() {
   if (!parked) return;
   const body = $('#modal-body');
@@ -3378,10 +3382,11 @@ function unparkModal() {
   modalRenderer = parked.renderer;
   parked.chip.remove();
   parked = null;
+  untiltTableCard();
   $('#modal').hidden = false;
   body.animate([{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 200, easing: 'ease-out' });
 }
-function dropParked() { parked?.chip.remove(); parked = null; }
+function dropParked() { parked?.chip.remove(); parked = null; untiltTableCard(); }
 document.addEventListener('click', (e) => { if (e.target.closest('[data-park]')) parkModal(); });
 
 // ---------------- Prize cards ----------------
