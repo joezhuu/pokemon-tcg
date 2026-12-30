@@ -85,6 +85,10 @@ export class Mon {
     if (this.tools.some((t) => t.card.tool === 'bigCharm')) hp += 30;
     if (this.card.type === 'Grass') hp += 20 * this.energy.filter((en) => en.special === 'growingGrass').length; // Growing Grass Energy
     if (this.name.startsWith("Cynthia's") && this.tools.some((t) => t.card.tool === 'cynthiasPowerWeight')) hp += 70; // Cynthia's Power Weight
+    if (liveGame?.modern) { // Vibrant Dance (Ludicolo): all of its owner's PokAcmon get +40 HP (doesn't stack)
+      const q = liveGame.ownerOf(this);
+      if (q && liveGame.allMons(q).some((x) => x.card.powerKind === 'vibrantDance' && liveGame.powerOn(x))) hp += 40;
+    }
     if (this.card.powerKind === 'craftsmanship' && liveGame?.powerOn(this)) hp += 40 * this.energyTypes.filter((t) => isType(t, 'Fighting')).length; // Craftsmanship
     if (this.card.powerKind === 'tyranicallyGutsy' && this.energy.some((en) => en.special) && liveGame?.powerOn(this)) hp += 150; // Tyrannically Gutsy
     return hp;

@@ -920,6 +920,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         }
         bonus += fx.crescendo.n * a.energyTypes.filter((t) => t === fx.crescendo.type || t.split('|').includes(fx.crescendo.type)).length;
       }
+      if (fx.optionalDiscardHandBonus && p.hand.length &&
+        (await this.yesNo(p, 'prompt.q.discardHandBonus', { c: atk.name, b: fx.optionalDiscardHandBonus }, `Discard your hand (${p.hand.length} cards) for +${fx.optionalDiscardHandBonus} damage?`, p.hand.length <= 2 ? 1 : -1))) {
+        p.discard.push(...p.hand.splice(0)); // Purging Strike
+        bonus += fx.optionalDiscardHandBonus;
+      }
       if (fx.optionalDiscardStadiumBonus && this.stadium &&
         (await this.yesNo(p, 'prompt.q.discardStadiumBonus', { c: atk.name, b: fx.optionalDiscardStadiumBonus }, `Discard the Stadium in play for +${fx.optionalDiscardStadiumBonus} damage?`, 1))) {
         this.players[this.stadium.owner].discard.push(this.stadium.card); this.log('log.stadiumOff', { c: C(this.stadium.card) }); this.stadium = null; // Crushing Press
