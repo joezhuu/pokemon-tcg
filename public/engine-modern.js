@@ -65,6 +65,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (d.card.powerKind === 'bouffer' && this.powerOn(d)) { dmg -= 20; notes.push('reduce'); }
       if (d.card.powerKind === 'bouffer30' && this.powerOn(d)) { dmg -= 30; notes.push('reduce'); } // Bouffalant ex (WHT)
       if (d.card.powerKind === 'thicketBody' && this.powerOn(d)) { dmg -= 30; notes.push('reduce'); }
+      if (d.effects.screech?.turn === this.turn && dmg > 0) dmg += d.effects.screech.n; // Screech: 50 more damage this turn
       if (d.card.powerKind === 'safeguard' && this.powerOn(d) && a?.card.tags?.includes('ex')) { dmg = 0; notes.push('shield'); } // Safeguard (Sylveon PRE)
       if (d.card.powerKind === 'cornerstoneStance' && this.powerOn(d) && a?.card.power?.ability) { dmg = 0; notes.push('shield'); } // Cornerstone Stance
       if (d.card.powerKind === 'rockArmor' && this.powerOn(d) && d.energy.length) { dmg -= 30; notes.push('reduce'); } // Regirock (JTG): only with Energy attached
@@ -1104,6 +1105,12 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           if (!en) break;
           await this.attachHandCard(p, en, a);
         }
+      }
+      if (fx.noEnergyNext && d && o.active === d && !this.effectsBlocked(d)) { d.effects.noEnergy = { expires: this.turn + 1 }; this.log('log.noEnergy', { m: d.name }, 'status'); } // Corrosive Shards
+      if (fx.screech && d && o.active === d && !this.effectsBlocked(d)) { d.effects.screech = { n: fx.screech, turn: this.turn + 2 }; this.log('log.screech', { m: d.name, n: fx.screech }, 'status'); } // Screech
+      if (fx.dmgEachOppExV) { // Sonic Peridot: each of the opponent's Pokémon ex and Pokémon V (no Weakness or Resistance)
+        const hits = this.allMons(o).filter((x) => x.card.tags?.includes('ex') || x.card.tags?.includes('V'));
+        if (hits.length) { await this.spread(a, hits.map((x) => [x, fx.dmgEachOppExV])); this.log('log.benchSnipe', { n: fx.dmgEachOppExV, list: names(hits) }, 'dmg'); }
       }
       if (fx.countersEachOpp) { // Painful Memories: damage counters on each of the opponent's Pokémon
         const hits = this.allMons(o).filter((x) => !this.effectsBlocked(x));

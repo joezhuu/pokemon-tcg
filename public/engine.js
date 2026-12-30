@@ -847,6 +847,7 @@ export class Game {
       if (fx.needsBenchNames && me && !fx.needsBenchNames.every((nm) => me.bench.some((x) => x.name === nm))) return [0, 0];
       if (fx.plusOppCountersAll && foe) base += fx.plusOppCountersAll * this.allMons(foe).reduce((t, x) => t + x.counters, 0); // Neurokinesis
       if (fx.bonusIfDefStatus && d.status[fx.bonusIfDefStatus.s]) base += fx.bonusIfDefStatus.n; // Mental Crush
+      if (fx.bonusIfBenchType && me?.bench.some((x) => x.card.type === fx.bonusIfBenchType.type)) base += fx.bonusIfBenchType.n; // Drill Smash
       if (fx.bonusIfMorePrizes && me && foe && me.prizes.length > foe.prizes.length) base += fx.bonusIfMorePrizes; // Prize Count
       if (fx.bonusIfBenchTera && me?.bench.some((x) => x.card.tera)) base += fx.bonusIfBenchTera; // Shining Blaze
       if (fx.timesOwnBench && me) base = fx.timesOwnBench * me.bench.length; // Unified Beatdown

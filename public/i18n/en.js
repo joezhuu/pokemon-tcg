@@ -324,6 +324,7 @@ export const STRINGS = {
   'act.t.zinniasTrust': "Play Zinnia's Trust",
   'prompt.q.ogresMaskFrom': "{c}: which Ogerpon ex in play is swapped?",
   'log.ogresMask': '{P}: {a} was swapped with {b} from the discard pile.',
+  'log.screech': "{m} takes {n} more damage from attacks during the attacker's next turn.",
   'log.benchToHp': 'Damage counters on {list} until each has {n} HP left.',
   'coin.o.extraPrize': 'Take 1 more Prize card',
   'log.frigidFangs': "{P}: Pokémon with 2 or less Energy attached can't attack during this player's next turn.",
