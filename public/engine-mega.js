@@ -107,6 +107,14 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       if (tool(d, 'punkHelmet') && d.card.type === 'Darkness') n += 40;
       if (d.card.powerKind === 'automatedCombat') n += 30;
       n += 20 * d.energy.filter((en) => en.special === 'spiky').length; // Spiky Energy
+      if (tool(d, 'luckyHelmet')) this.plog(q, 'log.t.drewN', { n: this.draw(q, 2) }); // Lucky Helmet
+      const ao = this.ownerOf(attacker);
+      if (tool(d, 'handheldFan') && ao && attacker.energy.length && ao.bench.length) { // Handheld Fan: an Energy from the attacker to one of its Benched Pokémon
+        const en = await this.pickCard(q, 'discard', attacker.energy, 'prompt.q.oppEnergyDiscard', { c: 'Handheld Fan' }, "Which Energy moves off the Attacking Pokémon?", { unique: false, ai: (y) => (y.special ? 2 : 1) });
+        const to = await this.pickMon(q, 'attachTo', ao.bench, 'prompt.q.attachTo', { c: 'Handheld Fan' }, 'Move it to which of their Benched Pokémon?', (x) => -x.card.attacks.length - (x.card.prizes || 1));
+        to.energy.push(...attacker.energy.splice(attacker.energy.indexOf(en), 1));
+        this.log('log.energyMoved', { a: attacker.name, b: to.name, t: { $type: en.energyType } });
+      }
       const bomb = d.tools.find((t) => t.card.tool === 'deluxeBomb'); // Deluxe Bomb: 12 damage counters, then it is discarded
       if (bomb) { n += 120; d.tools.splice(d.tools.indexOf(bomb), 1); q.discard.push(bomb.card); this.log('log.toolOff', { m: d.name, c: C(bomb.card) }, 'status'); }
       if (d.card.powerKind === 'pummelingPayback' && this.powerOn(d)) n += 20 * d.energyTypes.filter((t) => t === 'Metal').length; // Pummeling Payback (Orthworm ex)
@@ -530,6 +538,12 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'fightingGong': if (deckHas((x) => ofType('Fighting')(x) || (isBasic(x) && x.type === 'Fighting')) && once('gong')) T('fightingGong', {}, 'take a basic Fighting Energy or a Basic Fighting Pokémon from your deck.'); break;
         case 'lilliesDetermination': if (once('lillie')) T('lilliesDetermination', {}, `shuffle your hand into your deck and draw ${p.prizes.length === 6 ? 8 : 6} cards.`); break;
         case 'megaSignal': if (deckHas((x) => isMega(x)) && once('msig')) T('megaSignal', {}, 'take a Mega Evolution Pokémon ex from your deck.'); break;
+        case 'hassel': if (this.koLastTurn(p) && p.deck.length && once('hassel')) T('hassel', {}, 'look at the top 8 cards of your deck and take up to 3 of them.'); break;
+        case 'hyperAroma': if (deckHas((x) => x.kind === 'pokemon' && x.stage === 1) && once('aroma')) T('hyperAroma', {}, 'take up to 3 Stage 1 Pokémon from your deck.'); break;
+        case 'lanasAid': if (p.discard.some((x) => (x.kind === 'pokemon' && !x.ruleBox) || basicEnergy(x)) && once('lana')) T('lanasAid', {}, 'put up to 3 Pokémon without a Rule Box and Basic Energy from your discard pile into your hand.'); break;
+        case 'loveBall': if (deckHas((x) => x.kind === 'pokemon' && this.allMons(o).some((y) => y.name === x.name)) && once('loveball')) T('loveBall', {}, "take a Pokémon with the same name as one of the opponent's Pokémon in play."); break;
+        case 'lucian': if (once('lucian')) T('lucian', {}, 'each player puts their hand on the bottom of their deck and flips: heads draw 6, tails draw 3.'); break;
+        case 'perrin': if (p.hand.some((x) => x.kind === 'pokemon') && once('perrin')) T('perrin', {}, 'put up to 2 Pokémon from your hand into your deck, then take that many Pokémon from your deck.'); break;
         case 'caretaker': if (p.deck.length && once('caretaker')) T('caretaker', {}, 'draw 2 cards (with Community Center in play, this card goes back into your deck).'); break;
         case 'accompanyingFlute': if (o.deck.length && o.bench.length < MAX_BENCH && once('flute')) T('accompanyingFlute', {}, "look at the top 5 cards of the opponent's deck and put Basic Pokémon from them onto their Bench."); break;
         case 'enhancedHammer': if (this.allMons(o).some((x) => x.energy.some((en) => en.special)) && once('ehammer')) T('enhancedHammer', {}, "discard a Special Energy from one of the opponent's Pokémon."); break;
@@ -1013,6 +1027,43 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'tastyRiceBall': {
           const n = 30 * (1 + p.discard.filter((x) => x !== c && x.name === c.name).length); // the other Tasty Rice Balls in the discard pile
           L('heal', { m: p.active.name, n: await this.heal(p.active, n) });
+          break;
+        }
+        case 'hassel': {
+          const top = p.deck.splice(-8);
+          let n = 0;
+          for (let k = 0; k < 3 && top.length; k++) {
+            const x = await this.pickCard(p, 'search', top, 'prompt.q.searchAny', { c: C(c) }, 'Choose a card to put into your hand.', { look: top, of: 3, none: k > 0, unique: false, ai: (y) => (y.ttype === 'supporter' ? 3 : y.kind === 'pokemon' && y.stage > 0 ? 2 : 1) });
+            if (!x) break;
+            p.hand.push(...top.splice(top.indexOf(x), 1)); n++;
+          }
+          p.deck.push(...top); shuffle(p.deck); L('drew', { n });
+          break;
+        }
+        case 'hyperAroma': {
+          let n = 0;
+          for (let k = 0; k < 3; k++) { const x = await take((y) => y.kind === 'pokemon' && y.stage === 1, 'prompt.q.searchPokemon', 'Choose a Stage 1 Pokémon.', { none: k > 0 }); if (!x) break; n++; }
+          shuffle(p.deck); L('drew', { n });
+          break;
+        }
+        case 'lanasAid': { const n = await fromDiscard((y) => (y.kind === 'pokemon' && !y.ruleBox) || basicEnergy(y), 3, 'prompt.q.fromDiscard'); L('drew', { n }); break; }
+        case 'loveBall': { const x = await take((y) => y.kind === 'pokemon' && this.allMons(o).some((z) => z.name === y.name), 'prompt.q.searchPokemon', "Choose a Pokémon with the same name as one of the opponent's."); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
+        case 'lucian': {
+          let any = false;
+          for (const q of [p, o]) if (q.hand.length) { any = true; shuffle(q.hand); q.deck.unshift(...q.hand.splice(0)); }
+          if (any) for (const q of [p, o]) { const heads = await this.flip('trainer', { c: C(c) }, [{ key: 'coin.o.draw', params: { n: 6 } }, { key: 'coin.o.draw', params: { n: 3 } }]); this.plog(q, 'log.t.newHand', { n: this.draw(q, heads ? 6 : 3) }); }
+          break;
+        }
+        case 'perrin': {
+          let n = 0;
+          for (let k = 0; k < 2; k++) {
+            const x = await this.pickCard(p, 'discard', p.hand.filter((y) => y.kind === 'pokemon'), 'prompt.q.perrin', { c: C(c) }, 'Choose a Pokémon from your hand to put into your deck.', { of: 2, none: k > 0, unique: false, ai: (y) => -y.stage });
+            if (!x) break;
+            p.deck.push(this.takeFromHand(p, x)); n++;
+          }
+          let got = 0;
+          for (let k = 0; k < n; k++) { const x = await take((y) => y.kind === 'pokemon', 'prompt.q.searchPokemon', 'Choose a Pokémon.', { none: k > 0 }); if (!x) break; got++; }
+          shuffle(p.deck); L('drew', { n: got });
           break;
         }
         case 'caretaker': { // Draw 2; with Community Center in play, this Caretaker goes into the deck
