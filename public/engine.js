@@ -83,6 +83,7 @@ export class Mon {
     if (this.card.tags?.includes('Ancient') && this.tools.some((t) => t.card.tool === 'ancientBooster')) hp += 60;
     if (this.card.stage === 2 && liveGame?.stadiumIs('gravityMountain')) hp -= 30;
     if (this.tools.some((t) => t.card.tool === 'bigCharm')) hp += 30;
+    if (this.tools.some((t) => t.card.tool === 'herosCape')) hp += 100; // Hero's Cape
     if (liveGame?.modern && this.card.stage === 0 && liveGame.stadiumIs('livelyStadium')) hp += 30; // Lively Stadium
     if (this.card.type === 'Grass') hp += 20 * this.energy.filter((en) => en.special === 'growingGrass').length; // Growing Grass Energy
     if (this.name.startsWith("Cynthia's") && this.tools.some((t) => t.card.tool === 'cynthiasPowerWeight')) hp += 70; // Cynthia's Power Weight
@@ -1216,6 +1217,7 @@ export class Game {
         (p.flags.played ||= []).push(act.card.name); // e.g. Vise Wave: "if you played Nessa from your hand during this turn"
         await this.playTrainer(p, act);
         await this.hooks.onTrainerDone?.({ p: p.idx, card: act.card });
+        if (p.flags.trainerEndsTurn) { delete p.flags.trainerEndsTurn; this.plog(p, 'log.t.turnEnds', { c: C(act.card) }); return true; } // Boxed Order: "Your turn ends."
         break;
       case 'retreat': {
         const a = p.active;

@@ -66,6 +66,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (d.card.powerKind === 'bouffer' && this.powerOn(d)) { dmg -= 20; notes.push('reduce'); }
       if (d.card.powerKind === 'bouffer30' && this.powerOn(d)) { dmg -= 30; notes.push('reduce'); } // Bouffalant ex (WHT)
       if (d.card.powerKind === 'thicketBody' && this.powerOn(d)) { dmg -= 30; notes.push('reduce'); }
+      if (this.stadiumIs('fullMetalLab') && d.card.type === 'Metal' && a && this.ownerOf(a) !== this.ownerOf(d)) { dmg -= 30; notes.push('reduce'); } // Full Metal Lab
       if (d.effects.screech?.turn === this.turn && dmg > 0) dmg += d.effects.screech.n; // Screech: 50 more damage this turn
       if (this.stadiumIs('neutralizationZone') && !d.card.ruleBox && (a?.card.tags?.includes('ex') || a?.card.tags?.includes('V'))) { dmg = 0; notes.push('shield'); } // Neutralization Zone
       if (d.card.powerKind === 'safeguard' && this.powerOn(d) && a?.card.tags?.includes('ex')) { dmg = 0; notes.push('shield'); } // Safeguard (Sylveon PRE)
@@ -1800,6 +1801,14 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
 
     // When a Pokémon is Knocked Out by an attack: Electrical Grounding.
     async modernOnKO(q, m) {
+      if (this.koBy && this.ownerOf(this.koBy) !== q && q.active === m && tool(m, 'heavyBaton') && this.retreatCost(q, m) === 4 && q.bench.length) { // Heavy Baton: up to 3 Basic Energy to the Bench
+        for (const en of m.energy.filter(basicEnergy).slice(0, 3)) {
+          const t = await this.pickMonOrNone(q, 'attachTo', q.bench, 'prompt.q.attachTo', { c: 'Heavy Baton' }, `Move ${en.name} to which Benched Pokémon?`, (x) => 5 - x.energy.length);
+          if (!t) break;
+          t.energy.push(...m.energy.splice(m.energy.indexOf(en), 1));
+          this.log('log.energyMoved', { a: m.name, b: t.name, t: { $type: en.energyType } });
+        }
+      }
       if (this.koBy && this.ownerOf(this.koBy) !== q && tool(m, 'amuletOfHope') && q.deck.length) { // Amulet of Hope: up to 3 cards from the deck into the hand
         let n = 0;
         for (let k = 0; k < 3 && q.deck.length; k++) {

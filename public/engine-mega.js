@@ -551,6 +551,11 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'accompanyingFlute': if (o.deck.length && o.bench.length < MAX_BENCH && once('flute')) T('accompanyingFlute', {}, "look at the top 5 cards of the opponent's deck and put Basic Pokémon from them onto their Bench."); break;
         case 'enhancedHammer': if (this.allMons(o).some((x) => x.energy.some((en) => en.special)) && once('ehammer')) T('enhancedHammer', {}, "discard a Special Energy from one of the opponent's Pokémon."); break;
         case 'pokeVitalA': for (const m of mons) if (m.damage && once('vital' + m.id)) T('pokeVitalA', { m: m.name }, `heal 150 damage from ${monEn(m)}.`, { target: m }); break;
+        case 'awakeningDrum': if (p.deck.length && mons.some((x) => x.card.tags?.includes('Ancient')) && once('adrum')) T('awakeningDrum', {}, 'draw a card for each of your Ancient Pokémon in play.'); break;
+        case 'biancasDevotion': for (const m of mons) if (m.damage && m.hpLeft <= 30 && once('bianca' + m.id)) T('biancasDevotion', { m: m.name }, `heal all damage from ${monEn(m)}.`, { target: m }); break;
+        case 'boxedOrder': if (deckHas((x) => x.ttype === 'item') && once('boxed')) T('boxedOrder', {}, 'take up to 2 Item cards from your deck. Your turn ends.'); break;
+        case 'handTrimmer': if ((o.hand.length > 5 || p.hand.length > 6) && once('trimmer')) T('handTrimmer', {}, 'each player discards down to 5 cards in hand (the opponent first).'); break;
+        case 'masterBall': if (deckHas((x) => x.kind === 'pokemon') && once('mball')) T('masterBall', {}, 'take a Pokémon from your deck.'); break;
         case 'xerosicsMachinations': if (o.hand.length > 3 && once('xerosic')) T('xerosicsMachinations', {}, 'the opponent discards cards from their hand until they have 3.'); break;
         case 'cassiopeia': if (others === 0 && p.deck.length && once('cassiopeia')) T('cassiopeia', {}, 'take up to 2 cards of your choice from your deck (only as the last card in your hand).'); break;
         case 'colresssTenacity': if (deckHas((x) => x.ttype === 'stadium' || x.kind === 'energy') && once('colress')) T('colresssTenacity', {}, 'take a Stadium card and an Energy card from your deck.'); break;
@@ -683,6 +688,22 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'lilliesDetermination': { const n = p.prizes.length === 6 ? 8 : 6; this.shuffleHandIn(p); L('drew', { n: this.draw(p, n) }); break; }
         case 'megaSignal': { const x = await take((y) => isMega(y), 'prompt.q.searchPokemon', 'Choose a Mega Evolution Pokémon ex.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
         case 'pokeVitalA': await this.heal(m, 150); break;
+        case 'awakeningDrum': L('drew', { n: this.draw(p, this.allMons(p).filter((x) => x.card.tags?.includes('Ancient')).length) }); break;
+        case 'biancasDevotion': await this.heal(m, m.damage); break;
+        case 'boxedOrder': { // up to 2 Items, then the turn ends
+          let n = 0;
+          for (let k = 0; k < 2; k++) { const x = await take((y) => y.ttype === 'item', 'prompt.q.searchAny', 'Choose an Item card.', { none: k > 0, ai: () => 1 }); if (!x) break; n++; }
+          shuffle(p.deck); L('drew', { n });
+          p.flags.trainerEndsTurn = true;
+          break;
+        }
+        case 'handTrimmer': // the opponent discards first
+          for (const q of [o, p]) while (q.hand.length > 5) {
+            const x = await this.pickCard(q, 'discard', q.hand, 'prompt.q.xerosic', { c: C(c) }, 'Choose a card from your hand to discard.', { unique: false, ai: (y) => (y.kind === 'energy' ? 2 : y.kind === 'pokemon' && y.stage === 0 ? 1 : y.ttype === 'supporter' ? -2 : 0) });
+            q.discard.push(...q.hand.splice(q.hand.indexOf(x), 1)); this.plog(q, 'log.randomDiscard', { c: C(x) });
+          }
+          break;
+        case 'masterBall': { const x = await take((y) => y.kind === 'pokemon', 'prompt.q.searchPokemon', 'Choose a Pokémon.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
         case 'xerosicsMachinations': {
           while (o.hand.length > 3) {
             const x = await this.pickCard(o, 'discard', o.hand, 'prompt.q.xerosic', { c: C(c) }, 'Choose a card from your hand to discard.', { unique: false, ai: (y) => (y.kind === 'energy' ? 2 : y.kind === 'pokemon' && y.stage === 0 ? 1 : y.ttype === 'supporter' ? -2 : 0) });
