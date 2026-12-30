@@ -384,45 +384,29 @@
     }
 
     // ---------------- import / edit (one editor for both)
-    function openEditor(deck) {
-      const isEdit = !!deck;
-      openModal(`<h2>${isEdit ? 'Edit deck' : 'Import a deck'}</h2>
-        <label>Deck name<input id="e-name" maxlength="40" value="${esc(deck?.name || '')}"></label>
+    // Import: paste a deck list. Import checks it and shows what is wrong, or opens the deck builder with the cards chosen.
+    function openEditor() {
+      openModal(`<h2>Import a deck</h2>
         <label>Deck list (PTCG Live format, e.g. <code>4 Dragapult ex TWM 130</code>)
-          <textarea id="e-text" rows="12">${esc(deck?.list || '')}</textarea></label>
+          <textarea id="e-text" rows="12"></textarea></label>
         <div id="e-result" class="msg"></div>
-        <div class="row"><button id="e-cancel">Cancel</button><button id="e-check">Check</button><button class="primary" id="e-save" disabled>Save deck</button></div>`,
+        <div class="row"><button id="e-cancel">Cancel</button><button class="primary" id="e-import">Import</button></div>`,
       () => {
         const out = document.getElementById('e-result');
-        const save = document.getElementById('e-save');
-        let checked = null;
-        const text = () => document.getElementById('e-text').value;
         document.getElementById('e-cancel').onclick = closeModal;
-        document.getElementById('e-text').oninput = () => { checked = null; save.disabled = true; };
-        document.getElementById('e-check').onclick = async () => {
+        document.getElementById('e-import').onclick = async () => {
+          const text = document.getElementById('e-text').value;
+          if (!text.trim()) { out.className = 'msg bad'; out.textContent = 'Paste a deck list first.'; return; }
           out.className = 'msg';
-          out.textContent = 'Checking…';
-          const r = await (await fetch('/api/decks/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text() }) })).json();
+          out.textContent = 'Checking.';
+          const r = await (await fetch('/api/decks/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })).json();
           const total = r.found.reduce((a, f) => a + f.count, 0);
-          const bad = r.missing.length || r.problems.length;
-          out.className = 'msg ' + (bad ? 'bad' : 'good');
-          out.innerHTML = `${total} cards found${bad ? '' : ', ready to save'}.`
+          if (!r.missing.length && !r.problems.length) { openBuilder({ list: text, name: '', coverIds: [] }); return; }
+          out.className = 'msg bad';
+          out.innerHTML = `${total} cards found.`
             + (r.missing.length ? `<br>Not supported yet: ${esc(r.missing.map((m) => m.count + ' ' + m.name).join(', '))}` : '')
             + r.problems.map((p) => `<br>${esc(p)}`).join('')
             + r.notes.map((p) => `<br>${esc(p)}`).join('');
-          checked = bad ? null : text();
-          save.disabled = !checked;
-        };
-        save.onclick = async () => {
-          const name = document.getElementById('e-name').value.trim();
-          if (!name || !checked) { out.className = 'msg bad'; out.textContent = 'Give the deck a name and check the list first.'; return; }
-          const res = isEdit
-            ? await fetch('/api/decks/' + deck.key, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, text: checked }) })
-            : await fetch('/api/decks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, text: checked }) });
-          const r = await res.json();
-          if (!res.ok) { out.className = 'msg bad'; out.textContent = r.error || 'Could not save.'; return; }
-          closeModal();
-          load();
         };
       });
     }
