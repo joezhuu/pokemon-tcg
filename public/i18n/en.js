@@ -307,6 +307,7 @@ export const STRINGS = {
   'reason.prizes': '{P}: took every Prize card.',
   'reason.victorySymbol': '{P}: used Victory Symbol with exactly 1 Prize card left.',
   'log.shuffledFromHand': '{P}: shuffled {n} cards from the hand into the deck.',
+  'log.briar': "{P}: this turn, a Tera Pokémon that Knocks Out the opponent's Active Pokémon takes 1 more Prize card.",
   'log.amarys': '{P}: Amarys, discarded the hand ({n} cards) at the end of the turn.',
   'log.shield.basicNonC': "{m}: no damage from Basic non-Colorless Pokémon during the opponent's next turn.",
   'coin.o.removeEnergy': 'Discard an Energy',

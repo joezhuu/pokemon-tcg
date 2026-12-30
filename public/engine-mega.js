@@ -51,6 +51,8 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
     },
     // Special Energy that may only stay on certain Pokémon (Team Rocket's Energy) is discarded anywhere else.
     checkEnergyRules() {
+      // Festival Grounds: a Pokémon with any Energy attached recovers from all Special Conditions.
+      if (this.stadiumIs('festivalGrounds')) for (const q of this.players) for (const m of this.allMons(q)) if (m.energy.length && m.conditions().length) { m.status = {}; this.log('log.cured', { m: m.name }, 'heal'); }
       for (const q of this.players) for (const m of this.allMons(q)) {
         // Rapid/Single/Fusion Strike Energy: only on their own kind of Pokémon.
         const bad = m.energy.filter((en) => (en.special === 'teamRocket' && !m.name.startsWith("Team Rocket's")) || (en.needsTag && !m.card.tags?.includes(en.needsTag)));
@@ -66,7 +68,8 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       return !!q && q.active === m && this.allMons(this.opp(q)).some((x) => x.card.powerKind === 'lifeLocked' && this.powerOn(x));
     },
     statusImmune(m) {
-      return this.modern && (m.card.fossil || (tool(m, 'ancientBooster') && tagged(m.card, 'Ancient')) || // Antique Fossils
+      return this.modern && ((this.stadiumIs('festivalGrounds') && m.energy.length) || // Festival Grounds
+        m.card.fossil || (tool(m, 'ancientBooster') && tagged(m.card, 'Ancient')) || // Antique Fossils
         (m.card.type === 'Water' && m.energy.some((en) => en.special === 'bubblyWater'))); // Bubbly Water Energy
     },
 
@@ -76,6 +79,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       const by = this.koBy;
       if (by && isEx(by.card) && m.card.type === 'Darkness' && this.allMons(q).some((x) => x.card.powerKind === 'shadowyConcealment')) n = Math.max(0, n - 1);
       if (by && m.card.type === 'Colorless' && this.stadiumIs('legendarySummit')) n = Math.max(0, n - 1); // Legendary Summit: KO by an attack
+      if (by && by.card.tera && q.active === m && this.ownerOf(by) !== q && this.ownerOf(by)?.flags.briar) n += 1; // Briar
       if (by && tool(m, 'lilliesPearl') && m.name.startsWith("Lillie's") && this.ownerOf(by) !== q) n = Math.max(0, n - 1); // Lillie's Pearl
       if (by && isEx(by.card) && m.card.powerKind === 'fragileHusk' && this.powerOn(m)) return 0; // Fragile Husk
       if (by && by.card.powerKind === 'greedyEater' && this.powerOn(by) && m.card.stage === 0 && this.ownerOf(by) !== q) n += 1; // Greedy Eater
@@ -458,6 +462,12 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         case 'fightingGong': if (deckHas((x) => ofType('Fighting')(x) || (isBasic(x) && x.type === 'Fighting')) && once('gong')) T('fightingGong', {}, 'take a basic Fighting Energy or a Basic Fighting Pokémon from your deck.'); break;
         case 'lilliesDetermination': if (once('lillie')) T('lilliesDetermination', {}, `shuffle your hand into your deck and draw ${p.prizes.length === 6 ? 8 : 6} cards.`); break;
         case 'megaSignal': if (deckHas((x) => isMega(x)) && once('msig')) T('megaSignal', {}, 'take a Mega Evolution Pokémon ex from your deck.'); break;
+        case 'briar': if (o.prizes.length === 2 && !p.flags.briar && once('briar')) T('briar', {}, "this turn, a Knock Out of the opponent's Active by your Tera Pokémon's attack gives 1 more Prize card."); break;
+        case 'bugCatchingSet': if (p.deck.length && once('bugset')) T('bugCatchingSet', {}, 'look at the top 7 cards of your deck and take up to 2 Grass Pokémon or Basic Grass Energy.'); break;
+        case 'carmine': if (once('carmine')) T('carmine', {}, 'discard your hand and draw 5 cards.'); break;
+        case 'crispin': if (deckHas(basicEnergy) && once('crispin')) T('crispin', {}, 'take 2 Basic Energy of different types from your deck: one into your hand, one attached to one of your Pokémon.'); break;
+        case 'friendsInPaldea': if (p.deck.length && once('paldea')) T('friendsInPaldea', {}, 'draw 3 cards.'); break;
+        case 'glassTrumpet': if (mons.some((x) => x.card.tera) && p.bench.some((x) => x.card.type === 'Colorless') && p.discard.some(basicEnergy) && once('trumpet')) T('glassTrumpet', {}, 'attach a Basic Energy from your discard pile to each of up to 2 of your Benched Colorless Pokémon.'); break;
         case 'amarys': if (p.deck.length && once('amarys')) T('amarys', {}, 'draw 4 cards; at the end of this turn, if you have 5 or more cards in your hand, discard your hand.'); break;
         case 'nsPPUp': if (p.bench.some((x) => x.name.startsWith("N's")) && p.discard.some(basicEnergy) && once('ppup')) T('nsPPUp', {}, "attach a Basic Energy from your discard pile to one of your Benched N's Pokémon."); break;
         case 'redeemableTicket': if (p.prizes.length && p.deck.length >= p.prizes.length && once('ticket')) T('redeemableTicket', {}, 'put your Prize cards on the bottom of your deck and take new ones from the top.'); break;
@@ -547,6 +557,49 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         case 'fightingGong': { const x = await take((y) => ofType('Fighting')(y) || (isBasic(y) && y.type === 'Fighting'), 'prompt.q.searchAny', 'Choose a basic Fighting Energy or Basic Fighting Pokémon.', { ai: (y) => (y.kind === 'pokemon' ? 2 : 1) }); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
         case 'lilliesDetermination': { const n = p.prizes.length === 6 ? 8 : 6; this.shuffleHandIn(p); L('drew', { n: this.draw(p, n) }); break; }
         case 'megaSignal': { const x = await take((y) => isMega(y), 'prompt.q.searchPokemon', 'Choose a Mega Evolution Pokémon ex.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
+        case 'briar': p.flags.briar = true; this.plog(p, 'log.briar', {}); break;
+        case 'bugCatchingSet': {
+          const top = p.deck.splice(-7);
+          const ok = (y) => (y.kind === 'pokemon' && y.type === 'Grass') || (basicEnergy(y) && y.energyType === 'Grass');
+          let n = 0;
+          for (let k = 0; k < 2; k++) {
+            const x = await this.pickCard(p, 'search', top.filter(ok), 'prompt.q.searchAny', { c: C(c) }, 'Choose a Grass Pokémon or Basic Grass Energy to put into your hand.', { look: top, of: 2, none: true, unique: false, ai: (y) => (y.kind === 'pokemon' ? 2 : 1) });
+            if (!x) break;
+            p.hand.push(...top.splice(top.indexOf(x), 1)); n++;
+          }
+          p.deck.push(...top); shuffle(p.deck);
+          L('drew', { n });
+          break;
+        }
+        case 'carmine': p.discard.push(...p.hand.splice(0)); L('drew', { n: this.draw(p, 5) }); break;
+        case 'crispin': {
+          const first = await this.pickCard(p, 'search', p.deck.filter(basicEnergy), 'prompt.q.searchEnergy', { c: C(c) }, 'Choose a Basic Energy for your hand.', { of: 2, ai: () => 1 });
+          if (first) {
+            p.hand.push(this.searchDeck(p, first));
+            const second = await this.pickCard(p, 'search', p.deck.filter((y) => basicEnergy(y) && y.energyType !== first.energyType), 'prompt.q.searchEnergy', { c: C(c) }, 'Choose a Basic Energy of another type to attach.', { none: true, ai: () => 1 });
+            if (second) {
+              const t = await this.pickMon(p, 'attachTo', this.allMons(p), 'prompt.q.attachTo', { c: C(c) }, `Attach ${second.name} to which Pokémon?`, (x) => (x === p.active ? 2 : 0) + (x.card.attacks?.some((a) => a.cost.includes(second.energyType)) ? 2 : 0));
+              await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: second });
+              t.energy.push(this.searchDeck(p, second));
+              this.plog(p, 'log.energy', { c: C(second), m: t.name });
+            }
+          }
+          shuffle(p.deck);
+          break;
+        }
+        case 'friendsInPaldea': L('drew', { n: this.draw(p, 3) }); break;
+        case 'glassTrumpet': {
+          const used = [];
+          for (let k = 0; k < 2 && p.discard.some(basicEnergy); k++) {
+            const pool = p.bench.filter((x) => x.card.type === 'Colorless' && !used.includes(x));
+            if (!pool.length) break;
+            const t = await this.pickMonOrNone(p, 'attachTo', pool, 'prompt.q.attachTo', { c: C(c) }, 'Attach a Basic Energy from your discard pile to which Benched Colorless Pokémon?', (x) => 5 - x.energy.length);
+            if (!t) break;
+            used.push(t);
+            await this.attachFromDiscard(p, [t], 1, basicEnergy, c.name);
+          }
+          break;
+        }
         case 'amarys': p.flags.amarys = true; L('drew', { n: this.draw(p, 4) }); break;
         case 'nsPPUp': await this.attachFromDiscard(p, p.bench.filter((x) => x.name.startsWith("N's")), 1, basicEnergy, c.name); break;
         case 'redeemableTicket': { // the Prize cards go to the bottom of the deck, the same number come off the top

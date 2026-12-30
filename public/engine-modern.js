@@ -54,6 +54,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (tool(a, 'defianceBand') && o && q.prizes.length > o.prizes.length) n += 30;
       if (q && a.card.stage === 0 && a.card.type === 'Lightning' && this.allMons(q).some((x) => x.card.powerKind === 'transistor' && this.powerOn(x))) n += 30;
       if (q?.flags.blackBelt && d?.card.tags?.includes('ex') && o?.active === d) n += 40; // Black Belt's Training
+      if (tool(a, 'bindingMochi') && a.status.poisoned) n += 40; // Binding Mochi
       if (a.card.powerKind === 'adrenaPower' && this.powerOn(a) && a.energyTypes.some((t) => t === 'Darkness' || t === 'Any')) n += 100; // Adrena-Power (Okidogi)
       return n + this.megaAttackBonus(a, q);
     },
@@ -81,7 +82,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (tt === 'supporter') {
         if (p.flags.supporter) return;
         const firstTurn = this.turn === 1;
-        if (firstTurn && c.tkind !== 'trProton') return; // the player who goes first can't play a Supporter on their first turn
+        if (firstTurn && c.tkind !== 'trProton' && c.tkind !== 'carmine') return; // Carmine: allowed on the first player's first turn // the player who goes first can't play a Supporter on their first turn
       }
       if (tt === 'stadium' && (p.flags.stadiumPlayed || this.stadium?.card.name === c.name || p.until.noSpecialStadium === this.turn)) return; // Shadow Mist
       if ((tt === 'item' || tt === 'tool') && o.active?.card.powerKind === 'oceanicCurse' && this.powerOn(o.active)) return; // Oceanic Curse (Jellicent ex)
