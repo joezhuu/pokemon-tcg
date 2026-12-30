@@ -835,7 +835,8 @@ export class Game {
     // Cinnabar City Gym: Water Pokémon ignore the Weakness of Blaine's Pokémon. Pewter City Gym: Brock's Pokémon ignore Resistance.
     const noWeak = this.stadiumIs('cinnabar') && attacker.card.type === 'Water' && defender.name.includes('Blaine');
     const weak = this.modern && !ignoreDef ? this.weaknessOf(defender) : defender.card.weakness;
-    const isT = (t) => t && (t === attacker.card.type || (this.modern && attacker.card.powerKind === 'doubleType' && attacker.card.types?.includes(t) && this.powerOn(attacker))); // Double Type (Scovillain ex)
+    const isT = (t) => t && (t === attacker.card.type || (this.modern && attacker.card.powerKind === 'doubleType' && attacker.card.types?.includes(t) && this.powerOn(attacker)) || // Double Type (Scovillain ex)
+      (this.modern && attacker.card.powerKind === 'dualCore' && (t === 'Fighting' || t === 'Metal') && attacker.tools.some((x) => x.card.tool === 'futureBooster') && this.powerOn(attacker))); // Dual Core (Iron Treads)
     if (d > 0 && isT(weak) && !noWeak && !noWeakness) { d *= 2; notes.push('weakness'); }
     const resOff = noRes || (this.stadiumIs('pewter') && attacker.name.includes('Brock'));
     if (d > 0 && isT(defender.card.resistance) && !resOff) { d = Math.max(0, d - 30); notes.push('resistance'); }
@@ -1195,6 +1196,11 @@ export class Game {
         this.learn('energy');
         const c = act.card, m = act.target;
         if (this.modern) await this.swshAttached(p, c, m);
+        if (this.modern) { // Gnawing Curse (the opponent's Gengar ex): 2 damage counters on that Pokémon for each Energy card attached from the hand
+          const curse = this.allMons(this.opp(p)).filter((x) => x.card.powerKind === 'gnawingCurse' && this.powerOn(x)).length;
+          const k = [act.card, act.card2].filter(Boolean).length;
+          if (curse && this.allMons(p).includes(m)) { await this.spread(null, [[m, 20 * curse * k]], { counters: true }); this.log('log.counters', { n: 2 * curse * k, list: m.name }, 'dmg'); }
+        }
         if (c.special === 'potion') await this.heal(m, 10);
         if (c.special === 'enriching') this.plog(p, 'log.t.drewN', { n: this.draw(p, 4) }); // Enriching Energy: attached from the hand, draw 4
         if (c.special === 'fullHeal' && m.conditions().length) { m.status = {}; this.log('log.cured', { m: m.name }, 'heal'); }

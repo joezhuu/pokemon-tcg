@@ -119,6 +119,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       }
       const bomb = d.tools.find((t) => t.card.tool === 'deluxeBomb'); // Deluxe Bomb: 12 damage counters, then it is discarded
       if (bomb) { n += 120; d.tools.splice(d.tools.indexOf(bomb), 1); q.discard.push(bomb.card); this.log('log.toolOff', { m: d.name, c: C(bomb.card) }, 'status'); }
+      if (d.effects.repulsor) n += 80; // Repulsor Axe (Iron Boulder ex): 8 damage counters on the Attacking Pokémon
       if (d.card.powerKind === 'pummelingPayback' && this.powerOn(d)) n += 20 * d.energyTypes.filter((t) => t === 'Metal').length; // Pummeling Payback (Orthworm ex)
       if (!n) return;
       await this.spread(d, [[attacker, n]], { counters: true });
