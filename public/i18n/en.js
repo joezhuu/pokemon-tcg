@@ -324,6 +324,8 @@ export const STRINGS = {
   'act.t.zinniasTrust': "Play Zinnia's Trust",
   'prompt.q.ogresMaskFrom': "{c}: which Ogerpon ex in play is swapped?",
   'log.ogresMask': '{P}: {a} was swapped with {b} from the discard pile.',
+  'act.t.pokeVitalA': 'Poké Vital A: heal {m}', 'act.t.xerosicsMachinations': "Play Xerosic's Machinations",
+  'prompt.q.xerosic': '{c}: which card from your hand do you discard?', 'prompt.q.powerglass': 'Powerglass: attach a Basic Energy from your discard pile to {m}?',
   'act.t.cassiopeia': 'Play Cassiopeia', 'act.t.colresssTenacity': "Play Colress's Tenacity", 'act.t.dangerousLaser': 'Play Dangerous Laser',
   'act.s.academyAtNight': 'Academy at Night: a card from your hand to the top of your deck',
   'prompt.q.academy': '{c}: which card from your hand goes on top of your deck?', 'log.academy': '{P}: put a card from the hand on top of the deck ({c}).',

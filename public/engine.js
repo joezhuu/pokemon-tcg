@@ -597,7 +597,9 @@ export class Game {
         if (fx.needsDefTera && !d.card.tera) return;
         if (fx.gx && p.gxUsed) return; // only 1 GX attack per game
         if (fx.copyBenchTag && !p.bench.some((x) => x.card.tags?.includes(fx.copyBenchTag) && x.card.attacks.length)) return;
-        if (fx.notFirstTurnSecond && this.turn === 2) return; // Unified Beatdown: not on the second player's first turn
+        if (fx.notFirstTurnSecond && this.turn === 2) return;
+        if (fx.onlyTurn2 && this.turn !== 2) return; // Slowing Perfume: going second, first turn only
+        if (fx.onlyTurn2 && fx.shuffleOppBench && !this.opp(p).bench.length) return; // Unified Beatdown: not on the second player's first turn
         if (fx.copyBenchPrefix && !p.bench.some((x) => x.name.startsWith(fx.copyBenchPrefix) && x.card.attacks.length)) return; // Night Joker (N's)
         if (fx.flipMetronome && !d?.card.attacks.length) return;
         add('attack', lbl('attack', { name: atk.name }), this.attackPreview(p, i), { index: i });
@@ -869,6 +871,7 @@ export class Game {
       if (fx.bonusIfOppBenchGE && foe && foe.bench.length >= fx.bonusIfOppBenchGE.min) base += fx.bonusIfOppBenchGE.n; // Deleting Slash
       if (fx.timesSelfBasicEnergy) base = fx.timesSelfBasicEnergy * a.energy.filter((en) => !en.special).length; // Space Crash
       if (fx.bonusIfBenchType && me?.bench.some((x) => x.card.type === fx.bonusIfBenchType.type)) base += fx.bonusIfBenchType.n; // Drill Smash
+      if (fx.timesOppTypeEnergyAll && foe) base = fx.timesOppTypeEnergyAll.n * this.allMons(foe).reduce((t, x) => t + x.energyTypes.filter((y) => y === fx.timesOppTypeEnergyAll.type).length, 0); // Redirected Sunlight
       if (fx.timesOppSpecialEnergy && foe) base = fx.timesOppSpecialEnergy * this.allMons(foe).reduce((t, x) => t + x.energy.filter((en) => en.special).length, 0); // Diffuse Reflection
       if (fx.bonusIfMoreEnergy && a.energyTypes.length > d.energyTypes.length) base += fx.bonusIfMoreEnergy; // Devouring Mouth
       if (fx.needsOwnTool && !a.tools.length) return [0, 0]; // Reforged Axe
@@ -2285,6 +2288,11 @@ export class Game {
     this.phase = 'checkup';
     let any = false;
     // Corrosive Sludge: at the end of this player's turn, the marked PokAcmon and its cards go to the discard pile.
+    // Powerglass: at the end of this player's turn, its Active holder may take a Basic Energy from the discard pile.
+    if (this.modern && p.active?.tools.some((t) => t.card.tool === 'powerglass') && p.discard.some((x) => x.kind === 'energy' && !x.special)) {
+      const en = await this.pickCard(p, 'search', p.discard.filter((x) => x.kind === 'energy' && !x.special), 'prompt.q.powerglass', { m: p.active.name }, `Powerglass: attach a Basic Energy from your discard pile to ${p.active.name}?`, { none: true, unique: false, ai: () => 1 });
+      if (en) { p.active.energy.push(this.pullFromDiscard(p, en)); this.plog(p, 'log.energy', { c: C(en), m: p.active.name }); }
+    }
     // Amarys: at the end of this turn, a hand of 5 or more cards is discarded.
     if (this.modern && p.flags.amarys && p.hand.length >= 5) { const n = p.hand.length; p.discard.push(...p.hand.splice(0)); this.plog(p, 'log.amarys', { n }); }
     // Permeating Chill: at the end of this player's turn, damage counters on the marked Pokémon.

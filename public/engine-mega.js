@@ -506,6 +506,8 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'fightingGong': if (deckHas((x) => ofType('Fighting')(x) || (isBasic(x) && x.type === 'Fighting')) && once('gong')) T('fightingGong', {}, 'take a basic Fighting Energy or a Basic Fighting Pokémon from your deck.'); break;
         case 'lilliesDetermination': if (once('lillie')) T('lilliesDetermination', {}, `shuffle your hand into your deck and draw ${p.prizes.length === 6 ? 8 : 6} cards.`); break;
         case 'megaSignal': if (deckHas((x) => isMega(x)) && once('msig')) T('megaSignal', {}, 'take a Mega Evolution Pokémon ex from your deck.'); break;
+        case 'pokeVitalA': for (const m of mons) if (m.damage && once('vital' + m.id)) T('pokeVitalA', { m: m.name }, `heal 150 damage from ${monEn(m)}.`, { target: m }); break;
+        case 'xerosicsMachinations': if (o.hand.length > 3 && once('xerosic')) T('xerosicsMachinations', {}, 'the opponent discards cards from their hand until they have 3.'); break;
         case 'cassiopeia': if (others === 0 && p.deck.length && once('cassiopeia')) T('cassiopeia', {}, 'take up to 2 cards of your choice from your deck (only as the last card in your hand).'); break;
         case 'colresssTenacity': if (deckHas((x) => x.ttype === 'stadium' || x.kind === 'energy') && once('colress')) T('colresssTenacity', {}, 'take a Stadium card and an Energy card from your deck.'); break;
         case 'dangerousLaser': if (o.active && once('laser')) T('dangerousLaser', {}, "make the opponent's Active Pokémon Burned and Confused."); break;
@@ -636,6 +638,14 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'fightingGong': { const x = await take((y) => ofType('Fighting')(y) || (isBasic(y) && y.type === 'Fighting'), 'prompt.q.searchAny', 'Choose a basic Fighting Energy or Basic Fighting Pokémon.', { ai: (y) => (y.kind === 'pokemon' ? 2 : 1) }); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
         case 'lilliesDetermination': { const n = p.prizes.length === 6 ? 8 : 6; this.shuffleHandIn(p); L('drew', { n: this.draw(p, n) }); break; }
         case 'megaSignal': { const x = await take((y) => isMega(y), 'prompt.q.searchPokemon', 'Choose a Mega Evolution Pokémon ex.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
+        case 'pokeVitalA': await this.heal(m, 150); break;
+        case 'xerosicsMachinations': {
+          while (o.hand.length > 3) {
+            const x = await this.pickCard(o, 'discard', o.hand, 'prompt.q.xerosic', { c: C(c) }, 'Choose a card from your hand to discard.', { unique: false, ai: (y) => (y.kind === 'energy' ? 2 : y.kind === 'pokemon' && y.stage === 0 ? 1 : y.ttype === 'supporter' ? -2 : 0) });
+            o.discard.push(...o.hand.splice(o.hand.indexOf(x), 1)); this.plog(o, 'log.randomDiscard', { c: C(x) });
+          }
+          break;
+        }
         case 'cassiopeia': {
           let n = 0;
           for (let k = 0; k < 2 && p.deck.length; k++) {

@@ -1142,6 +1142,19 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         if (t && n) { await this.spread(a, [[t, t === o.active ? this.finalDamage(a, t, n).dmg : n]]); this.log('log.benchSnipe', { n, list: t.name }, 'dmg'); }
       }
       if (fx.discardSelfAll && this.allMons(p).includes(a)) { p.discard.push(...this.removeFromPlay(p, a)); this.plog(p, 'log.fossilDiscarded', { m: a.name }); } // Shattering Speed
+      if (fx.shuffleOppBench && o.bench.length) { // Slowing Perfume: 1 of the opponent's Benched Pokémon and its cards into their deck
+        const t = await this.pickMon(p, 'snipe', o.bench, 'prompt.q.shuffleOpp', { c: atk.name }, "Shuffle which of the opponent's Benched Pokémon into their deck?", (x) => (x.card.prizes || 1) * 10 + x.energy.length * 5 + x.card.stage * 3);
+        if (t) { o.deck.push(...this.removeFromPlay(o, t)); shuffle(o.deck); this.plog(o, 'log.shuffledIn', { m: t.name }); }
+      }
+      if (fx.pokemonFromDiscard) { // Recovery Net: up to N Pokémon from the discard pile into the hand
+        let n = 0;
+        for (let k = 0; k < fx.pokemonFromDiscard; k++) {
+          const x = await this.pickCard(p, 'search', p.discard.filter((y) => y.kind === 'pokemon'), 'prompt.q.fromDiscard', { c: atk.name }, 'Choose a Pokémon from your discard pile.', { of: fx.pokemonFromDiscard, none: k > 0, unique: false, ai: (y) => y.stage * 2 + (y.prizes ? 3 : 0) });
+          if (!x) break;
+          p.hand.push(this.pullFromDiscard(p, x)); n++;
+        }
+        this.plog(p, 'log.t.retrievedN', { c: atk.name, n });
+      }
       if (fx.bothDraw) { this.plog(p, 'log.t.drewN', { n: this.draw(p, fx.bothDraw) }); this.plog(o, 'log.t.drewN', { n: this.draw(o, fx.bothDraw) }); } // Flower Shower
       if (fx.healAllTera) for (const x of this.allMons(p)) if (x.card.tera && x.damage) await this.heal(x, x.damage); // Fluorite
       if (fx.mayDraw && p.deck.length && (await this.yesNo(p, 'prompt.q.mayDraw', { c: atk.name, n: fx.mayDraw }, `Draw ${fx.mayDraw} cards?`, p.deck.length > 10 ? 1 : 0))) this.plog(p, 'log.t.drewN', { n: this.draw(p, fx.mayDraw) }); // Zircon Road
