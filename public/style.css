@@ -2091,10 +2091,11 @@ body.log-open .undo-split { visibility: hidden; }
 /* Left click on your Pokémon: the big card with a move box over its lower half (like Pokémon TCG Live).
    Each Ability and attack is a coloured bar (the Pokémon's type) with its text under it; the whole block is one button. */
 #mon-zoom .mz-card img { height: min(84vh, 720px); max-width: 52vw; }
-#mon-zoom #mon-menu.mz-panel { position: absolute; left: -4%; right: -12%; bottom: 7%; min-width: 0; max-width: none; max-height: 72%; overflow-y: auto;
+#mon-zoom #mon-menu.mz-panel { position: absolute; left: 0; right: 0; bottom: 10%; min-width: 0; max-width: none; max-height: 70%; overflow-x: hidden; overflow-y: auto;
   display: flex; flex-direction: column; gap: 8px; padding: 0; background: none; box-shadow: none; filter: drop-shadow(0 6px 16px rgba(0, 0, 0, .55)); }
-#mon-zoom .mz-row { all: unset; box-sizing: border-box; display: block; width: 100%; cursor: pointer; border-radius: 10px; overflow: hidden; background: #fff; color: #1d2a4d; transition: transform .12s, box-shadow .12s; }
-#mon-zoom .mz-row:hover, #mon-zoom .mz-row:focus-visible { transform: translateX(6px); box-shadow: 0 0 0 3px #ffcb05; }
+#mon-zoom .mz-row { all: unset; box-sizing: border-box; display: block; width: 100%; cursor: pointer; border-radius: 10px; overflow: hidden; background: #fff; color: #1d2a4d; }
+/* Hover: a ring drawn inside the box, so the box stays put and nothing spills out. */
+#mon-zoom .mz-row:hover, #mon-zoom .mz-row:focus-visible { outline: 3px solid #ffcb05; outline-offset: -3px; }
 #mon-zoom .mz-bar { display: flex; align-items: stretch; justify-content: space-between; background: var(--tint); color: #fff; }
 #mon-zoom .mz-name { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 14px; }
 #mon-zoom .mz-name b { font-size: clamp(15px, 2.2vh, 20px); font-weight: 800; letter-spacing: .01em; }
@@ -2106,8 +2107,13 @@ body.log-open .undo-split { visibility: hidden; }
 #mon-zoom .mz-wr { display: flex; flex-direction: column; gap: 3px; }
 #mon-zoom .mz-wr span { display: flex; align-items: center; gap: 5px; }
 #mon-zoom .mz-retreat { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 8px 22px; border-radius: 8px; background: var(--tint); color: #fff; font-size: 16px; font-weight: 800; }
-#mon-zoom .mz-retreat:hover, #mon-zoom .mz-retreat:focus-visible { box-shadow: 0 0 0 3px #ffcb05; }
-#mon-zoom .en-row.big { bottom: auto; top: calc(100% + 8px); }
+#mon-zoom .mz-retreat:hover, #mon-zoom .mz-retreat:focus-visible { outline: 3px solid #ffcb05; outline-offset: -3px; }
+/* Energy: big enough that 5 fill the card's width; their centres sit on the card's bottom edge. */
+#mon-zoom .en-row.big { top: auto; bottom: 0; left: 4%; right: 4%; transform: translateY(50%); gap: 2%; justify-content: center; }
+#mon-zoom .en-row.big > * { flex: 0 0 18.4%; }
+#mon-zoom .en-row.big .ei { width: 100%; height: auto; aspect-ratio: 1; border-width: 3px; }
+#mon-zoom .en-row.big .ei i { width: 62%; height: 62%; }
+#mon-zoom .en-row.big .en-n b { min-width: 30px; font-size: 18px; line-height: 30px; right: -4px; bottom: -2px; }
 
 #mon-zoom .mz-free { font-style: normal; font-size: .8em; background: #1e5bd8; color: #fff; border-radius: 6px; padding: 1px 6px; margin-left: 6px; }
 
