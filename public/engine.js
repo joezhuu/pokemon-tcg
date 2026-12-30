@@ -168,6 +168,10 @@ export class Game {
       });
     }
     if (this.modern && m.card.powerKind === 'rotoMotor') own = own.map((a) => ({ ...a, cost: this.smAttackCost(m, a.cost) }));
+    if (this.modern && m.card.powerKind === 'tuningEcho' && this.powerOn(m)) { // Noivern (JTG): equal hands, Frightening Howl costs nothing
+      const q = this.ownerOf(m);
+      if (q && q.hand.length === this.opp(q).hand.length) own = own.map((a) => (a.name === 'Frightening Howl' ? { ...a, cost: [] } : a));
+    }
     if (this.modern && m.card.powerKind === 'incarnateSolidarity' && this.powerOn(m)) { // Tornadus, Thundurus, Landorus and Enamorus in play: no Colorless in costs
       const q = this.ownerOf(m), names = q ? this.allMons(q).map((x) => x.name) : [];
       if (['Tornadus', 'Thundurus', 'Landorus', 'Enamorus'].every((n) => names.includes(n))) own = own.map((a) => ({ ...a, cost: a.cost.filter((t) => t !== 'Colorless') }));
@@ -815,6 +819,7 @@ export class Game {
       if (fx.plusBenchNamed) base += fx.plusBenchNamed.n * (me ? me.bench.filter((x) => x.name === fx.plusBenchNamed.name).length : 0);
       if (fx.plusDiscardNamed) base += fx.plusDiscardNamed.n * (me ? me.discard.filter((x) => x.name === fx.plusDiscardNamed.name).length : 0);
       if (fx.plusDefRetreat && foe && foe.active === d) base += fx.plusDefRetreat * this.retreatCost(foe, d);
+      if (fx.timesOppEx) base = fx.timesOppEx * (foe ? this.allMons(foe).filter((x) => x.card.tags?.includes('ex')).length : 0); // Tenacious Tail
       if (fx.plusBenchStage2) base += fx.plusBenchStage2 * (me ? me.bench.filter((x) => x.card.stage === 2).length : 0); // Rumbling March
       if (fx.timesDefRetreat && foe && foe.active === d) base = fx.timesDefRetreat * this.retreatCost(foe, d); // Shadowy Knot
       if (fx.bonusIfExtraEnergy && a.energyTypes.length > atk.cost.length) base += fx.bonusIfExtraEnergy;
