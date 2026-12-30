@@ -2011,6 +2011,14 @@ body.log-open .undo-split { visibility: hidden; }
 .mon .hpbar { position: absolute; left: 8%; right: 8%; bottom: 3px; z-index: 26; height: 4px; margin: 0; pointer-events: none; }
 .mon .hpbar.low ~ .hptext { background: #ef5350; color: #fff; }
 .mon .hpbar.mid ~ .hptext { background: #f0b429; }
+/* HP badge with the Pokémon's type symbol, laid over the HP printed at the card's top right. */
+/* It shows the card's HP (with boosts from Tools and Abilities); damage shows on the dice. About 1/3 of the card wide. */
+.mon .hptext, .mon .hpbar.low ~ .hptext, .mon .hpbar.mid ~ .hptext { background: #fff; color: #1d2a5a; }
+.mon .hptext { --hp-f: calc(var(--card-w) * .105); top: 1%; right: 2%; display: flex; align-items: center; gap: .18em; min-width: 0; padding: .06em .12em .06em .34em; border-radius: .4em; font-size: var(--hp-f); line-height: 1; }
+.mon.active .hptext { --hp-f: calc(var(--active-h) * .716 * .105); padding: .06em .12em .06em .34em; font-size: var(--hp-f); }
+.mon .hptext b { position: relative; top: .06em; font-weight: 900; letter-spacing: -.02em; } /* Nunito digits sit high in the line box; nudge to optical center */
+.mon .hptext .ei { width: .95em; height: .95em; flex: none; box-sizing: border-box; }
+.mon .hptext .ei i, .mon.active .hptext .ei i { width: 62%; height: 62%; }
 
 /* Wider Bench (8 slots under Area Zero Underdepths): Prizes and Deck/Discard sit at the mat edges,
    and the Bench cards shrink only as much as 8 need to fit between them. */
@@ -2040,7 +2048,7 @@ body.log-open .undo-split { visibility: hidden; }
 /* Attached Tools: the art part of the Tool card sits on the left of the Pokemon card, in place of a name tag. */
 .mon .top-card .tool-arts { position: absolute; left: -6%; top: 26%; width: 46%; display: flex; flex-direction: column; gap: 3px; z-index: 6; }
 .mon .top-card .tool-art { position: relative; width: 100%; aspect-ratio: 1 / .6; overflow: hidden; border-radius: 4px; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.55); background: #222; }
-.mon .top-card .tool-art img { position: absolute; width: 119%; left: -9.5%; top: -30.5%; height: auto; max-width: none; }
+.mon .top-card .tool-art img { position: absolute; width: 119%; left: -9.5%; top: -46%; height: auto; max-width: none; }
 /* One card size for everything but the Active Pokemon: Bench, Prizes, Deck, Discard, Stadium and the hand. */
 @media (min-width: 901px) {
   :root { --prize-h: var(--card-h); --pile-h: var(--card-h); --hand-h: var(--card-h); }
@@ -2051,7 +2059,7 @@ body.log-open .undo-split { visibility: hidden; }
 /* Hover a card: its big picture (no text). Table cards at the left of the table, Energy at the right, hand cards above. */
 #hov-card { position: fixed; z-index: 9000; pointer-events: none; filter: drop-shadow(0 12px 28px rgba(0,0,0,.6)); }
 #hov-card[hidden] { display: none; }
-#hov-card img { display: block; height: min(62vh, 540px); width: auto; aspect-ratio: .716; border-radius: 14px; }
+#hov-card img { display: block; height: min(42vh, 460px); width: auto; aspect-ratio: .716; border-radius: 14px; }
 /* Energy symbols and Tool pictures take the mouse, so each can be hovered on its own. */
 .mon .top-card .en-row { pointer-events: auto; }
 /* Prize numbers 1-6 on the table, in the order the cards lie. */
@@ -2066,3 +2074,6 @@ body.log-open .undo-split { visibility: hidden; }
 .pz-table .pz-gap { pointer-events: none; }
 .prize-ov.picked .pz-table .pz-card:not(.chosen) { transform: translateY(30px) scale(.9); }
 .prize-ov.picked .pz-card.chosen .pz-num { opacity: 0; transition: opacity .2s; }
+/* Both side columns get the same width, so the Active and the Bench sit in the exact middle on both mats,
+   even when the Prizes are wider than their column (full screen). */
+@media (min-width: 901px) { #board > .mat { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); } }

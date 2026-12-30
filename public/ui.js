@@ -99,7 +99,7 @@ function monTile(m, { active = false, owner }) {
       </div>
     </div>
     <div class="hpbar ${ratio <= 0.3 ? 'low' : ratio <= 0.6 ? 'mid' : ''}"><div style="width:${ratio * 100}%"></div></div>
-    <div class="hptext" title="${m.hpLeft}/${m.maxHp} ${t('ui.hp')}">${m.hpLeft}</div>
+    <div class="hptext" title="${m.hpLeft}/${m.maxHp} ${t('ui.hp')}"><b>${m.maxHp}</b>${m.card.type ? energyIcon(m.card.type) : ''}</div>
   </div>`;
 }
 
@@ -1349,7 +1349,8 @@ function prizeLayout(p) {
 function prizesHtml(p) {
   // Each Prize card has a small number (1-6) for the slot it lies in: 1 2 / 3 4 / 5 6.
   const show = $(p === game?.players[view] ? '#opt-showmyprizes' : '#opt-showoppprizes')?.checked;
-  const slots = prizeLayout(p).map((c, i) => (c ? `<div class="pz-slot">${show && c.img ? `<img src="${c.img}" alt="" draggable="false">` : backImg()}<span class="pz-num">${i + 1}</span></div>` : '<div class="slot"></div>')).join('');
+  const up = (c) => show && c.img && inspectables.set('u' + c.uid, c); // face-up Prizes show big on hover
+  const slots = prizeLayout(p).map((c, i) => (c ? `<div class="pz-slot"${up(c) ? ` data-hov="u${c.uid}"` : ''}>${show && c.img ? `<img src="${c.img}" alt="" draggable="false">` : backImg()}<span class="pz-num">${i + 1}</span></div>` : '<div class="slot"></div>')).join('');
   // One column of overlapping cards; the count badge and the name sit outside, like Deck and Discard.
   return `<div class="pz-box">${slots}</div><span class="count">${p.prizes.length}</span><div class="cap">${esc(t('ui.prizes'))}</div>`;
 }
@@ -2252,7 +2253,10 @@ document.addEventListener('mouseover', (e) => {
   if (!hit) return hovHide();
   if (hit.el === hovEl) return;
   hovEl = hit.el;
-  hovCard.dataset.side = hit.card.kind === 'energy' && !hit.el.closest('#hand') ? 'right' : 'left';
+  // Energy on a Pokémon shows at the right. Prizes show on the side away from them, so the card stays visible.
+  const pz = hit.el.closest('.prizes');
+  hovCard.dataset.side = pz ? (pz.getBoundingClientRect().left < innerWidth / 2 ? 'right' : 'left')
+    : hit.card.kind === 'energy' && hit.el.closest('.mon') ? 'right' : 'left';
   const img = hovCard.firstChild;
   img.onload = hovPlace;
   img.src = hit.card.imgLarge || hit.card.img;
