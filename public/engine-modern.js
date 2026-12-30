@@ -1324,7 +1324,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.prismCharge && this.allMons(p).some((x) => x.card.tera)) { // Prism Charge: up to 3 Basic Energy of different types onto your Tera Pokémon
         const used = [];
         for (let k = 0; k < 3; k++) {
-          const en = await this.pickCard(p, 'search', p.deck.filter((y) => basicEnergy(y) && !used.includes(y.energyType)), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose a Basic Energy of a new type.', { of: 3, none: true, ai: () => 1 });
+          const en = await this.pickCard(p, 'search', p.deck.filter((y) => basicEnergy(y) && !used.includes(y.energyType)), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose a Basic Energy of a new type.', { of: 3, none: true, ai: () => 1, batch: false });
           if (!en) break;
           used.push(en.energyType);
           const t = await this.pickMon(p, 'attachTo', this.allMons(p).filter((x) => x.card.tera), 'prompt.q.attachTo', { c: atk.name }, `Attach ${en.name} to which Tera Pokémon?`, (x) => (x.card.attacks.some((y) => y.cost.includes(en.energyType)) ? 2 : 0) - x.energy.length * 0.2);

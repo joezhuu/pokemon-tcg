@@ -300,7 +300,7 @@ export class Game {
       { id: 'yes', label: { key: 'opt.yes' }, en: 'Yes.', ai: aiYes }, { id: 'no', label: { key: 'opt.no' }, en: 'No.', ai: 0 }], { params, en });
     return id === 'yes';
   }
-  async pickCard(p, kind, cards, text, params = {}, en = '', { none = false, ai = () => 0, unique = true, look = null, of = 1 } = {}) {
+  async pickCard(p, kind, cards, text, params = {}, en = '', { none = false, ai = () => 0, unique = true, look = null, of = 1, batch = true } = {}) {
     // Several picks in a row list every copy, so 2 of the same card can be taken.
     const list = unique && of <= 1 ? uniqueByName(cards) : cards;
     if (!list.length) return null;
@@ -308,6 +308,23 @@ export class Game {
     if (kind === 'discard' && of <= 1 && !none && cards.every((c) => c.kind === 'energy') && new Set(cards.map((c) => c.energyType)).size === 1) return cards[0];
     // A deck search shows the player the whole deck while choosing.
     const fromDeck = kind === 'search' && cards.every((c) => p.deck.includes(c));
+    // Several picks in a row (Cyrano: up to 3): a player's screen opens ONE window with a box for each pick, and the
+    // answers are handed out one at a time to the repeated calls of the same loop. Bots still pick one at a time.
+    const ctl = this.controllers[p.idx];
+    if (kind === 'search' && of > 1 && batch && ctl.chooseMany && cards.length) {
+      const key = `${p.idx}|${text}|${of}`;
+      if (this._batch?.key !== key) {
+        const ids = await ctl.chooseMany(this, p, { kind, title: 'prompt.gen.title', text, params, cards: [...cards], max: Math.min(of, cards.length),
+          show: look ? look.filter((c) => !p.hand.includes(c)) : fromDeck ? [...p.deck] : null });
+        this._batch = { key, left: of, queue: (ids || []).map((id) => cards.find((c) => String(c.uid) === String(id))).filter(Boolean) };
+      }
+      const b = this._batch;
+      b.left--;
+      let x = null;
+      while (b.queue.length && !x) { const c = b.queue.shift(); if (cards.includes(c)) x = c; }
+      if (!x || b.left <= 0) this._batch = null;
+      return x;
+    }
     const opts = list.map((c) => ({ id: String(c.uid), card: c, ai: ai(c) }));
     if (none) opts.push({ id: 'none', label: { key: 'opt.none' }, en: 'Choose nothing.', ai: -1 });
     const id = await this.pick(p, kind, 'prompt.gen.title', text, opts, { params, en, of, show: look ? look.filter((c) => !p.hand.includes(c)) : fromDeck ? [...p.deck] : null });
@@ -1201,6 +1218,7 @@ export class Game {
   }
 
   async performCore(p, act) {
+    this._batch = null; // an action starts with no half-used multi-pick
     switch (act.kind) {
       case 'bench': {
         this.hooks.onBench?.({ p: p.idx, card: act.card });

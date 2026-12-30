@@ -3029,7 +3029,7 @@ function openPicker({ prompt, slots, picks, pool, noneOk, words = [], done }) {
       root.querySelector('.pk-grid').innerHTML = stacks.map((s, i) => {
         const left = s.cards.length - used(s);
         const can = !!free(s);
-        return stackTile(s, left, `${can ? 'can' : 'off'} ${left ? '' : 'gone'}`, `data-stack="${i}"`);
+        return stackTile(s, left, `${can ? 'can' : 'off'} ${left ? '' : 'gone'}`, `data-stack="${i}"${can ? ' draggable="true"' : ''}`);
       }).join('');
       const n = filled.filter(Boolean).length;
       const ok = root.querySelector('[data-confirm]');
@@ -3040,7 +3040,7 @@ function openPicker({ prompt, slots, picks, pool, noneOk, words = [], done }) {
     openModal(() => `<div class="pk-root">${searchBar(title, `<span class="many-count pk-count"></span>${words.map(wordBtn).join('')}`,
         `<button class="primary" data-confirm ${prompt.params?.instant ? 'style="display:none"' : ''}>${esc(t('ui.confirm'))}</button>`)}
       <p class="pk-text">${esc(text)}</p>
-      <div class="pk-slots"></div>
+      <div class="pk-top"><div class="pk-source" aria-hidden="true">${tableCard?.card?.img ? `<img src="${esc(tableCard.card.img)}" alt="" draggable="false">` : ''}</div><div class="pk-slots"></div><div class="pk-source pk-source-gap" aria-hidden="true"></div></div>
       <div class="pk-grid"></div></div>`,
     (body) => {
       root = body.querySelector('.pk-root');
@@ -3066,6 +3066,35 @@ function openPicker({ prompt, slots, picks, pool, noneOk, words = [], done }) {
         if (prompt.params?.instant && slots.length === 1) return finish(done([pk.id])); // one click is the answer
         // No info panel for the clicked card; hovering another card shows it again.
         inspectMute = st.dataset.inspect;
+        inspect(null);
+        draw();
+      });
+      // Drag a card from the list into a box (a click still works too). Dropping on a full box swaps the card in.
+      root.addEventListener('dragstart', (e) => {
+        const st = e.target.closest('[data-stack]');
+        if (!st || !free(stacks[Number(st.dataset.stack)])) return e.preventDefault();
+        e.dataTransfer.setData('text/plain', st.dataset.stack);
+        e.dataTransfer.effectAllowed = 'move';
+        inspect(null);
+      });
+      root.addEventListener('dragover', (e) => {
+        const sl = e.target.closest('[data-slot]');
+        root.querySelectorAll('.pk-slot.drop').forEach((x) => x !== sl && x.classList.remove('drop'));
+        if (!sl) return;
+        e.preventDefault();
+        sl.classList.add('drop');
+      });
+      root.addEventListener('drop', (e) => {
+        const sl = e.target.closest('[data-slot]');
+        root.querySelectorAll('.pk-slot.drop').forEach((x) => x.classList.remove('drop'));
+        if (!sl) return;
+        e.preventDefault();
+        const s = stacks[Number(e.dataTransfer.getData('text/plain'))], i = Number(sl.dataset.slot);
+        const pk = s && free(s);
+        if (!pk || (pk.gi != null && slots[i].gi !== pk.gi)) return;
+        filled[i] = pk;
+        if (prompt.params?.instant && slots.length === 1) return finish(done([pk.id])); // no Confirm button: the drop is the answer
+        inspectMute = null;
         inspect(null);
         draw();
       });

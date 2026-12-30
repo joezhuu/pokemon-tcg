@@ -1300,5 +1300,34 @@ const sm = (c) => /^sm\d|^smp|^sm75|^sm35/.test(c.set || '');
     await attackBy(g2, g2.players[0], 'Comet Punch');
     check('No Badge: four tails = no damage', g2.players[1].active.damage === 0, `damage ${g2.players[1].active.damage}`);
   } finally { Math.random = realRandom; }
+}{ // Several searches in a row (Cyrano: up to 3) open ONE window; the answers go to the repeated picks
+  const g = newGame(['swsh-charizard', 'swsh-zacian']);
+  const [me] = g.players;
+  const exs = ['Charizard ex', 'Dragapult ex', 'Charizard ex', 'Dragapult ex'].map((n) => card(n));
+  me.deck = [...exs, card('Pawmi')];
+  let calls = 0, asked = null, answer = [];
+  g.controllers[0].chooseMany = async (gg, pp, pr) => { calls++; asked = pr; return answer; };
+  const loop = async (of) => {
+    const got = [];
+    for (let k = 0; k < of; k++) { const x = await g.pickCard(me, 'search', me.deck.filter((y) => y.tags?.includes('ex') || y.name.endsWith(' ex')), 'prompt.q.searchPokemon', {}, 'x', { of, none: k > 0 }); if (!x) break; got.push(x); }
+    return got;
+  };
+  answer = [String(exs[1].uid), String(exs[3].uid), String(exs[0].uid)];
+  const got = await loop(3);
+  check('Multi search: one window for three picks', calls === 1 && asked.max === 3 && asked.cards.length === 4, `calls ${calls}`);
+  check('Multi search: the three picks come back in the order chosen', got.length === 3 && got[0] === exs[1] && got[1] === exs[3] && got[2] === exs[0]);
+  calls = 0; answer = [String(exs[2].uid)];
+  const got2 = await loop(3);
+  check('Multi search: taking fewer stops the loop', calls === 1 && got2.length === 1 && got2[0] === exs[2]);
+  calls = 0; answer = [];
+  const got3 = await loop(2);
+  check('Multi search: taking none returns nothing', calls === 1 && got3.length === 0);
+  calls = 0; answer = [String(exs[0].uid), String(exs[1].uid)];
+  await loop(2); const again = await loop(2);
+  check('Multi search: the next search asks again', calls === 2 && again.length === 2);
+  delete g.controllers[0].chooseMany;
+  calls = 0;
+  const bot = await loop(2);
+  check('Multi search: a screen without the window picks one at a time', calls === 0 && bot.length === 2);
 }console.log(`scenario checks: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
