@@ -84,6 +84,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       if (by && by.card.tera && q.active === m && this.ownerOf(by) !== q && this.ownerOf(by)?.flags.briar) n += 1; // Briar
       if (by && m.card.powerKind === 'ohNoYouDont' && this.powerOn(m) && this.ownerOf(by) !== q && this.allMons(q).some((x) => x !== m && x.name === 'Pecharunt ex')) n = Math.max(0, n - 1); // Oh No You Don't (Munkidori ex)
       if (by && tool(m, 'lilliesPearl') && m.name.startsWith("Lillie's") && this.ownerOf(by) !== q) n = Math.max(0, n - 1); // Lillie's Pearl
+      if (by && q.active === m && by.name.startsWith("N's") && this.ownerOf(by) !== q && this.ownerOf(by)?.flags.antheaConcordia) n += 3; // Anthea & Concordia
       if (m.effects.pollen && this.turn === m.effects.pollen.turn + 2 && this.current !== q) n += m.effects.pollen.n; // Plentiful Pollen (Ribombee): KO'd during the attacker's next turn
       if (by && n > 0 && !q.legacyUsed && m.energy.some((en) => en.special === 'legacy') && this.ownerOf(by) !== q) { n -= 1; q.legacyUsed = true; } // Legacy Energy: once per game
       if (by && isEx(by.card) && m.card.powerKind === 'fragileHusk' && this.powerOn(m)) return 0; // Fragile Husk
@@ -109,6 +110,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       if (tool(d, 'punkHelmet') && d.card.type === 'Darkness') n += 40;
       if (d.card.powerKind === 'automatedCombat') n += 30;
       if (d.card.powerKind === 'counterattackingCrest' && this.powerOn(d)) n += 50; // Mega Scrafty ex
+      if (tool(d, 'trHypnotizer') && d.name.startsWith("Team Rocket's")) this.applyStatus(attacker, 'asleep'); // Team Rocket's Hypnotizer
       n += 20 * d.energy.filter((en) => en.special === 'spiky').length; // Spiky Energy
       if (tool(d, 'luckyHelmet')) this.plog(q, 'log.t.drewN', { n: this.draw(q, 2) }); // Lucky Helmet
       const ao = this.ownerOf(attacker);
@@ -553,6 +555,10 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'accompanyingFlute': if (o.deck.length && o.bench.length < MAX_BENCH && once('flute')) T('accompanyingFlute', {}, "look at the top 5 cards of the opponent's deck and put Basic Pokémon from them onto their Bench."); break;
         case 'enhancedHammer': if (this.allMons(o).some((x) => x.energy.some((en) => en.special)) && once('ehammer')) T('enhancedHammer', {}, "discard a Special Energy from one of the opponent's Pokémon."); break;
         case 'pokeVitalA': for (const m of mons) if (m.damage && once('vital' + m.id)) T('pokeVitalA', { m: m.name }, `heal 150 damage from ${monEn(m)}.`, { target: m }); break;
+        case 'antheaConcordia': if (["N's Darmanitan", "N's Zoroark ex", "N's Vanilluxe", "N's Klinklang", "N's Reshiram", "N's Zekrom"].every((nm) => mons.some((x) => x.name === nm)) && once('anthea')) T('antheaConcordia', {}, "this turn, a Knock Out of the opponent's Active by your N's Pokémon's attack takes 3 more Prize cards."); break;
+        case 'canari': if (others > 0 && deckHas((x) => x.kind === 'pokemon' && x.type === 'Lightning') && once('canari')) T('canari', {}, 'discard a card from your hand, then take up to 4 Lightning Pokémon from your deck.'); break;
+        case 'urbain': if (p.deck.length && once('urbain')) T('urbain', {}, 'draw 3 cards.'); break;
+        case 'waitress': if (p.deck.length && once('waitress')) T('waitress', {}, 'look at the top 6 cards of your deck and attach a Basic Energy from them to 1 of your Pokémon.'); break;
         case 'picnicker': if (p.deck.length && once('picnicker')) T('picnicker', {}, 'flip a coin: heads draw 4 cards, tails draw 2.'); break;
         case 'mortysConviction': if (others > 0 && o.bench.length && p.deck.length && once('morty')) T('mortysConviction', {}, "discard a card from your hand, then draw a card for each of the opponent's Benched Pokémon."); break;
         case 'rebootPod': if (mons.some((x) => x.card.tags?.includes('Future')) && p.discard.some(basicEnergy) && once('reboot')) T('rebootPod', {}, 'attach a Basic Energy from your discard pile to each of your Future Pokémon.'); break;
@@ -694,6 +700,28 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'lilliesDetermination': { const n = p.prizes.length === 6 ? 8 : 6; this.shuffleHandIn(p); L('drew', { n: this.draw(p, n) }); break; }
         case 'megaSignal': { const x = await take((y) => isMega(y), 'prompt.q.searchPokemon', 'Choose a Mega Evolution Pokémon ex.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
         case 'pokeVitalA': await this.heal(m, 150); break;
+        case 'antheaConcordia': p.flags.antheaConcordia = true; break;
+        case 'canari': {
+          const x = await this.pickCard(p, 'discard', p.hand, 'prompt.q.discard1', { c: C(c) }, 'Choose a card from your hand to discard.', { unique: false, ai: (y) => (y.kind === 'energy' ? 2 : y.ttype === 'supporter' ? -2 : 0) });
+          if (!x) break;
+          p.discard.push(this.takeFromHand(p, x));
+          let n = 0;
+          for (let k = 0; k < 4; k++) { const y = await take((z) => z.kind === 'pokemon' && z.type === 'Lightning', 'prompt.q.searchPokemon', 'Choose a Lightning Pokémon.', { none: k > 0 }); if (!y) break; n++; }
+          shuffle(p.deck); L('drew', { n });
+          break;
+        }
+        case 'urbain': L('drew', { n: this.draw(p, 3) }); break;
+        case 'waitress': {
+          const top = p.deck.slice(-6);
+          const en = await this.pickCard(p, 'search', top.filter(basicEnergy), 'prompt.q.searchEnergy', { c: C(c) }, 'Choose a Basic Energy to attach.', { look: top, none: true, ai: () => 1 });
+          if (en) {
+            const t = await this.pickMon(p, 'attachTo', this.allMons(p), 'prompt.q.attachTo', { c: C(c) }, `Attach ${en.name} to which Pokémon?`, (x) => (x === p.active ? 2 : 0) + (x.card.attacks?.some((a) => a.cost.includes(en.energyType)) ? 2 : 0));
+            await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: en });
+            t.energy.push(this.searchDeck(p, en)); this.plog(p, 'log.energy', { c: C(en), m: t.name });
+          }
+          shuffle(p.deck);
+          break;
+        }
         case 'picnicker': {
           const heads = await this.flip('trainer', { c: C(c) }, [{ key: 'coin.o.draw', params: { n: 4 } }, { key: 'coin.o.draw', params: { n: 2 } }]);
           L('drew', { n: this.draw(p, heads ? 4 : 2) });

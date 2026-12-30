@@ -209,6 +209,7 @@ export class Game {
       const q = this.ownerOf(m), n = q ? q.discard.filter((x) => x.name === 'Kofu').length : 0;
       if (n) own = own.map((a) => { const cost = [...a.cost]; for (let k = 0; k < n; k++) { const i = cost.lastIndexOf('Colorless'); if (i >= 0) cost.splice(i, 1); } return { ...a, cost }; });
     }
+    if (this.modern && m.card.tera && this.stadiumIs('nighttimeMine')) own = own.map((a) => ({ ...a, cost: [...a.cost, 'Colorless'] })); // Nighttime Mine
     if (this.modern && m.card.powerKind === 'hustlePlay' && this.powerOn(m)) { // Hustle Play (Incineroar ex): 1 Colorless less per opponent's Benched Pokémon
       const q = this.ownerOf(m), n = q ? this.opp(q).bench.length : 0;
       if (n) own = own.map((a) => { const cost = [...a.cost]; for (let k = 0; k < n; k++) { const i = cost.lastIndexOf('Colorless'); if (i >= 0) cost.splice(i, 1); } return { ...a, cost }; });

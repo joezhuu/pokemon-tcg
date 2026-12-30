@@ -58,6 +58,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (q?.flags.blackBelt && d?.card.tags?.includes('ex') && o?.active === d) n += 40; // Black Belt's Training
       if (tool(a, 'bindingMochi') && a.status.poisoned) n += 40; // Binding Mochi
       if (tool(a, 'maximumBelt') && d?.card.tags?.includes('ex') && o?.active === d) n += 50; // Maximum Belt
+      if (tool(a, 'lightBall') && a.name === 'Pikachu ex' && d?.card.tags?.includes('ex') && o?.active === d) n += 50; // Light Ball
       if (q?.flags.kieran && (d?.card.tags?.includes('ex') || d?.card.tags?.includes('V')) && o?.active === d) n += 30; // Kieran
       if (a.card.powerKind === 'adrenaPower' && this.powerOn(a) && a.energyTypes.some((t) => t === 'Darkness' || t === 'Any')) n += 100; // Adrena-Power (Okidogi)
       return n + this.megaAttackBonus(a, q);
@@ -67,6 +68,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (d.card.powerKind === 'bouffer' && this.powerOn(d)) { dmg -= 20; notes.push('reduce'); }
       if (d.card.powerKind === 'bouffer30' && this.powerOn(d)) { dmg -= 30; notes.push('reduce'); } // Bouffalant ex (WHT)
       if (d.card.powerKind === 'thicketBody' && this.powerOn(d)) { dmg -= 30; notes.push('reduce'); }
+      if (tool(d, 'thickScale') && d.card.type === 'Dragon' && a && ['Grass', 'Fire', 'Water', 'Lightning'].includes(a.card.type) && this.ownerOf(a) !== this.ownerOf(d)) { dmg -= 50; notes.push('reduce'); } // Thick Scale
       if (this.stadiumIs('fullMetalLab') && d.card.type === 'Metal' && a && this.ownerOf(a) !== this.ownerOf(d)) { dmg -= 30; notes.push('reduce'); } // Full Metal Lab
       if (d.effects.screech?.turn === this.turn && dmg > 0) dmg += d.effects.screech.n; // Screech: 50 more damage this turn
       if (this.stadiumIs('neutralizationZone') && !d.card.ruleBox && (a?.card.tags?.includes('ex') || a?.card.tags?.includes('V'))) { dmg = 0; notes.push('shield'); } // Neutralization Zone
