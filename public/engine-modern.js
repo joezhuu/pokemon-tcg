@@ -632,6 +632,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'runErrand': if (usable(mon) && !p.flags.runErrand && p.active === mon && p.deck.length) A('draw 2 cards. Once per turn, only while Active (only 1 Run Errand each turn).'); break;
             case 'deepSeaDraw': if (usable(mon) && p.deck.length) A('draw a card, then you may put a card from your hand on the bottom of your deck. Once per turn.'); break;
             case 'torrentialHeart': if (usable(mon) && p.active === mon && mon.hpLeft > 50 && !mon.effects.boost) A('put 5 damage counters on this Pokémon: its attacks do 120 more damage to the Active Pokémon this turn. Once per turn.'); break; // Feraligatr (offered only while Active)
+            case 'boisterousWind': if (usable(mon) && o.active?.energy.length && !this.abilityImmune(o.active)) A("flip a coin: heads, put an Energy from the opponent's Active Pokémon into their hand. Once per turn."); break; // Dustox
             case 'lovelyFragrance': if (usable(mon) && this.allMons(p).some((x) => x.damage)) A('heal 30 damage from each of your Pokémon. Once per turn.'); break;
             case 'oceanicGain': if (usable(mon) && p.active === mon && mon.damage) A('heal 50 damage from this PokAcmon. Once per turn, only while Active.'); break;
             case 'happySwitch': if (usable(mon) && this.allMons(p).length > 1 && this.allMons(p).some((x) => x.energy.some(basicEnergy))) A('move a Basic Energy from one of your Pokémon to another. Once per turn.', { pkind: 'weedOut', happySwitch: true }); break; // bot: weedOut's low score
@@ -936,6 +937,13 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           break;
         }
         case 'oceanicGain': await this.heal(m, 50); break;
+        case 'boisterousWind': { // Dustox: heads, an Energy from the opponent's Active into their hand
+          const o = this.opp(p), t = o.active;
+          if (!t?.energy.length || !(await this.flip('power', { pw: power.name }, [{ key: 'coin.o.removeEnergy', params: {} }, { key: 'coin.o.nothing', params: {} }]))) break;
+          const en = await this.pickCard(p, 'discard', t.energy, 'prompt.q.chillToy', { c: power.name }, `Put which Energy from ${t.name} into the opponent's hand?`, { unique: false, ai: (x) => (x.special ? 2 : 1) });
+          if (en) { o.hand.push(...t.energy.splice(t.energy.indexOf(en), 1)); this.log('log.energyToHand', { m: t.name, n: 1 }, 'status'); }
+          break;
+        }
         case 'lovelyFragrance': for (const x of this.allMons(p)) if (x.damage) await this.heal(x, 30); break; // Erika's Vileplume ex
         case 'torrentialHeart': // Feraligatr: 5 damage counters on itself, +120 to the opponent's Active this turn
           m.damage += 50; this.log('log.counters', { n: 5, list: m.name }, 'dmg');
@@ -1631,6 +1639,10 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const hurt = p.bench.filter((x) => x.damage && x.card.tags?.includes(fx.healBenchTag.tag));
         const t = await this.pickMon(p, 'heal', hurt, 'prompt.q.healWhich', { c: atk.name, n: fx.healBenchTag.n }, `Heal ${fx.healBenchTag.n} damage from which Pokémon?`, (x) => x.damage);
         if (t) await this.heal(t, fx.healBenchTag.n);
+      }
+      if (fx.doubleOppCounters) { // Snow Coating: double the damage counters on each of the opponent's Pokémon
+        const hits = this.allMons(o).filter((x) => x.counters && !this.effectsBlocked(x)).map((x) => [x, x.counters * 10]);
+        if (hits.length) { await this.spread(a, hits, { counters: true }); this.log('log.counters', { n: hits.reduce((s, h) => s + h[1] / 10, 0), list: hits.map((h) => h[0].name).join(', ') }, 'dmg'); }
       }
       if (fx.repulsorAxe && this.allMons(p).includes(a)) a.effects.repulsor = { expires: this.turn + 2 }; // Repulsor Axe: during the opponent's next turn
       if (fx.pollenPrizes && d && o.active === d && this.allMons(o).includes(d)) d.effects.pollen = { turn: this.turn, n: fx.pollenPrizes, expires: this.turn + 3 }; // Plentiful Pollen

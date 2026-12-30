@@ -942,6 +942,7 @@ export class Game {
       if (fx.bonusIfNamedKOLastTurn && me && me.koTurn === this.turn - 1 && me.koNames?.some((x) => x.startsWith(fx.bonusIfNamedKOLastTurn.prefix))) base += fx.bonusIfNamedKOLastTurn.n; // Rallying Horn
       if (fx.timesToolsAll && me) base = fx.timesToolsAll * this.allMons(me).reduce((t, x) => t + x.tools.length, 0); // Gadget Show
       if (fx.bonusIfDiscardEnergyCount && me && me.discard.filter((x) => x.kind === 'energy' && !x.special && x.energyType === fx.bonusIfDiscardEnergyCount.type).length >= fx.bonusIfDiscardEnergyCount.min) base += fx.bonusIfDiscardEnergyCount.n; // Incendiary Pillar
+      if (fx.failIfDefNotStatus && !d.status[fx.failIfDefNotStatus]) base = 0; // Roasting Burn: nothing unless the Active is Burned
       if (fx.failIfDefUndamaged && !d.damage) base = 0; // Bared Fangs: nothing against an undamaged Active
       if (fx.bonusIfExtraEnergyN && a.energyTypes.length >= atk.cost.length + fx.bonusIfExtraEnergyN.extra) base += fx.bonusIfExtraEnergyN.n; // Power Press
       if (fx.timesBenchTypeCounters && me) base = fx.timesBenchTypeCounters.n * me.bench.filter((x) => x.card.type === fx.timesBenchTypeCounters.type).reduce((t, x) => t + x.counters, 0); // Vengeful Cannon
