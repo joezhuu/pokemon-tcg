@@ -973,6 +973,7 @@ export class Game {
       if (fx.timesAllBench) base = fx.timesAllBench * this.players.reduce((t, q) => t + q.bench.length, 0);
       if (fx.plusOppEnergyAll && foe) base += fx.plusOppEnergyAll * this.allMons(foe).reduce((t, x) => t + x.energyTypes.length, 0);
       if (fx.bonusIfPlayed && me?.flags.played?.includes(fx.bonusIfPlayed.name)) base += fx.bonusIfPlayed.n;
+      if (fx.bonusIfTRSupporter && me?.flags.trSupporter) base += fx.bonusIfTRSupporter; // Wicked Impact
       if (fx.bonusIfDeckLE && me && me.deck.length <= fx.bonusIfDeckLE.max) base += fx.bonusIfDeckLE.n;
       if (fx.bonusIfMoreHand && me && me.hand.length > foe.hand.length) base += fx.bonusIfMoreHand;
       if (fx.bonusIfFewerInPlay && me && this.allMons(me).length < this.allMons(foe).length) base += fx.bonusIfFewerInPlay;
