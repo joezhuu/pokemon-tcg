@@ -108,6 +108,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       let n = 0;
       if (tool(d, 'punkHelmet') && d.card.type === 'Darkness') n += 40;
       if (d.card.powerKind === 'automatedCombat') n += 30;
+      if (d.card.powerKind === 'counterattackingCrest' && this.powerOn(d)) n += 50; // Mega Scrafty ex
       n += 20 * d.energy.filter((en) => en.special === 'spiky').length; // Spiky Energy
       if (tool(d, 'luckyHelmet')) this.plog(q, 'log.t.drewN', { n: this.draw(q, 2) }); // Lucky Helmet
       const ao = this.ownerOf(attacker);

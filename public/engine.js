@@ -921,7 +921,7 @@ export class Game {
       if (fx.plusOppBench) base += fx.plusOppBench * (foe ? foe.bench.length : 0);
       if (fx.plusOppAbility) base += fx.plusOppAbility * (foe ? this.allMons(foe).filter((x) => x.card.power?.ability).length : 0); // Punishing Needles
       if (fx.rewarm) base = fx.rewarm.n * (me ? me.discard.filter((x) => x.kind === 'energy' && !x.special && x.energyType === fx.rewarm.type).length : 0); // Rewarm
-      if (fx.bugOut || fx.millTimes || fx.futurePress) base = 0; // the damage comes from the reveal / discard (modernPreDamage)
+      if (fx.bugOut || fx.millTimes || fx.futurePress || fx.discardHandNamedTimes) base = 0; // the damage comes from the reveal / discard (modernPreDamage)
       if (fx.timesBasicEnergyTypesAll && me) base = fx.timesBasicEnergyTypesAll * new Set(this.allMons(me).flatMap((x) => x.energy.filter((en) => !en.special).map((en) => en.energyType))).size; // Colorful Harmony
       if (fx.timesTypesEnergyAll && me) base = fx.timesTypesEnergyAll.n * this.allMons(me).reduce((t, x) => t + x.energyTypes.filter((y) => fx.timesTypesEnergyAll.types.some((ty) => isType(y, ty))).length, 0); // Storm Emerald
       if (fx.timesOppBench) base = fx.timesOppBench * (foe ? foe.bench.length : 0); // Psychic Marionette
@@ -1953,6 +1953,7 @@ export class Game {
         }
         // Sturdy (Crustle): at full HP, a Knock Out by attack damage leaves it at 10 HP instead.
         if (this.modern && !d.damage && dmg >= d.maxHp && d.card.powerKind === 'sturdy' && this.powerOn(d)) { dmg = d.maxHp - 10; notes.push('sturdy'); }
+        else if (this.modern && dmg >= d.hpLeft && d.hpLeft > 10 && d.card.powerKind === 'tenaciousBody' && this.powerOn(d) && (await this.flip('power', { pw: d.card.power.name }, [{ key: 'coin.o.preventDamage', params: {} }, { key: 'coin.o.nothing', params: {} }]))) { dmg = d.hpLeft - 10; notes.push('sturdy'); } // Tenacious Body (Mega Hawlucha ex)
         else if (this.modern && !d.damage && dmg >= d.maxHp && d.tools.some((t) => t.card.tool === 'survivalBrace')) { // Survival Brace: left at 10 HP, then discarded
           dmg = d.maxHp - 10; notes.push('sturdy');
           const sb = d.tools.find((t) => t.card.tool === 'survivalBrace'); d.tools.splice(d.tools.indexOf(sb), 1); this.ownerOf(d)?.discard.push(sb.card);

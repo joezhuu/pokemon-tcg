@@ -1089,6 +1089,21 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         this.players[this.stadium.owner].discard.push(this.stadium.card); this.log('log.stadiumOff', { c: C(this.stadium.card) }); this.stadium = null; // Crushing Press
         bonus += fx.optionalDiscardStadiumBonus;
       }
+      if (fx.stadiumBonusDiscard && this.stadium) { // Somersault Dive: more damage if a Stadium is in play, then it is discarded
+        bonus += fx.stadiumBonusDiscard;
+        this.players[this.stadium.owner].discard.push(this.stadium.card); this.log('log.stadiumOff', { c: C(this.stadium.card) }); this.stadium = null;
+      }
+      if (fx.discardHandNamedTimes) { // Rocket Feathers: discard any number of matching cards from the hand, damage for each
+        const sp = fx.discardHandNamedTimes, ok = (y) => y.name.includes(sp.match) && (!sp.ttype || y.ttype === sp.ttype);
+        const have = p.hand.filter(ok);
+        const n = await this.pickNumber(p, 'drawN', have.length, 'prompt.q.discardHandHowMany', { c: atk.name, n: sp.n }, `How many cards do you discard from your hand (${sp.n} damage each)?`, (k) => k);
+        for (let k = 0; k < n; k++) {
+          const y = await this.pickCard(p, 'discard', p.hand.filter(ok), 'prompt.q.discard1', { c: atk.name }, 'Choose a card to discard.', { unique: false, ai: () => 1 });
+          if (!y) break;
+          p.discard.push(this.takeFromHand(p, y));
+          bonus += sp.n;
+        }
+      }
       if (fx.discardHandEnergyBonus) { // Shooting Moons: up to N Energy cards from the hand, more damage each
         const have = p.hand.filter((y) => y.kind === 'energy');
         const n = await this.pickNumber(p, 'drawN', Math.min(fx.discardHandEnergyBonus.max, have.length), 'prompt.q.discardHandEnergyHowMany', { c: atk.name, n: fx.discardHandEnergyBonus.n }, `How many Energy cards do you discard from your hand (+${fx.discardHandEnergyBonus.n} each)?`, (k) => k);
