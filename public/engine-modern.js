@@ -613,6 +613,12 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           }
         }
       }
+      // Rocket Brain (Team Rocket's Orbeetle): move 1 damage counter from a Team Rocket's PokAcmon to another of yours, as often as you like.
+      // (pkind weedOut only borrows the bot's "rarely worth it" score, so a bot can't loop; useAbility checks rocketBrain first.)
+      for (const m of this.allMons(p)) if (m.card.powerKind === 'rocketBrain' && this.powerOn(m) && this.allMons(p).some((x) => x.damage && x.name.startsWith("Team Rocket's")) && this.allMons(p).length > 1) {
+        add('power', lbl('ability', { m: m.name, pw: m.card.power.name }), `Ability ${m.card.power.name} of ${m.name}: move 1 damage counter from one of your Team Rocket's PokAcmon to another of your PokAcmon. As often as you like.`, { target: m, pkind: 'weedOut', rocketBrain: true });
+        break;
+      }
       // An Antique Fossil in play may be discarded at any time during your turn.
       // (pkind weedOut only borrows the bot's "rarely worth it" score; useAbility checks fossilDiscard first.)
       for (const m of this.allMons(p)) if (m.card.fossil) add('power', lbl('fossilDiscard', { m: m.name }), `Discard ${m.name} (and its attached cards) from play. This is not a Knock Out.`, { target: m, pkind: 'weedOut', fossilDiscard: true });
@@ -625,6 +631,13 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
     },
 
     async useAbility(p, act) {
+      if (act.rocketBrain) {
+        const m = act.target, pw = m.card.power.name;
+        const from = await this.pickMon(p, 'heal', this.allMons(p).filter((x) => x.damage && x.name.startsWith("Team Rocket's")), 'prompt.q.moveCountersFrom', { c: pw }, 'Move 1 damage counter from which Team Rocket\'s PokAcmon?', (x) => x.damage);
+        const to = from && (await this.pickMon(p, 'heal', this.allMons(p).filter((x) => x !== from), 'prompt.q.moveCountersTo', { c: pw }, 'Put it on which of your PokAcmon?', (x) => x.hpLeft));
+        if (from && to) { from.damage -= 10; to.damage += 10; this.plog(p, 'log.ability', { m: m.name, pw }); this.log('log.counters', { n: 1, list: to.name }, 'dmg'); }
+        return;
+      }
       if (act.fossilDiscard) {
         const m = act.target;
         p.discard.push(...this.removeFromPlay(p, m));
@@ -858,6 +871,12 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         p.discard.push(...a.energy.splice(0)); // Riotous Blasting
         bonus += fx.optionalDiscardAllBonus;
       }
+      if (fx.flipPerOppBenchTails) { // Bench Manipulation: the opponent flips for each of their Benched PokAcmon; damage per tails
+        const o = this.opp(p);
+        let tails = 0;
+        for (let k = 0; k < o.bench.length; k++) if (!(await this.flip('multi', { atk: atk.name, i: k + 1, n: o.bench.length, so: k - tails }, [{ key: 'coin.o.nothing', params: {} }, { key: 'coin.o.plus', params: { n: fx.flipPerOppBenchTails } }]))) tails++;
+        bonus += fx.flipPerOppBenchTails * tails;
+      }
       if (fx.crescendo) { // Crescendo Wave: first attach any number of basic Water Energy from the hand, then count
         for (let k = 0; k < 20; k++) {
           const en = await this.pickCard(p, 'discard', p.hand.filter((y) => basicEnergy(y) && y.energyType === fx.crescendo.type), 'prompt.q.energyFromHand', { c: atk.name }, `You may attach a basic ${fx.crescendo.type} Energy from your hand to ${a.name}.`, { none: true, unique: false, ai: () => 1 });
@@ -960,15 +979,27 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         this.flipEachHits = null;
         if (hits.length) { await this.spread(a, hits.map((m) => [m, fx.flipEachOpp])); this.log('log.benchSnipe', { n: fx.flipEachOpp, list: hits.map((m) => m.name).join(', ') }, 'dmg'); }
       }
-      if (fx.moveBenchCountersToOpp && p.bench.some((x) => x.damage) && this.allMons(o).length) { // Extended Damagriiigus
-        const from = await this.pickMon(p, 'heal', p.bench.filter((x) => x.damage), 'prompt.q.moveCountersFrom', { c: atk.name }, 'Move all damage counters from which of your Benched PokAcmon?', (x) => x.damage);
-        const to = from && (await this.pickMon(p, 'snipe', this.allMons(o), 'prompt.q.moveCountersTo', { c: atk.name }, "Put them on which of the opponent's PokAcmon?", (x) => (x.hpLeft <= from.damage ? 50 : 0) + (x.card.prizes || 1) * 5));
+      if (fx.moveBenchCountersToOpp && p.bench.some((x) => x.damage && (!fx.moveBenchCountersToOpp.prefix || x.name.startsWith(fx.moveBenchCountersToOpp.prefix))) && o.active) { // Extended Damagriiigus
+        const mcOpt = typeof fx.moveBenchCountersToOpp === 'object' ? fx.moveBenchCountersToOpp : {}; // Rocket Mirror: from a Team Rocket's PokAcmon, onto the Active only
+        const from = await this.pickMon(p, 'heal', p.bench.filter((x) => x.damage && (!mcOpt.prefix || x.name.startsWith(mcOpt.prefix))), 'prompt.q.moveCountersFrom', { c: atk.name }, 'Move all damage counters from which of your Benched PokAcmon?', (x) => x.damage);
+        const to = from && (await this.pickMon(p, 'snipe', mcOpt.activeOnly ? [o.active] : this.allMons(o), 'prompt.q.moveCountersTo', { c: atk.name }, "Put them on which of the opponent's PokAcmon?", (x) => (x.hpLeft <= from.damage ? 50 : 0) + (x.card.prizes || 1) * 5));
         if (from && to) {
           const n = from.damage;
           from.damage = 0;
           await this.spread(a, [[to, n]], { counters: true });
           this.log('log.counters', { n: n / 10, list: to.name }, 'dmg');
         }
+      }
+      if (fx.reorderOppTop && o.deck.length) { // Disruptive Radar: look at the top N of the opponent's deck, put them back in any order
+        const top = o.deck.splice(-Math.min(fx.reorderOppTop, o.deck.length));
+        const order = [];
+        while (top.length > 1) {
+          const x = await this.pickCard(p, 'search', top, 'prompt.q.reorderTop', { c: atk.name, k: order.length + 1 }, 'Choose the card to put back next (the last one you choose ends up on top).', { look: top, unique: false, ai: (y) => (y.kind === 'energy' ? 2 : y.ttype === 'supporter' ? 0 : 1) });
+          order.push(...top.splice(top.indexOf(x || top[0]), 1));
+        }
+        order.push(...top);
+        o.deck.push(...order);
+        this.plog(p, 'log.reordered', { n: order.length });
       }
       if (fx.moveOppActiveEnergyToBench && o.active?.energy.length && o.bench.length && !this.effectsBlocked(o.active) &&
         (await this.yesNo(p, 'prompt.q.jammingWing', { c: atk.name }, "Move an Energy from the opponent's Active PokAcmon to one of their Benched PokAcmon?", 1))) { // Jamming Wing
