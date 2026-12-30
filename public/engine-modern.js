@@ -74,6 +74,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (d.card.powerKind === 'bouffer' && this.powerOn(d)) { dmg -= 20; notes.push('reduce'); }
       if (d.card.powerKind === 'bouffer30' && this.powerOn(d)) { dmg -= 30; notes.push('reduce'); } // Bouffalant ex (WHT)
       if (d.card.powerKind === 'thicketBody' && this.powerOn(d)) { dmg -= 30; notes.push('reduce'); }
+      if (tool(d, 'sacredCharm') && a?.card.power?.ability && this.ownerOf(a) !== this.ownerOf(d)) { dmg -= 30; notes.push('reduce'); } // Sacred Charm
+      if (d.effects.selfVuln && dmg > 0 && a && this.ownerOf(a) !== this.ownerOf(d)) dmg += d.effects.selfVuln.n; // Plunging Headbutt
       if (tool(d, 'thickScale') && d.card.type === 'Dragon' && a && ['Grass', 'Fire', 'Water', 'Lightning'].includes(a.card.type) && this.ownerOf(a) !== this.ownerOf(d)) { dmg -= 50; notes.push('reduce'); } // Thick Scale
       if (this.stadiumIs('fullMetalLab') && d.card.type === 'Metal' && a && this.ownerOf(a) !== this.ownerOf(d)) { dmg -= 30; notes.push('reduce'); } // Full Metal Lab
       if (d.effects.screech?.turn === this.turn && dmg > 0) dmg += d.effects.screech.n; // Screech: 50 more damage this turn
@@ -487,7 +489,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       const from = m.name;
       m.stack.push(fromDeck ? this.searchDeck(p, card) : this.takeFromHand(p, card));
       m.playedTurn = this.turn;
-      m.status = {};
+      m.status = this.stadiumIs('dizzyingValley') && m.status.confused ? { confused: true } : {}; // Dizzying Valley
       // Evolving ends the effects of attacks; an Ability's (Stance) and "moved to the Active Spot this turn" (Gale Thrust) stay.
       const kept = Object.entries(m.effects).filter(([k, v]) => v?.src === 'ability' || k === 'movedActive');
       m.effects = { ...Object.fromEntries(kept), evolvedNow: { expires: this.turn } }; // Raid: "if this Pokémon evolved during this turn"
@@ -1730,6 +1732,15 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const sp = x.energy.filter((en) => en.special);
         if (sp.length) { x.energy = x.energy.filter((en) => !sp.includes(en)); o.discard.push(...sp); this.log('log.discardedAll', { m: x.name, n: sp.length }, 'status'); }
       }
+      if (fx.topBenchAny) { // Trick Portal: look at the top N, put any number of Basic Pokémon from them onto the Bench
+        const top = p.deck.slice(-fx.topBenchAny);
+        for (let k = 0; k < top.length && p.bench.length < MAX_BENCH; k++) {
+          const x = await this.pickCard(p, 'search', top.filter((y) => y.kind === 'pokemon' && y.stage === 0 && !y.fossil && p.deck.includes(y)), 'prompt.q.searchPokemon', { c: atk.name }, 'Put a Basic Pokémon onto your Bench (or none to stop)?', { look: top, none: true, ai: () => 1 });
+          if (!x) break;
+          await this.benchFromDeck(p, x);
+        }
+        shuffle(p.deck);
+      }
       if (fx.koOppHpLE) for (const x of this.allMons(o).filter((y) => y.hpLeft <= fx.koOppHpLE && !this.effectsBlocked(y))) { x.damage = Math.max(x.damage, x.maxHp); this.log('log.terminalPeriod', { m: x.name }, 'dmg'); } // Soul Destroyer
       if (fx.shuffleAllEnergySelf && this.allMons(p).includes(a) && a.energy.length) { const n = a.energy.length; p.deck.push(...a.energy.splice(0)); shuffle(p.deck); this.plog(p, 'log.t.shuffledBack', { c: atk.name, n }); } // Sonic Ripper
       if (fx.koExtraPrize && d && d.damage >= d.maxHp) d.extraPrize = fx.koExtraPrize; // Mysterious Signal: KO'd by this attack's damage
@@ -1747,6 +1758,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const hits = this.allMons(o).filter((x) => x.counters && !this.effectsBlocked(x)).map((x) => [x, x.counters * 10]);
         if (hits.length) { await this.spread(a, hits, { counters: true }); this.log('log.counters', { n: hits.reduce((s, h) => s + h[1] / 10, 0), list: hits.map((h) => h[0].name).join(', ') }, 'dmg'); }
       }
+      if (fx.selfVuln && this.allMons(p).includes(a)) a.effects.selfVuln = { n: fx.selfVuln, expires: this.turn + 2 }; // Plunging Headbutt
       if (fx.repulsorAxe && this.allMons(p).includes(a)) a.effects.repulsor = { expires: this.turn + 2, n: fx.repulsorAxe === true ? 80 : fx.repulsorAxe }; // Repulsor Axe: during the opponent's next turn
       if (fx.pollenPrizes && d && o.active === d && this.allMons(o).includes(d)) d.effects.pollen = { turn: this.turn, n: fx.pollenPrizes, expires: this.turn + 3 }; // Plentiful Pollen
       if (fx.attachDiscardAny) await this.attachFromDiscard(p, this.allMons(p), fx.attachDiscardAny.n, (x) => basicEnergy(x) && (!fx.attachDiscardAny.type || x.energyType === fx.attachDiscardAny.type), atk.name, { upTo: /up to/i.test(atk.text || '') });

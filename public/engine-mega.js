@@ -589,6 +589,8 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'accompanyingFlute': if (o.deck.length && o.bench.length < MAX_BENCH && once('flute')) T('accompanyingFlute', {}, "look at the top 5 cards of the opponent's deck and put Basic Pokémon from them onto their Bench."); break;
         case 'enhancedHammer': if (this.allMons(o).some((x) => x.energy.some((en) => en.special)) && once('ehammer')) T('enhancedHammer', {}, "discard a Special Energy from one of the opponent's Pokémon."); break;
         case 'pokeVitalA': for (const m of mons) if (m.damage && once('vital' + m.id)) T('pokeVitalA', { m: m.name }, `heal 150 damage from ${monEn(m)}.`, { target: m }); break;
+        case 'blowtorch': if (p.hand.some((x) => x !== c && basicEnergy(x) && x.energyType === 'Fire') && (this.stadium || this.allMons(o).some((x) => x.tools.length || x.energy.some((en) => en.special))) && once('blowtorch')) T('blowtorch', {}, "discard a Basic Fire Energy from your hand, then discard a Tool or Special Energy from one of the opponent's Pokémon, or the Stadium in play."); break;
+        case 'firebreather': if (deckHas((x) => basicEnergy(x) && x.energyType === 'Fire') && once('firebreather')) T('firebreather', {}, 'take up to 7 Basic Fire Energy from your deck.'); break;
         case 'lumioseGalette': if (p.active && (p.active.damage || p.active.conditions().length) && once('galette')) T('lumioseGalette', {}, 'heal 20 damage and remove a Special Condition from your Active Pokémon.'); break;
         case 'naveen': if (p.deck.length && once('naveen')) T('naveen', {}, 'you may discard any cards from your hand, then draw until you have 5 cards.'); break;
         case 'tarragon': if (p.discard.some((x) => (x.kind === 'pokemon' && x.type === 'Fighting') || (basicEnergy(x) && x.energyType === 'Fighting')) && once('tarragon')) T('tarragon', {}, 'put up to 4 Fighting Pokémon and Basic Fighting Energy from your discard pile into your hand.'); break;
@@ -754,6 +756,29 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'megaSignal': { const x = await take((y) => isMega(y), 'prompt.q.searchPokemon', 'Choose a Mega Evolution Pokémon ex.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
         case 'pokeVitalA': await this.heal(m, 150); break;
         case 'antheaConcordia': p.flags.antheaConcordia = true; break;
+        case 'blowtorch': {
+          const fe = await this.pickCard(p, 'discard', p.hand.filter((x) => basicEnergy(x) && x.energyType === 'Fire'), 'prompt.q.discard1', { c: C(c) }, 'Discard a Basic Fire Energy from your hand.', { unique: false, ai: () => 1 });
+          if (!fe) break;
+          p.discard.push(this.takeFromHand(p, fe));
+          const pool = this.allMons(o).filter((x) => x.tools.length || x.energy.some((en) => en.special));
+          const stadiumOpt = this.stadium && (!pool.length || (await this.yesNo(p, 'prompt.q.discardStadiumBonus', { c: C(c), b: 0 }, 'Discard the Stadium in play instead?', this.stadium.owner !== p.idx ? 1 : 0)));
+          if (stadiumOpt) { this.players[this.stadium.owner].discard.push(this.stadium.card); this.log('log.stadiumOff', { c: C(this.stadium.card) }); this.stadium = null; break; }
+          const t = await this.pickMon(p, 'snipe', pool, 'prompt.q.chillToy', { c: C(c) }, "Discard a Tool or Special Energy from which of the opponent's Pokémon?", (x) => x.tools.length + x.energy.filter((en) => en.special).length);
+          if (!t) break;
+          const opts = [...t.tools.map((x) => x.card), ...t.energy.filter((en) => en.special)];
+          const x = await this.pickCard(p, 'discard', opts, 'prompt.q.chillToy', { c: C(c) }, `Discard which card from ${t.name}?`, { unique: false, ai: () => 1 });
+          if (!x) break;
+          const ti = t.tools.findIndex((y) => y.card === x);
+          if (ti >= 0) { t.tools.splice(ti, 1); this.log('log.toolOff', { m: t.name, c: C(x) }, 'status'); } else { t.energy.splice(t.energy.indexOf(x), 1); this.log('log.energyRemoved', { m: t.name, c: C(x) }); }
+          o.discard.push(x);
+          break;
+        }
+        case 'firebreather': {
+          let n = 0;
+          for (let k = 0; k < 7; k++) { const x = await take((y) => basicEnergy(y) && y.energyType === 'Fire', 'prompt.q.searchEnergy', 'Choose a Basic Fire Energy.', { none: k > 0, ai: () => 1 }); if (!x) break; n++; }
+          shuffle(p.deck); L('drew', { n });
+          break;
+        }
         case 'lumioseGalette': {
           const a = p.active;
           await this.heal(a, 20);
