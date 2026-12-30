@@ -762,8 +762,8 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
         const t = await this.pickMon(p, 'snipe', o.bench.filter((x) => !this.effectsBlocked(x)), 'prompt.q.counters', { c: atk.name, n: fx.benchCounters / 10 }, "Put damage counters on which of the opponent's Benched Pokémon?", (x) => (x.hpLeft <= fx.benchCounters ? 80 : 0) - x.hpLeft / 10);
         if (t) { await this.spread(a, [[t, fx.benchCounters]], { counters: true }); counterLog(this, t, fx.benchCounters); }
       }
-      if (fx.countersMulti) {
-        const pool = this.allMons(o).filter((x) => !this.effectsBlocked(x));
+      if (fx.countersMulti && (!fx.countersMulti.ifDefCondition || o.active?.conditions().length)) { // ifDefCondition: Assassin's Magic
+        const pool = this.allMons(o).filter((x) => !this.effectsBlocked(x) && (!fx.countersMulti.bench || x !== o.active));
         const picked = [];
         for (let k = 0; k < fx.countersMulti.count && pool.length; k++) {
           const t = await this.pickMon(p, 'snipe', pool, 'prompt.q.counters', { c: atk.name, n: fx.countersMulti.n / 10 }, `Put ${fx.countersMulti.n / 10} damage counters on which of the opponent's Pokémon?`, (x) => (x.hpLeft <= fx.countersMulti.n ? 80 + (x.card.prizes || 1) * 10 : 0) - x.hpLeft / 10);

@@ -1690,6 +1690,10 @@ export class Game {
     p.bench[p.bench.indexOf(benched)] = old;
     p.active = benched;
     this.movedToBench = { m: old, turn: this.turn }; // Fall Back to Reload (becameActive looks at it)
+    if (this.modern && this.current === p && this.phase !== 'checkup') { // Holes (the opponent's Team Rocket's Dugtrio): 2 damage counters per Dugtrio
+      const n = this.allMons(this.opp(p)).filter((x) => x.card.powerKind === 'holes' && this.powerOn(x)).length;
+      if (n) { old.damage += 20 * n; this.log('log.counters', { n: 2 * n, list: old.name }, 'dmg'); }
+    }
   }
 
   applyStatus(m, s) {
