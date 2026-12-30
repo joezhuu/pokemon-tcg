@@ -94,6 +94,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if ((tt === 'item' || tt === 'tool') && o.active?.card.powerKind === 'oceanicCurse' && this.powerOn(o.active)) return; // Oceanic Curse (Jellicent ex)
       if (tt === 'item' && o.active?.card.powerKind === 'dauntingGaze' && this.powerOn(o.active)) return; // Daunting Gaze (Tyranitar JTG)
       if (tt === 'item' && p.until.noItems === this.turn) return; // Itchy Pollen
+      if (tt === 'supporter' && p.until.noSupporter === this.turn) return; // Scream (Scream Tail ex)
       if (c.aceSpec && this.allMons(o).some((x) => x.card.powerKind === 'aceNullifier' && x.tools.length && this.powerOn(x))) return; // ACE Nullifier (Genesect)
       const deckHas = (f) => p.deck.some(f);
       const bench = p.bench.length < MAX_BENCH;
@@ -628,6 +629,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'runErrand': if (usable(mon) && !p.flags.runErrand && p.active === mon && p.deck.length) A('draw 2 cards. Once per turn, only while Active (only 1 Run Errand each turn).'); break;
             case 'deepSeaDraw': if (usable(mon) && p.deck.length) A('draw a card, then you may put a card from your hand on the bottom of your deck. Once per turn.'); break;
             case 'oceanicGain': if (usable(mon) && p.active === mon && mon.damage) A('heal 50 damage from this PokAcmon. Once per turn, only while Active.'); break;
+            case 'captivatingInvitation': if (usable(mon) && o.bench.length) A("flip a coin; if heads, switch in one of the opponent's Benched Pokémon, and it becomes Confused. Once per turn."); break;
             case 'pyroDance': if (usable(mon) && (handEnergy('Fire') || handEnergy('Fighting'))) A('attach a basic Fire Energy, a basic Fighting Energy, or one of each from your hand to your Pokémon. Once per turn.'); break;
             case 'selectiveSlime': if (usable(mon) && o.active) A("flip a coin; if heads, make the opponent's Active Pokémon Burned, Confused or Poisoned (your choice). Once per turn."); break;
             case 'subjugatingChains': if (usable(mon) && !p.flags.chains && p.bench.some((x) => x.card.type === 'Darkness' && x.name !== 'Pecharunt ex')) A('switch a Benched Darkness Pokémon (not Pecharunt ex) into the Active Spot; it becomes Poisoned.', { pkind: 'weedOut', chains: true }); break; // bot: weedOut's low score
@@ -752,6 +754,12 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'infernoFandango': await attachFromHand('Fire', this.allMons(p)); p.flags.powers[m.id] = false; break;
         case 'electricStreamer': await attachFromHand('Lightning', this.allMons(p).filter((x) => x.name.startsWith("Iono's"))); p.flags.powers[m.id] = false; break;
         case 'flashingDraw': { const en = m.energy.find((y) => basicEnergy(y) && y.energyType === 'Lightning'); p.discard.push(...m.energy.splice(m.energy.indexOf(en), 1)); this.plog(p, 'log.t.drewN', { n: this.draw(p, Math.max(0, 6 - p.hand.length)) }); break; }
+        case 'captivatingInvitation': { // Florges: heads, a Benched opposing Pokémon comes in Confused
+          if (!(await this.flip('power', { pw: power.name }, [{ key: 'coin.o.lure', params: {} }, { key: 'coin.o.nothing', params: {} }]))) break;
+          const t = await this.pickMon(p, 'lure', o.bench, 'prompt.lure.text', {}, "Pull which of the opponent's Benched Pokémon into the Active Spot?", (x) => -x.hpLeft / 10 + (x.card.prizes ? 40 : 0));
+          if (t) { this.swapActive(o, t); this.log('log.lure', { m: t.name }); if (!this.abilityImmune(o.active)) this.applyStatus(o.active, 'confused'); }
+          break;
+        }
         case 'pyroDance': // Infernape: a basic Fire, a basic Fighting, or one of each from the hand
           for (const ty of ['Fire', 'Fighting']) if (p.hand.some((x) => basicEnergy(x) && x.energyType === ty)) await attachFromHand(ty, this.allMons(p));
           break;
@@ -1151,6 +1159,12 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         if (t && n) { await this.spread(a, [[t, t === o.active ? this.finalDamage(a, t, n).dmg : n]]); this.log('log.benchSnipe', { n, list: t.name }, 'dmg'); }
       }
       if (fx.discardSelfAll && this.allMons(p).includes(a)) { p.discard.push(...this.removeFromPlay(p, a)); this.plog(p, 'log.fossilDiscarded', { m: a.name }); } // Shattering Speed
+      if (fx.noHeadsConfuse && this.multiHeads === 0 && d && o.active === d && !this.effectsBlocked(d)) this.applyStatus(d, 'confused'); // Slurp Slurp: both tails
+      if (fx.oppNoSupporter) { o.until.noSupporter = this.turn + 1; this.log('log.noSupporter', { P: PL(o) }, 'status'); } // Scream
+      if (fx.shuffleOwnBench && p.bench.length) { // Homeward Chime: 1 of your Benched Pokémon and its cards into your deck
+        const t = await this.pickMon(p, 'promote', p.bench, 'prompt.q.shuffleOwn', { c: atk.name }, 'Shuffle which of your Benched Pokémon into your deck?', (x) => x.damage - x.energy.length * 5);
+        if (t) { p.deck.push(...this.removeFromPlay(p, t)); shuffle(p.deck); this.plog(p, 'log.shuffledIn', { m: t.name }); }
+      }
       if (fx.reBrew) { // Re-Brew: 2 damage counters per Basic Grass Energy in the discard pile on 1 Pokémon, then those Energy go into the deck
         const ens = p.discard.filter((x) => basicEnergy(x) && x.energyType === 'Grass');
         if (ens.length) {

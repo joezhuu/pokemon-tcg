@@ -324,6 +324,8 @@ export const STRINGS = {
   'act.t.zinniasTrust': "Play Zinnia's Trust",
   'prompt.q.ogresMaskFrom': "{c}: which Ogerpon ex in play is swapped?",
   'log.ogresMask': '{P}: {a} was swapped with {b} from the discard pile.',
+  'log.noSupporter': "{P} can't play Supporter cards during their next turn.", 'prompt.q.shuffleOwn': '{c}: shuffle which of your Benched Pokémon into your deck?',
+  'coin.o.lure': "Switch in one of the opponent's Benched Pokémon",
   'prompt.q.zeroToHero': '{c}: switch this Palafin for a Palafin ex from your deck?', 'prompt.q.selfCounters': '{c}: how many damage counters on this Pokémon?',
   'act.t.pokeVitalA': 'Poké Vital A: heal {m}', 'act.t.xerosicsMachinations': "Play Xerosic's Machinations",
   'prompt.q.xerosic': '{c}: which card from your hand do you discard?', 'prompt.q.powerglass': 'Powerglass: attach a Basic Energy from your discard pile to {m}?',

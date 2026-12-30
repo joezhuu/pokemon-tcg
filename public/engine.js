@@ -871,6 +871,7 @@ export class Game {
       if (fx.bonusIfOppBenchGE && foe && foe.bench.length >= fx.bonusIfOppBenchGE.min) base += fx.bonusIfOppBenchGE.n; // Deleting Slash
       if (fx.timesSelfBasicEnergy) base = fx.timesSelfBasicEnergy * a.energy.filter((en) => !en.special).length; // Space Crash
       if (fx.bonusIfBenchType && me?.bench.some((x) => x.card.type === fx.bonusIfBenchType.type)) base += fx.bonusIfBenchType.n; // Drill Smash
+      if (fx.timesOwnStage1 && me) base = fx.timesOwnStage1 * this.allMons(me).filter((x) => x.card.stage === 1).length; // One-derful Rumble
       if (fx.timesDefEnergy) base = fx.timesDefEnergy * d.energyTypes.length; // Energy Press
       if (fx.selfCountersTimes) return [0, fx.selfCountersTimes.n * fx.selfCountersTimes.max]; // Undulating Slice
       if (fx.timesOppTypeEnergyAll && foe) base = fx.timesOppTypeEnergyAll.n * this.allMons(foe).reduce((t, x) => t + x.energyTypes.filter((y) => y === fx.timesOppTypeEnergyAll.type).length, 0); // Redirected Sunlight
