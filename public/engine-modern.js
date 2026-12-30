@@ -632,6 +632,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'runErrand': if (usable(mon) && !p.flags.runErrand && p.active === mon && p.deck.length) A('draw 2 cards. Once per turn, only while Active (only 1 Run Errand each turn).'); break;
             case 'deepSeaDraw': if (usable(mon) && p.deck.length) A('draw a card, then you may put a card from your hand on the bottom of your deck. Once per turn.'); break;
             case 'torrentialHeart': if (usable(mon) && p.active === mon && mon.hpLeft > 50 && !mon.effects.boost) A('put 5 damage counters on this Pokémon: its attacks do 120 more damage to the Active Pokémon this turn. Once per turn.'); break; // Feraligatr (offered only while Active)
+            case 'bubbleGathering': if (this.allMons(p).some((x) => x !== mon && x.energy.length)) A('move an Energy from one of your other Pokémon to this Pokémon. As often as you like.'); break; // Azumarill ex
             case 'boisterousWind': if (usable(mon) && o.active?.energy.length && !this.abilityImmune(o.active)) A("flip a coin: heads, put an Energy from the opponent's Active Pokémon into their hand. Once per turn."); break; // Dustox
             case 'lovelyFragrance': if (usable(mon) && this.allMons(p).some((x) => x.damage)) A('heal 30 damage from each of your Pokémon. Once per turn.'); break;
             case 'oceanicGain': if (usable(mon) && p.active === mon && mon.damage) A('heal 50 damage from this PokAcmon. Once per turn, only while Active.'); break;
@@ -937,6 +938,13 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           break;
         }
         case 'oceanicGain': await this.heal(m, 50); break;
+        case 'bubbleGathering': { // Azumarill ex: an Energy from another of your Pokémon to this one, as often as you like
+          p.flags.powers[m.id] = false;
+          const from = await this.pickMon(p, 'discardFrom', this.allMons(p).filter((x) => x !== m && x.energy.length), 'prompt.q.moveFrom', { c: power.name }, 'Move an Energy from which Pokémon?', (x) => (x === p.active ? 0 : 2));
+          const en = from && (await this.pickCard(p, 'discard', from.energy, 'prompt.q.energyFromHand', { c: power.name }, 'Which Energy?', { unique: false, ai: () => 1 }));
+          if (en) { m.energy.push(...from.energy.splice(from.energy.indexOf(en), 1)); this.log('log.energyMoved', { a: from.name, b: m.name, t: { $type: en.energyType } }); }
+          break;
+        }
         case 'boisterousWind': { // Dustox: heads, an Energy from the opponent's Active into their hand
           const o = this.opp(p), t = o.active;
           if (!t?.energy.length || !(await this.flip('power', { pw: power.name }, [{ key: 'coin.o.removeEnergy', params: {} }, { key: 'coin.o.nothing', params: {} }]))) break;
@@ -1147,6 +1155,20 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         if (hits.length) { await this.spread(a, hits.map((x) => [x, fx.dmgEachOppEx])); this.log('log.benchSnipe', { n: fx.dmgEachOppEx, list: names(hits) }, 'dmg'); }
       }
       if (fx.chillCounters && d && o.active === d && !this.effectsBlocked(d)) { d.effects.chill = { n: fx.chillCounters, expires: this.turn + 1 }; this.log('log.chill', { m: d.name, n: fx.chillCounters / 10 }, 'status'); } // Permeating Chill
+      if (fx.flipAllHeadsKO) { // Tri Kinesis: N coins, all heads Knock Out 1 of the opponent's Pokémon
+        let heads = 0;
+        for (let k = 0; k < fx.flipAllHeadsKO; k++) if (await this.flip('multi', { atk: atk.name, i: k + 1, n: fx.flipAllHeadsKO, so: heads }, [{ key: 'coin.o.nothing', params: {} }, { key: 'coin.o.nothing', params: {} }])) heads++;
+        const pool = heads === fx.flipAllHeadsKO ? this.allMons(o).filter((x) => !this.effectsBlocked(x)) : [];
+        const t = pool.length && (await this.pickMon(p, 'snipe', pool, 'prompt.q.euclase', { c: atk.name }, "Knock Out which of the opponent's Pokémon?", (x) => (x.card.prizes || 1) * 10 + (x === o.active ? 1 : 0)));
+        if (t) { t.damage = Math.max(t.damage, t.maxHp); this.log('log.terminalPeriod', { m: t.name }, 'dmg'); }
+      }
+      if (fx.optDiscardStatus && d && o.active === d) { // Disaster Shock: may discard N Energy of a type to apply a status
+        const sp = fx.optDiscardStatus, mine = a.energy.filter((en) => en.energyType === sp.type);
+        if (mine.length >= sp.n && !this.effectsBlocked(d) && (await this.yesNo(p, 'prompt.q.optDiscardStatus', { c: atk.name, n: sp.n }, `Discard ${sp.n} Energy to make the opponent's Active Pokémon ${sp.status}?`, 1))) {
+          for (const en of mine.slice(0, sp.n)) p.discard.push(...a.energy.splice(a.energy.indexOf(en), 1));
+          this.applyStatus(d, sp.status);
+        }
+      }
       if (fx.koOneWithCounters) { // Euclase: Knock Out 1 of the opponent's Pokémon with exactly N damage counters
         const t = await this.pickMon(p, 'snipe', this.allMons(o).filter((x) => x.counters === fx.koOneWithCounters), 'prompt.q.euclase', { c: atk.name }, 'Knock Out which of the opponent\'s Pokémon?', (x) => (x.card.prizes || 1) * 10 + (x === o.active ? 1 : 0));
         if (t) { t.damage = Math.max(t.damage, t.maxHp); this.log('log.terminalPeriod', { m: t.name }, 'dmg'); }
