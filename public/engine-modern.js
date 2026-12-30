@@ -1159,6 +1159,10 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         if (t && n) { await this.spread(a, [[t, t === o.active ? this.finalDamage(a, t, n).dmg : n]]); this.log('log.benchSnipe', { n, list: t.name }, 'dmg'); }
       }
       if (fx.discardSelfAll && this.allMons(p).includes(a)) { p.discard.push(...this.removeFromPlay(p, a)); this.plog(p, 'log.fossilDiscarded', { m: a.name }); } // Shattering Speed
+      if (fx.stadiumBenchSpread && this.stadium) { // Ground Crasher: with a Stadium in play, damage to each Benched Pokémon, then discard the Stadium
+        if (o.bench.length) { await this.spread(a, o.bench.map((x) => [x, fx.stadiumBenchSpread])); this.log('log.benchSnipe', { n: fx.stadiumBenchSpread, list: names(o.bench) }, 'dmg'); }
+        this.players[this.stadium.owner].discard.push(this.stadium.card); this.log('log.stadiumOff', { c: C(this.stadium.card) }); this.stadium = null;
+      }
       if (fx.noHeadsConfuse && this.multiHeads === 0 && d && o.active === d && !this.effectsBlocked(d)) this.applyStatus(d, 'confused'); // Slurp Slurp: both tails
       if (fx.oppNoSupporter) { o.until.noSupporter = this.turn + 1; this.log('log.noSupporter', { P: PL(o) }, 'status'); } // Scream
       if (fx.shuffleOwnBench && p.bench.length) { // Homeward Chime: 1 of your Benched Pokémon and its cards into your deck
