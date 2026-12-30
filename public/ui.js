@@ -3012,7 +3012,9 @@ function openPicker({ prompt, slots, picks, pool, noneOk, words = [], done }) {
     stacks.forEach((s) => inspectables.set('c' + s.card.uid, s.card));
     const filled = slots.map(() => null); // each box holds a pick ({ id, card, gi }) or null
     const used = (s) => filled.filter((f) => f && s.picks.includes(f)).length;
-    const free = (s) => s.picks.find((pk) => !filled.includes(pk));
+    // prompt.distinct (Crispin: 'energyType'): no 2 boxes may hold cards that share this value.
+    const clash = (s) => prompt.distinct && filled.some((f) => f && f.card[prompt.distinct] === s.card[prompt.distinct]);
+    const free = (s) => (clash(s) ? null : s.picks.find((pk) => !filled.includes(pk)));
     // All boxes at once: "Choose card 1 of 2..." becomes "Choose 2 cards...".
     const allAtOnce = { 'prompt.q.discardK': 'prompt.q.discardN', 'prompt.q.keepK': 'prompt.q.keepN' }[prompt.text];
     // Several boxes from one search: "Choose a Pokémon ex." becomes "Choose up to 3 Pokémon ex to put into your hand."

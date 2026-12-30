@@ -1179,11 +1179,11 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         }
         case 'carmine': p.discard.push(...p.hand.splice(0)); L('drew', { n: this.draw(p, 5) }); break;
         case 'crispin': {
-          const first = await this.pickCard(p, 'search', p.deck.filter(basicEnergy), 'prompt.q.searchEnergy', { c: C(c) }, 'Choose 2 Basic Energy of different types. The first goes into your hand, the second is attached to one of your Pokémon.', { of: 2, ai: () => 1 });
+          const first = await this.pickCard(p, 'search', p.deck.filter(basicEnergy), 'prompt.q.searchEnergy', { c: C(c) }, 'Choose 2 Basic Energy of different types. The first goes into your hand, the second is attached to one of your Pokémon. If you choose only 1, it goes into your hand.', { of: 2, distinct: 'energyType', ai: () => 1 });
           if (first) {
             p.hand.push(this.searchDeck(p, first));
-            const second = await this.pickCard(p, 'search', p.deck.filter((y) => basicEnergy(y) && y.energyType !== first.energyType), 'prompt.q.searchEnergy', { c: C(c) }, 'Choose a Basic Energy of another type to attach.', { of: 2, none: true, ai: () => 1 });
-            if (second) {
+            const second = await this.pickCard(p, 'search', p.deck.filter((y) => basicEnergy(y) && y.energyType !== first.energyType), 'prompt.q.searchEnergy', { c: C(c) }, 'Choose a Basic Energy of another type to attach.', { of: 2, distinct: 'energyType', none: true, ai: () => 1 });
+            if (second && this.allMons(p).length) {
               const t = await this.pickMon(p, 'attachTo', this.allMons(p), 'prompt.q.attachTo', { c: C(c) }, `Attach ${second.name} to which Pokémon?`, (x) => (x === p.active ? 2 : 0) + (x.card.attacks?.some((a) => a.cost.includes(second.energyType)) ? 2 : 0));
               await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: second });
               t.energy.push(this.searchDeck(p, second));

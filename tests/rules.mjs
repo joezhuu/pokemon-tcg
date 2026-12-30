@@ -1347,5 +1347,30 @@ const sm = (c) => /^sm\d|^smp|^sm75|^sm35/.test(c.set || '');
     check('Cyrano: the 3 picks are in the hand', [exs[0], exs[1], exs[3]].every((x) => me.hand.includes(x)));
     delete g.controllers[0].chooseMany;
   }
+}{ // Crispin: 2 Basic Energy of different types (one to the hand, one attached); only 1 type means hand only
+  const cr = Object.values(CARDS).find((x) => x.tkind === 'crispin') || { id: 'SCR-133', name: 'Crispin', kind: 'trainer', trainer: 'supporter', ttype: 'supporter', tkind: 'crispin', set: 'sv7' };
+  if (!cr) check('Crispin card found', false);
+  else for (const [label, deck, pickN, wantHand, wantAttach] of [
+    ['two types', () => [en('Fire'), en('Fire'), en('Water')], (d) => [d[0], d[2]], 1, 1],
+    ['one type in the deck', () => [en('Fire'), en('Fire')], (d) => [d[0], d[1]], 1, 0],
+    ['only 1 chosen', () => [en('Fire'), en('Water')], (d) => [d[0]], 1, 0],
+  ]) {
+    const g = newGame(['swsh-charizard', 'swsh-zacian']);
+    const [me] = g.players;
+    const d = deck();
+    me.deck = [...d];
+    me.active = mon(g, 'Muk');
+    const c = { ...cr, uid: uid++ };
+    me.hand = [c];
+    const onBoard = () => g.allMons(me).reduce((n, m) => n + m.energy.filter((x) => d.includes(x)).length, 0);
+    let asked = null;
+    g.controllers[0].chooseMany = async (gg, pp, pr) => { asked = pr; return pickN(d).map((x) => String(x.uid)); };
+    const act = g.legalActions(me).find((a) => a.kind === 'trainer' && a.card === c);
+    if (act) await g.perform(me, act);
+    const inHand = me.hand.filter((x) => d.includes(x)).length;
+    check(`Crispin (${label}): the window says types must differ`, asked?.distinct === 'energyType', `${asked?.distinct}`);
+    check(`Crispin (${label}): ${wantHand} to the hand, ${wantAttach} attached`, inHand === wantHand && onBoard() === wantAttach, `hand ${inHand} board ${onBoard()}`);
+    delete g.controllers[0].chooseMany;
+  }
 }console.log(`scenario checks: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
