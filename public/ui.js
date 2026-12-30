@@ -3015,7 +3015,16 @@ function openPicker({ prompt, slots, picks, pool, noneOk, words = [], done }) {
     const free = (s) => s.picks.find((pk) => !filled.includes(pk));
     // All boxes at once: "Choose card 1 of 2..." becomes "Choose 2 cards...".
     const allAtOnce = { 'prompt.q.discardK': 'prompt.q.discardN', 'prompt.q.keepK': 'prompt.q.keepN' }[prompt.text];
-    const text = slots.length > 1 && allAtOnce ? t(allAtOnce, { ...prompt.params, n: slots.length }) : t(prompt.text, prompt.params);
+    // Several boxes from one search: "Choose a Pokémon ex." becomes "Choose up to 3 Pokémon ex to put into your hand."
+    const upTo = () => {
+      if (slots.length < 2 || slots.some((sl) => sl.label) || !prompt.en) return null;
+      const m = /^Choose (?:a|an|one) (.+?)\.?$/i.exec(prompt.en);
+      if (!m) return prompt.en; // already written for all the boxes (Crispin)
+      const what = m[1].replace(/ card$/, ' cards').replace(/ from your (deck|discard pile)$/, '');
+      const into = /into your hand/.test(t(prompt.text, prompt.params)) && !/ to /.test(what) ? ' to put into your hand' : '';
+      return `Choose up to ${slots.length} ${what}${into}.`;
+    };
+    const text = slots.length > 1 && allAtOnce ? t(allAtOnce, { ...prompt.params, n: slots.length }) : upTo() || t(prompt.text, prompt.params);
     const title = t(prompt.title, prompt.params);
     const wordBtn = (o) => `<button class="opt-word" data-word="${esc(o.id)}">${esc(t(o.label.key, o.label.params))}</button>`;
     let root;
@@ -3039,9 +3048,14 @@ function openPicker({ prompt, slots, picks, pool, noneOk, words = [], done }) {
     const finish = (v) => { inspect(null); closeModal(); resolve(v); };
     openModal(() => `<div class="pk-root">${searchBar(title, `<span class="many-count pk-count"></span>${words.map(wordBtn).join('')}`,
         `<button class="primary" data-confirm ${prompt.params?.instant ? 'style="display:none"' : ''}>${esc(t('ui.confirm'))}</button>`)}
-      <p class="pk-text">${esc(text)}</p>
-      <div class="pk-top"><div class="pk-source" aria-hidden="true">${tableCard?.card?.img ? `<img src="${esc(tableCard.card.img)}" alt="" draggable="false">` : ''}</div><div class="pk-slots"></div><div class="pk-source pk-source-gap" aria-hidden="true"></div></div>
-      <div class="pk-grid"></div></div>`,
+      <div class="pk-split">
+        ${tableCard?.card?.img ? `<div class="pk-left"><img class="pk-source" src="${esc(tableCard.card.img)}" alt="${esc(cardName(tableCard.card))}" draggable="false"></div>` : ''}
+        <div class="pk-right">
+          <div class="pk-slots"></div>
+          <p class="pk-text">${esc(text)}</p>
+          <div class="pk-grid"></div>
+        </div>
+      </div></div>`,
     (body) => {
       root = body.querySelector('.pk-root');
       root.addEventListener('click', (e) => {

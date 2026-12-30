@@ -1269,7 +1269,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.attachFromTop && p.deck.length) { // Larimar Rain: any Energy cards from the top N onto your Pokémon
         const top = p.deck.splice(-fx.attachFromTop);
         for (;;) {
-          const en = await this.pickCard(p, 'search', top.filter((y) => y.kind === 'energy'), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose an Energy card to attach (or none to stop).', { look: top, none: true, unique: false, ai: () => 1 });
+          const en = await this.pickCard(p, 'search', top.filter((y) => y.kind === 'energy'), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose an Energy card to attach (or none to stop).', { of: top.filter((y) => y.kind === 'energy').length, look: top, none: true, unique: false, ai: () => 1 });
           if (!en) break;
           const t = await this.pickMon(p, 'attachTo', this.allMons(p), 'prompt.q.attachTo', { c: atk.name }, `Attach ${en.name} to which Pokémon?`, (x) => (x.card.attacks.some((y) => y.cost.includes(en.energyType)) ? 2 : 0) + (x === a ? 1 : 0) - x.energy.length * 0.2);
           await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: en });
@@ -1337,7 +1337,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.benchFromTop && p.deck.length && p.bench.length < this.benchMax(p)) { // Cinnabar Lure: any number of Basic Pokémon from the top N onto the Bench
         const top = p.deck.splice(-fx.benchFromTop);
         while (p.bench.length < this.benchMax(p)) {
-          const x = await this.pickCard(p, 'search', top.filter((y) => isBasic(y)), 'prompt.q.callFamily', { c: atk.name }, 'Choose a Basic Pokémon to put onto your Bench.', { look: top, none: true, unique: false, ai: (y) => y.hp });
+          const x = await this.pickCard(p, 'search', top.filter((y) => isBasic(y)), 'prompt.q.callFamily', { c: atk.name }, 'Choose a Basic Pokémon to put onto your Bench.', { of: this.benchMax(p) - p.bench.length, look: top, none: true, unique: false, ai: (y) => y.hp });
           if (!x) break;
           top.splice(top.indexOf(x), 1);
           const nm = new Mon(x, this.turn); p.bench.push(nm); this.plog(p, 'log.bench', { c: C(x) }); await this.modernBenched(p, nm);
@@ -1744,7 +1744,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.topBenchAny) { // Trick Portal: look at the top N, put any number of Basic Pokémon from them onto the Bench
         const top = p.deck.slice(-fx.topBenchAny);
         for (let k = 0; k < top.length && p.bench.length < this.benchMax(p); k++) {
-          const x = await this.pickCard(p, 'search', top.filter((y) => y.kind === 'pokemon' && y.stage === 0 && !y.fossil && p.deck.includes(y)), 'prompt.q.searchPokemon', { c: atk.name }, 'Put a Basic Pokémon onto your Bench (or none to stop)?', { look: top, none: true, ai: () => 1 });
+          const x = await this.pickCard(p, 'search', top.filter((y) => y.kind === 'pokemon' && y.stage === 0 && !y.fossil && p.deck.includes(y)), 'prompt.q.searchPokemon', { c: atk.name }, 'Put a Basic Pokémon onto your Bench (or none to stop)?', { of: this.benchMax(p) - p.bench.length, look: top, none: true, ai: () => 1 });
           if (!x) break;
           await this.benchFromDeck(p, x);
         }

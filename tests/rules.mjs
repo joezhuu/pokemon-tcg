@@ -1329,5 +1329,23 @@ const sm = (c) => /^sm\d|^smp|^sm75|^sm35/.test(c.set || '');
   calls = 0;
   const bot = await loop(2);
   check('Multi search: a screen without the window picks one at a time', calls === 0 && bot.length === 2);
+}{ // Cyrano, played for real: one window with 3 boxes, and the 3 picks go to the hand
+  const g = newGame(['swsh-charizard', 'swsh-zacian']);
+  const [me] = g.players;
+  const cy = Object.values(CARDS).find((x) => x.tkind === 'cyrano') || { id: 'SSP-170', name: 'Cyrano', kind: 'trainer', trainer: 'supporter', ttype: 'supporter', tkind: 'cyrano', set: 'sv8' };
+  const exs = ['Charizard ex', 'Dragapult ex', 'Charizard ex', 'Dragapult ex'].map((n) => card(n));
+  me.deck = [...exs, card('Pawmi'), card('Pawmi')];
+  if (!cy) check('Cyrano card found', false);
+  else {
+    const c = { ...cy, uid: 900001 };
+    me.hand.push(c);
+    let asked = null;
+    g.controllers[0].chooseMany = async (gg, pp, pr) => { asked = pr; return [String(exs[0].uid), String(exs[1].uid), String(exs[3].uid)]; };
+    const act = g.legalActions(me).find((a) => a.kind === 'trainer' && a.card === c);
+    if (act) await g.perform(me, act);
+    check('Cyrano: one window with 3 boxes', !!asked && asked.max === 3, `asked ${asked?.max}`);
+    check('Cyrano: the 3 picks are in the hand', [exs[0], exs[1], exs[3]].every((x) => me.hand.includes(x)));
+    delete g.controllers[0].chooseMany;
+  }
 }console.log(`scenario checks: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

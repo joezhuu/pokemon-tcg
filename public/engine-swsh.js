@@ -42,8 +42,8 @@ export function installSwsh(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
 
     async playSwshTrainer(p, o, c, act, L) {
       const pokeAi = (x) => (x.stage > 0 && this.allMons(p).some((y) => y.name === x.evolvesFrom) ? 10 : 0) + (x.prizes ? 6 : 0) + (x.stage === 0 && p.bench.length < this.benchMax(p) ? 3 : 0);
-      const take = async (ok, text, en, { none = false, ai = pokeAi } = {}) => {
-        const x = await this.pickCard(p, 'search', p.deck.filter(ok), text, { c: C(c) }, en, { none, ai });
+      const take = async (ok, text, en, { none = false, ai = pokeAi, of = 1 } = {}) => {
+        const x = await this.pickCard(p, 'search', p.deck.filter(ok), text, { c: C(c) }, en, { none, ai, of });
         if (x) p.hand.push(p.deck.splice(p.deck.indexOf(x), 1)[0]);
         return x;
       };
@@ -74,7 +74,7 @@ export function installSwsh(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         }
         case 'capaciousBucket': {
           let n = 0;
-          for (let k = 0; k < 2; k++) if (await take((y) => y.kind === 'energy' && y.energyType === 'Water', 'prompt.q.searchEnergyAny', 'Choose a Water Energy card.', { none: true, ai: () => 1 })) n++;
+          for (let k = 0; k < 2; k++) if (await take((y) => y.kind === 'energy' && y.energyType === 'Water', 'prompt.q.searchEnergyAny', 'Choose a Water Energy card.', { of: 2, none: true, ai: () => 1 })) n++;
           shuffle(p.deck);
           L('gotN', { n });
           break;
@@ -150,7 +150,7 @@ export function installSwsh(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
               { id: 'energy', label: { key: 'opt.soniaEnergy' }, en: 'Up to 2 basic Energy.', ai: p.hand.some(basicEnergy) ? 0 : 1.5 }], { params: { c: C(c) }, en: 'Sonia: Basic Pokémon or basic Energy?' })
             : hasMon ? 'pokemon' : 'energy';
           let n = 0;
-          for (let k = 0; k < 2; k++) if (await take(id === 'pokemon' ? isBasic : basicEnergy, id === 'pokemon' ? 'prompt.q.searchPokemon' : 'prompt.q.searchEnergy', 'Choose a card.', { none: true, ai: id === 'pokemon' ? pokeAi : () => 1 })) n++;
+          for (let k = 0; k < 2; k++) if (await take(id === 'pokemon' ? isBasic : basicEnergy, id === 'pokemon' ? 'prompt.q.searchPokemon' : 'prompt.q.searchEnergy', 'Choose a card.', { of: 2, none: true, ai: id === 'pokemon' ? pokeAi : () => 1 })) n++;
           shuffle(p.deck);
           L('gotN', { n });
           break;

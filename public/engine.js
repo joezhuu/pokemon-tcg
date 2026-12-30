@@ -312,9 +312,10 @@ export class Game {
     // answers are handed out one at a time to the repeated calls of the same loop. Bots still pick one at a time.
     const ctl = this.controllers[p.idx];
     if (kind === 'search' && of > 1 && batch && ctl.chooseMany && cards.length) {
-      const key = `${p.idx}|${text}|${of}`;
+      // The count can shrink between picks (a loop bound like the deck size), so it is not part of the key.
+      const key = `${p.idx}|${text}`;
       if (this._batch?.key !== key) {
-        const ids = await ctl.chooseMany(this, p, { kind, title: 'prompt.gen.title', text, params, cards: [...cards], max: Math.min(of, cards.length),
+        const ids = await ctl.chooseMany(this, p, { kind, title: 'prompt.gen.title', text, params, en, cards: [...cards], max: Math.min(of, cards.length),
           show: look ? look.filter((c) => !p.hand.includes(c)) : fromDeck ? [...p.deck] : null });
         this._batch = { key, left: of, queue: (ids || []).map((id) => cards.find((c) => String(c.uid) === String(id))).filter(Boolean) };
       }

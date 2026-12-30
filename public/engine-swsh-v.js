@@ -86,7 +86,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
       }
       if (c.special === 'telepathic' && m.card.type === 'Psychic') { // Telepathic Psychic Energy: up to 2 Basic Psychic Pokémon from the deck onto the Bench
         for (let k = 0; k < 2 && p.bench.length < this.benchMax(p); k++) {
-          const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'pokemon' && y.stage === 0 && y.type === 'Psychic' && !y.fossil), 'prompt.q.searchPokemon', { c: C(c) }, 'Put a Basic Psychic Pokémon onto your Bench?', { none: true, ai: () => 1 });
+          const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'pokemon' && y.stage === 0 && y.type === 'Psychic' && !y.fossil), 'prompt.q.searchPokemon', { c: C(c) }, 'Put a Basic Psychic Pokémon onto your Bench?', { of: 2, none: true, ai: () => 1 });
           if (!x) break;
           await this.benchFromDeck(p, x);
         }
@@ -421,8 +421,8 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
 
     async playSwshVTrainer(p, o, c, act, L) {
       const pokeAi = (x) => (x.stage > 0 && this.allMons(p).some((y) => y.name === x.evolvesFrom) ? 10 : 0) + (x.prizes ? 6 : 0) + (x.stage === 0 && p.bench.length < this.benchMax(p) ? 3 : 0);
-      const take = async (ok, text, en, { none = false, ai = pokeAi } = {}) => {
-        const x = await this.pickCard(p, 'search', p.deck.filter(ok), text, { c: C(c) }, en, { none, ai });
+      const take = async (ok, text, en, { none = false, ai = pokeAi, of = 1 } = {}) => {
+        const x = await this.pickCard(p, 'search', p.deck.filter(ok), text, { c: C(c) }, en, { none, ai, of });
         if (x) p.hand.push(p.deck.splice(p.deck.indexOf(x), 1)[0]);
         return x;
       };
@@ -482,7 +482,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
           const top = p.deck.slice(-7);
           let n = 0;
           for (;;) { // "any number of Energy cards you find there"
-            const en = await this.pickCard(p, 'search', top.filter((x) => x.kind === 'energy' && p.deck.includes(x)), 'prompt.q.searchEnergyAny', { c: C(c) }, 'Take an Energy card? (Choose nothing to stop.)', { look: top, none: true, unique: false, ai: () => 1 });
+            const en = await this.pickCard(p, 'search', top.filter((x) => x.kind === 'energy' && p.deck.includes(x)), 'prompt.q.searchEnergyAny', { c: C(c) }, 'Take an Energy card? (Choose nothing to stop.)', { of: top.filter((x) => x.kind === 'energy' && p.deck.includes(x)).length, look: top, none: true, unique: false, ai: () => 1 });
             if (!en) break;
             p.deck.splice(p.deck.indexOf(en), 1); p.hand.push(en); n++;
           }
@@ -492,7 +492,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
         }
         case 'lady': {
           let n = 0;
-          for (let k = 0; k < 4; k++) if (await take(basicEnergy, 'prompt.q.searchEnergy', 'Choose a basic Energy.', { none: true, ai: () => 1 })) n++;
+          for (let k = 0; k < 4; k++) if (await take(basicEnergy, 'prompt.q.searchEnergy', 'Choose a basic Energy.', { of: 4, none: true, ai: () => 1 })) n++;
           shuffle(p.deck);
           L('gotN', { n });
           break;
@@ -549,14 +549,14 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
         case 'fogCrystal': { const x = await take((y) => ofType('Psychic')(y) || (isBasic(y) && y.type === 'Psychic'), 'prompt.q.searchAny', 'Choose a basic Psychic Energy or a Basic Psychic Pokémon.', { ai: (y) => (y.kind === 'pokemon' ? 2 : 1) }); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
         case 'energySpinner': {
           let n = 0;
-          for (let k = 0; k < (this.turn === 2 ? 3 : 1); k++) if (await take(basicEnergy, 'prompt.q.searchEnergy', 'Choose a basic Energy.', { none: true, ai: () => 1 })) n++;
+          for (let k = 0; k < (this.turn === 2 ? 3 : 1); k++) if (await take(basicEnergy, 'prompt.q.searchEnergy', 'Choose a basic Energy.', { of: (this.turn === 2 ? 3 : 1), none: true, ai: () => 1 })) n++;
           shuffle(p.deck);
           L('gotN', { n });
           break;
         }
         case 'tagCall': {
           let n = 0;
-          for (let k = 0; k < 2; k++) if (await take((x) => tag(x, 'TAG TEAM'), 'prompt.q.searchAny', 'Choose a TAG TEAM card.', { none: true, ai: (x) => (x.kind === 'pokemon' ? 2 : 1) })) n++;
+          for (let k = 0; k < 2; k++) if (await take((x) => tag(x, 'TAG TEAM'), 'prompt.q.searchAny', 'Choose a TAG TEAM card.', { of: 2, none: true, ai: (x) => (x.kind === 'pokemon' ? 2 : 1) })) n++;
           shuffle(p.deck);
           L('gotN', { n });
           break;

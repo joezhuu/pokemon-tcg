@@ -353,8 +353,8 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
       }
     },
     async playSmTrainer(p, o, c, act, L) {
-      const take = async (ok, text, en, { none = false, ai = () => 1 } = {}) => {
-        const x = await this.pickCard(p, 'search', p.deck.filter(ok), text, { c: C(c) }, en, { none, ai });
+      const take = async (ok, text, en, { none = false, ai = () => 1, of = 1 } = {}) => {
+        const x = await this.pickCard(p, 'search', p.deck.filter(ok), text, { c: C(c) }, en, { none, ai, of });
         if (x) p.hand.push(p.deck.splice(p.deck.indexOf(x), 1)[0]);
         return x;
       };
@@ -376,7 +376,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
         }
         case 'apricornMaker': {
           let n = 0;
-          for (let k = 0; k < 2; k++) if (await take((x) => x.ttype === 'item' && x.name.includes('Ball'), 'prompt.q.searchTrainer', 'Choose an Item with "Ball" in its name.', { none: true })) n++;
+          for (let k = 0; k < 2; k++) if (await take((x) => x.ttype === 'item' && x.name.includes('Ball'), 'prompt.q.searchTrainer', 'Choose an Item with "Ball" in its name.', { of: 2, none: true })) n++;
           shuffle(p.deck);
           L('gotN', { n });
           break;
@@ -495,7 +495,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
         }
         case 'pokemonFanClub': {
           let n = 0;
-          for (let k = 0; k < 2; k++) if (await take(isBasic, 'prompt.q.searchPokemon', 'Choose a Basic Pokémon.', { none: true, ai: (x) => x.hp })) n++;
+          for (let k = 0; k < 2; k++) if (await take(isBasic, 'prompt.q.searchPokemon', 'Choose a Basic Pokémon.', { of: 2, none: true, ai: (x) => x.hp })) n++;
           shuffle(p.deck);
           L('gotN', { n });
           break;

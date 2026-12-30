@@ -1562,13 +1562,15 @@ body #modal .dialog.sheet.big { width: 96vw !important; max-width: none !importa
 #modal .dialog.sheet.big .pk-root { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 #modal .dialog.sheet.big .search-actions { position: static; flex: none; }
 #modal .dialog.sheet.big .pk-text { flex: none; margin: 0 0 8px; max-width: none; text-align: left; }
-.pk-top { flex: none; display: flex; align-items: flex-start; gap: 12px; padding: 8px 0 12px; border-bottom: 1px solid rgba(255,255,255,.12); margin-bottom: 10px; }
-/* the card that was played sits on the left; the boxes for the picks are in the middle */
-.pk-source { flex: none; width: 104px; aspect-ratio: 63 / 88; }
-.pk-source img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; box-shadow: 0 6px 16px rgba(0,0,0,.5); }
-.pk-slots { flex: 1; display: flex; justify-content: center; gap: 12px; padding: 0; }
+/* Search window: the played card big on the left; on the right the boxes, the text, then the whole deck */
+.pk-split { flex: 1; min-height: 0; display: flex; gap: 22px; }
+.pk-left { flex: none; width: clamp(180px, 20vw, 300px); padding-top: 4px; }
+.pk-source { display: block; width: 100%; aspect-ratio: 63 / 88; object-fit: cover; border-radius: 12px; box-shadow: 0 10px 28px rgba(0,0,0,.55); }
+.pk-right { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.pk-slots { flex: none; display: flex; justify-content: center; gap: 16px; padding: 4px 0 12px; }
+#modal .dialog.sheet.big .pk-right .pk-text { margin: 0 0 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,.12); text-align: center; font-size: 17px; font-weight: 700; }
 .pk-slot.drop { border-color: var(--yellow); background: rgba(255,203,5,.12); }
-.pk-slot { position: relative; width: 104px; aspect-ratio: 63 / 88; border: 2px dashed rgba(255,255,255,.4); border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+.pk-slot { position: relative; width: 140px; aspect-ratio: 63 / 88; border: 2px dashed rgba(255,255,255,.4); border-radius: 8px; display: flex; align-items: center; justify-content: center; }
 .pk-slot.full { border: 2px solid var(--yellow); cursor: pointer; }
 .pk-slot img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; }
 .pk-slot-label { position: absolute; bottom: -2px; left: 50%; transform: translate(-50%, 100%); font-size: 11px; font-weight: 700; color: rgba(255,255,255,.75); white-space: nowrap; }
