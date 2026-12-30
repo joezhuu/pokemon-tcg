@@ -2549,6 +2549,131 @@ function chooseOnTable(prompt, { targets, max = 1, noneOk = false, words = [], i
     panel.querySelectorAll('[data-word]').forEach((b) => (b.onclick = () => finish({ word: b.dataset.word })));
   });
 }
+// Move Energy onto one Pokémon (Rapid Vernier). Click one of your Pokémon with Energy: its Energy cards come off and
+// lie between your Active Pokémon and your deck. Drag them (or click them) onto the target. Click another Pokémon and
+// whatever was not dragged goes back to the one before. Done answers the uids of every Energy moved.
+function moveEnergyStage({ title, target, sources }) {
+  return new Promise((resolve) => {
+    try { render(); } catch { /* drawn again later */ }
+    inspect(null);
+    const moved = []; // Energy cards dragged onto the target, in order
+    let open = null; // the Pokémon whose Energy is laid out
+    const left = (x) => x.energy.filter((c) => !moved.includes(c));
+    const monEl = (x) => document.querySelector(`.mon[data-mon="${x.id}"]`);
+    const box = document.createElement('div');
+    box.id = 'em-float';
+    box.innerHTML = `<div class="tp-title">${esc(title)}</div>
+      <p class="tp-text">Click a Pokémon with Energy. Drag its Energy onto ${esc(target.name)}.</p>
+      <div class="em-tray"></div><p class="tp-count"></p>
+      <div class="tp-btns"><button class="primary" data-em-ok>${esc(t('ui.confirm'))}</button></div>`;
+    document.body.append(box);
+    // Between your Active Pokémon and your deck; the middle of the screen if there is no room.
+    const place = () => {
+      const a = document.querySelector('#you-active .top-card')?.getBoundingClientRect();
+      const d = document.querySelector('#you-piles [data-pile="deck"]')?.getBoundingClientRect();
+      // As wide as the gap allows (180-300 px), so it covers neither card.
+      const gap = a && d && d.left > a.right ? d.left - a.right - 24 : 300;
+      box.style.width = `${Math.round(Math.max(180, Math.min(300, gap)))}px`;
+      const w = box.offsetWidth, h = box.offsetHeight;
+      let x = (innerWidth - w) / 2, y = (innerHeight - h) / 2;
+      if (a) {
+        x = d && d.left > a.right ? a.right + (d.left - a.right - w) / 2 : a.right + 24;
+        y = a.top + a.height / 2 - h / 2;
+      }
+      box.style.left = `${Math.round(Math.max(8, Math.min(x, innerWidth - w - 8)))}px`;
+      box.style.top = `${Math.round(Math.max(8, Math.min(y, innerHeight - h - 8)))}px`;
+    };
+    const icons = (cards) => cards.map((c) => energyIcon(c.energyType)).join('');
+    const draw = () => {
+      for (const x of sources) {
+        const el = monEl(x);
+        if (!el) continue;
+        el.classList.toggle('tp-target', left(x).length > 0);
+        el.classList.toggle('tp-on', x === open);
+        // Energy laid out on the table, or already moved, is no longer shown under this Pokémon.
+        const gone = new Set([...moved, ...(x === open ? x.energy : [])].map((c) => String(c.uid)));
+        el.querySelectorAll('.tucked[data-cuid]').forEach((tk) => { tk.style.visibility = gone.has(tk.dataset.cuid) ? 'hidden' : ''; });
+        const row = el.querySelector('.en-row');
+        if (row) row.innerHTML = icons(x.energy.filter((c) => !gone.has(String(c.uid))));
+      }
+      const tEl = monEl(target);
+      if (tEl) {
+        tEl.classList.add('em-drop');
+        const host = tEl.querySelector('.top-card') || tEl;
+        let row = host.querySelector('.en-row');
+        if (!row && (target.energy.length || moved.length)) { row = document.createElement('div'); row.className = 'en-row'; host.append(row); }
+        if (row) row.innerHTML = icons([...target.energy, ...moved]);
+      }
+      const tray = box.querySelector('.em-tray');
+      tray.innerHTML = open
+        ? (left(open).length
+          ? left(open).map((c) => `<div class="em-card" draggable="true" data-uid="${c.uid}" title="${esc(cardName(c))}"><img src="${c.img}" alt="${esc(cardName(c))}" draggable="false"></div>`).join('')
+          : `<p class="em-empty">All Energy from ${esc(open.name)} moved.</p>`)
+        : '<p class="em-empty">No Pokémon chosen yet.</p>';
+      box.querySelector('.tp-count').textContent = moved.length ? `${moved.length} Energy moved to ${target.name}` : '';
+      place();
+    };
+    const take = (uid) => {
+      const c = open && left(open).find((x) => String(x.uid) === String(uid));
+      if (c) { moved.push(c); draw(); }
+    };
+    const finish = () => {
+      pickDraw = null;
+      document.removeEventListener('click', onClick, true);
+      document.removeEventListener('dragover', onOver);
+      document.removeEventListener('drop', onDrop);
+      window.removeEventListener('resize', place);
+      document.querySelectorAll('.tp-target, .tp-on, .em-drop').forEach((el) => el.classList.remove('tp-target', 'tp-on', 'em-drop', 'em-over'));
+      box.remove();
+      resolve(moved.map((c) => String(c.uid)));
+    };
+    // A click on one of your Pokémon with Energy lays its Energy out (what was laid out before goes back).
+    const onClick = (e) => {
+      if (box.contains(e.target)) return;
+      const el = e.target.closest?.('.mon[data-mon]');
+      const x = el && sources.find((y) => String(y.id) === el.dataset.mon);
+      if (!x) return;
+      e.preventDefault(); e.stopPropagation();
+      if (!left(x).length) return;
+      open = x === open ? null : x;
+      inspect(null);
+      draw();
+    };
+    document.addEventListener('click', onClick, true);
+    window.addEventListener('resize', place);
+    box.addEventListener('click', (e) => {
+      if (e.target.closest('[data-em-ok]')) return finish();
+      const card = e.target.closest('.em-card');
+      if (card) take(card.dataset.uid); // a click works as well as a drag
+    });
+    box.addEventListener('dragstart', (e) => {
+      const card = e.target.closest('.em-card');
+      if (!card) return;
+      e.dataTransfer.setData('text/plain', card.dataset.uid);
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    const overTarget = (e) => e.target.closest?.(`.mon[data-mon="${target.id}"]`);
+    const onOver = (e) => {
+      const el = overTarget(e);
+      document.querySelectorAll('.em-over').forEach((x) => x !== el && x.classList.remove('em-over'));
+      if (!el) return;
+      e.preventDefault();
+      el.classList.add('em-over');
+    };
+    const onDrop = (e) => {
+      const el = overTarget(e);
+      document.querySelectorAll('.em-over').forEach((x) => x.classList.remove('em-over'));
+      if (!el) return;
+      e.preventDefault();
+      take(e.dataTransfer.getData('text/plain'));
+    };
+    document.addEventListener('dragover', onOver);
+    document.addEventListener('drop', onDrop);
+    pickDraw = draw;
+    draw();
+  });
+}
+
 // A short box in the middle of the board: a title, a line of text, and Confirm (or it closes by itself).
 function floatBox({ title, text, confirm = true, ms = 1800 }) {
   return new Promise((resolve) => {
@@ -2936,6 +3061,14 @@ class HumanController {
     return openPicker({ prompt, slots: prompt.groups.map((gr, gi) => ({ gi, label: gr.label.text ?? t(gr.label.key) })), noneOk: true,
       picks: prompt.groups.flatMap((gr, gi) => gr.cards.map((c) => ({ id: String(c.uid), card: c, gi }))),
       pool: prompt.show || prompt.groups.flatMap((gr) => gr.cards), done: (ids) => ids.filter(Boolean) });
+  }
+
+  // Move Energy onto one Pokémon (Rapid Vernier): click a Pokémon, drag its Energy over. Answers the Energy uids moved.
+  async moveEnergy(g, p, prompt) {
+    if (this.myGame !== gameId) return stale();
+    await handoff(p);
+    if (this.myGame !== gameId) return stale();
+    return moveEnergyStage(prompt);
   }
 
   // Pick up to prompt.max cards in one window (Buddy-Buddy Poffin: up to 2). Every copy can be picked.
@@ -3940,6 +4073,7 @@ class RemoteController {
   choose(g, p, prompt) { return this.ask('choose', g, p, prompt); }
   chooseGroups(g, p, prompt) { return this.ask('groups', g, p, prompt); }
   chooseMany(g, p, prompt) { return this.ask('many', g, p, prompt); }
+  moveEnergy(g, p, prompt) { return this.ask('moveEnergy', g, p, prompt); }
   setupBench(g, p, basics) { return this.ask('bench', g, p, basics); }
 }
 
@@ -4085,6 +4219,7 @@ async function onRoomMessage(m) {
     else if (m.kind === 'choose') ans = await guestCtl.choose(g, p, dec(g, m.payload));
     else if (m.kind === 'groups') ans = await guestCtl.chooseGroups(g, p, dec(g, m.payload));
     else if (m.kind === 'many') ans = await guestCtl.chooseMany(g, p, dec(g, m.payload));
+    else if (m.kind === 'moveEnergy') ans = await guestCtl.moveEnergy(g, p, dec(g, m.payload));
     else if (m.kind === 'bench') ans = await guestCtl.setupBench(g, p, dec(g, m.payload));
     if (cut !== guestCut) return; // an undo cancelled this decision
     roomSend({ t: 'answer', id: m.id, value: enc(ans) });

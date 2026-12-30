@@ -1347,6 +1347,24 @@ const sm = (c) => /^sm\d|^smp|^sm75|^sm35/.test(c.set || '');
     check('Cyrano: the 3 picks are in the hand', [exs[0], exs[1], exs[3]].every((x) => me.hand.includes(x)));
     delete g.controllers[0].chooseMany;
   }
+}{ // Iron Leaves ex (Rapid Vernier): switch in, then one answer moves the chosen Energy from any of your Pokémon
+  const g = newGame(['swsh-charizard', 'swsh-zacian'], { answers0: ['yes'] });
+  const [me] = g.players;
+  me.active = mon(g, 'Muk', { energy: ['Grass', 'Grass'] });
+  const b = mon(g, 'Pawmi', { energy: ['Lightning'] });
+  me.bench = [b];
+  const base = byName('Pawmi');
+  const il = { ...base, uid: uid++, name: 'Iron Leaves ex', type: 'Grass', stage: 0, hp: 220, power: { name: 'Rapid Vernier', kind: 'rapidVernier', ability: true, text: '' }, powerKind: 'rapidVernier' };
+  me.hand = [il];
+  const muk = me.active;
+  let asked = null;
+  g.controllers[0].moveEnergy = async (gg, pp, pr) => { asked = pr; return [String(muk.energy[0].uid), String(b.energy[0].uid)]; };
+  const act = g.legalActions(me).find((x) => x.kind === 'bench' && x.card === il);
+  if (act) await g.perform(me, act);
+  check('Rapid Vernier: Iron Leaves ex is Active', me.active?.card === il, me.active?.name);
+  check('Rapid Vernier: one window lists both Pokémon with Energy', asked?.target === me.active && asked?.sources.length === 2, `${asked?.sources?.length}`);
+  check('Rapid Vernier: the chosen Energy moved, the rest stayed', me.active.energy.length === 2 && muk.energy.length === 1 && b.energy.length === 0, `${me.active.energy.length} ${muk.energy.length} ${b.energy.length}`);
+  delete g.controllers[0].moveEnergy;
 }{ // Risky Ruins + Chien-Pao (Snow Sink): the 2 damage counters land first, then the Ability asks to discard the Stadium
   let dmgAtAsk = null, nm = null;
   const g = newGame(['swsh-charizard', 'swsh-zacian'], { answers0: [(pr) => { nm = g.players[0].bench.at(-1); dmgAtAsk = nm?.damage; return 'yes'; }] });

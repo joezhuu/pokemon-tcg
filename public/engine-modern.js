@@ -581,6 +581,21 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         this.plog(p, 'log.ability', { m: m.name, pw: m.card.power.name });
         this.swapActive(p, m);
         let moved = 0;
+        // A player's screen: click a Pokémon to lay its Energy out, then drag what to move onto this one. One answer:
+        // the Energy cards moved (any number, from any of your other Pokémon). Bots answer one Pokémon at a time below.
+        const sources = this.allMons(p).filter((x) => x !== m && x.energy.length);
+        const ctl = this.controllers[p.idx];
+        if (sources.length && ctl.moveEnergy) {
+          const ids = (await ctl.moveEnergy(this, p, { title: m.card.power.name, target: m, sources })) || [];
+          for (const id of ids) {
+            const x = sources.find((y) => y.energy.some((c) => String(c.uid) === String(id)));
+            if (!x) continue;
+            m.energy.push(...x.energy.splice(x.energy.findIndex((c) => String(c.uid) === String(id)), 1));
+            moved++;
+          }
+          if (moved) this.plog(p, 'log.energyMovedN', { n: moved, m: m.name });
+          return;
+        }
         for (const x of this.allMons(p)) if (x !== m && x.energy.length) {
           const n = await this.pickNumber(p, 'drawN', x.energy.length, 'prompt.q.moveHowMany', { c: m.card.power.name, m: x.name }, `Move how many Energy from ${x.name} to ${m.name}?`, (k) => k);
           moved += n;

@@ -1869,15 +1869,25 @@ button.pp-link.danger { color: #ff8d8d; }
 .hit-summary .hs-n { color: #ff6b5a; font-size: 22px; }
 .hit-summary .hs-ko { color: #ffcb05; font-weight: 800; font-size: 22px; letter-spacing: .5px; }
 
-#tp-float { position: fixed; z-index: 70; width: 240px; display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 12px;
+:is(#tp-float, #em-float) { position: fixed; z-index: 70; width: 240px; display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 12px;
   background: rgba(8, 14, 34, .94); color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.5), 0 0 0 2px rgba(255, 203, 5, .5); }
-#tp-float .tp-title { font-weight: 800; font-size: 15px; color: #ffcb05; }
-#tp-float .tp-text { margin: 0; font-size: 13px; line-height: 1.35; }
-#tp-float .tp-help, #tp-float .tp-count { margin: 0; font-size: 12px; opacity: .75; }
-#tp-float .tp-count:empty { display: none; }
-#tp-float .tp-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 4px; }
-#tp-float [data-tp-ok] { flex: 1; padding: 8px 12px; font-weight: 800; border-radius: 10px; }
-#tp-float [data-tp-ok]:disabled { opacity: .45; cursor: default; }
+:is(#tp-float, #em-float) .tp-title { font-weight: 800; font-size: 15px; color: #ffcb05; }
+:is(#tp-float, #em-float) .tp-text { margin: 0; font-size: 13px; line-height: 1.35; }
+:is(#tp-float, #em-float) .tp-help, :is(#tp-float, #em-float) .tp-count { margin: 0; font-size: 12px; opacity: .75; }
+:is(#tp-float, #em-float) .tp-count:empty { display: none; }
+:is(#tp-float, #em-float) .tp-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+:is(#tp-float, #em-float) [data-tp-ok] { flex: 1; padding: 8px 12px; font-weight: 800; border-radius: 10px; }
+:is(#tp-float, #em-float) [data-tp-ok]:disabled { opacity: .45; cursor: default; }
+#em-float { width: 300px; }
+#em-float [data-em-ok] { flex: 1; padding: 8px 12px; font-weight: 800; border-radius: 10px; }
+/* Rapid Vernier: the Energy taken off a Pokémon lies here until it is dragged onto the target. */
+#em-float .em-tray { display: flex; flex-wrap: wrap; gap: 6px; min-height: 92px; padding: 6px; border-radius: 10px; background: rgba(255,255,255,.06); border: 1px dashed rgba(255,255,255,.25); align-items: center; }
+#em-float .em-card { width: 58px; cursor: grab; border-radius: 5px; transition: transform .12s; }
+#em-float .em-card:hover { transform: translateY(-4px); }
+#em-float .em-card img { width: 100%; display: block; border-radius: 5px; box-shadow: 0 3px 8px rgba(0,0,0,.5); }
+#em-float .em-empty { margin: 0 auto; font-size: 12px; opacity: .7; text-align: center; }
+.mon.em-drop .top-card { outline: 3px dashed rgba(120, 220, 255, .7); outline-offset: 3px; border-radius: 8px; }
+.mon.em-over .top-card { outline: 4px solid #78dcff; box-shadow: 0 0 18px rgba(120, 220, 255, .8); }
 
 /* Small action box beside a Pokémon in play (left click). */
 .mon-menu { position: fixed; z-index: 40; display: flex; flex-direction: column; gap: 4px; padding: 6px; min-width: 160px; background: rgb(9, 18, 44); border: 1px solid rgba(255,255,255,.2); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
