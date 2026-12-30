@@ -322,13 +322,13 @@ const server = createServer(async (req, res) => {
     return send(res, 200, rows.map((r) => ({ ...r, pic: r.local_img || r.img, rules: isAdmin ? r.rules : undefined, code: isAdmin && r.code ? JSON.parse(r.code) : undefined })));
   }
   // Admin review: approve, or send back for rework with a note.
-  const review = /^\/api\/cards\/(\d+)\/review$/.exec(url.pathname);
-  if (review && req.method === 'POST') {
+  const reviewHit = /^\/api\/cards\/(\d+)\/review$/.exec(url.pathname);
+  if (reviewHit && req.method === 'POST') {
     return send(res, 410, { error: 'Card review is off.' });
     if (!isAdmin) return send(res, 403, { error: 'Admins only.' });
     let input; try { input = await readBody(req, 4 * 1024); } catch (err) { return send(res, 400, { error: err.message }); }
-    if (input.action === 'approve') db.prepare("UPDATE cards SET status = 'approved', review_note = NULL WHERE id = ?").run(Number(review[1]));
-    else if (input.action === 'rework') db.prepare("UPDATE cards SET status = 'recheck', review_note = ? WHERE id = ?").run(String(input.note || '').slice(0, 500), Number(review[1]));
+    if (input.action === 'approve') db.prepare("UPDATE cards SET status = 'approved', review_note = NULL WHERE id = ?").run(Number(reviewHit[1]));
+    else if (input.action === 'rework') db.prepare("UPDATE cards SET status = 'recheck', review_note = ? WHERE id = ?").run(String(input.note || '').slice(0, 500), Number(reviewHit[1]));
     else return send(res, 400, { error: 'Unknown action.' });
     return send(res, 200, { ok: true });
   }
