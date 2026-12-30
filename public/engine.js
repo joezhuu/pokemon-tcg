@@ -166,6 +166,13 @@ export class Game {
   // Attacks this Pokémon can use: its own, plus (Psylink) copies of its owner's other Psychic Pokémon's attacks.
   attacksOf(m) {
     let own = m.card.attacks;
+    if (this.modern && m.stack.length > 1) { // Memory Dive (Relicanth): evolved Pokémon may use attacks from their previous Evolutions
+      const q = this.ownerOf(m);
+      if (q && this.allMons(q).some((x) => x.card.powerKind === 'memoryDive' && this.powerOn(x))) {
+        const prev = m.stack.slice(0, -1).filter((c) => c.kind === 'pokemon').flatMap((c) => c.attacks || []);
+        own = [...own, ...prev.filter((a) => !own.some((b) => b.name === a.name))];
+      }
+    }
     const tm = m.tools.filter((t) => !t.card.attackNeedsTag || m.card.tags?.includes(t.card.attackNeedsTag)).flatMap((t) => t.card.attacks || []);
     if (tm.length) own = [...own, ...tm.map((a) => ({ ...a, base: parseInt(a.damage, 10) || 0, fx: a.effect || a.fx || {}, tm: true }))];
     if (m.damage > 0 && own.some((a) => a.fx?.costIfDamaged)) own = own.map((a) => (a.fx?.costIfDamaged ? { ...a, cost: a.fx.costIfDamaged } : a)); // Cutting Riposte
@@ -200,7 +207,7 @@ export class Game {
       const q = this.ownerOf(m), n = q ? q.discard.filter((x) => x.name === 'Kofu').length : 0;
       if (n) own = own.map((a) => { const cost = [...a.cost]; for (let k = 0; k < n; k++) { const i = cost.lastIndexOf('Colorless'); if (i >= 0) cost.splice(i, 1); } return { ...a, cost }; });
     }
-    if (this.modern && m.card.powerKind === 'hustlePlay' && this.powerOn(m)) { // Hustle Play (Incineroar ex): 1 Colorless less per opponent's Benched PokAcmon
+    if (this.modern && m.card.powerKind === 'hustlePlay' && this.powerOn(m)) { // Hustle Play (Incineroar ex): 1 Colorless less per opponent's Benched Pokémon
       const q = this.ownerOf(m), n = q ? this.opp(q).bench.length : 0;
       if (n) own = own.map((a) => { const cost = [...a.cost]; for (let k = 0; k < n; k++) { const i = cost.lastIndexOf('Colorless'); if (i >= 0) cost.splice(i, 1); } return { ...a, cost }; });
     }
@@ -911,7 +918,7 @@ export class Game {
       if (fx.plusOppBench) base += fx.plusOppBench * (foe ? foe.bench.length : 0);
       if (fx.plusOppAbility) base += fx.plusOppAbility * (foe ? this.allMons(foe).filter((x) => x.card.power?.ability).length : 0); // Punishing Needles
       if (fx.rewarm) base = fx.rewarm.n * (me ? me.discard.filter((x) => x.kind === 'energy' && !x.special && x.energyType === fx.rewarm.type).length : 0); // Rewarm
-      if (fx.bugOut || fx.millTimes) base = 0; // the damage comes from the reveal / discard (modernPreDamage)
+      if (fx.bugOut || fx.millTimes || fx.futurePress) base = 0; // the damage comes from the reveal / discard (modernPreDamage)
       if (fx.timesBasicEnergyTypesAll && me) base = fx.timesBasicEnergyTypesAll * new Set(this.allMons(me).flatMap((x) => x.energy.filter((en) => !en.special).map((en) => en.energyType))).size; // Colorful Harmony
       if (fx.timesTypesEnergyAll && me) base = fx.timesTypesEnergyAll.n * this.allMons(me).reduce((t, x) => t + x.energyTypes.filter((y) => fx.timesTypesEnergyAll.types.some((ty) => isType(y, ty))).length, 0); // Storm Emerald
       if (fx.timesOppBench) base = fx.timesOppBench * (foe ? foe.bench.length : 0); // Psychic Marionette
@@ -1739,7 +1746,7 @@ export class Game {
     }
     // Nitro Fire Energy discarded by this Fire PokAcmon's own attack goes back to the hand (before Knock Outs are handled).
     for (const en of nitro) if (p.discard.includes(en)) { p.hand.push(this.pullFromDiscard(p, en)); this.plog(p, 'log.t.icePop', { c: C(en) }); }
-    // Boomerang Energy discarded by this PokAcmon's own attack comes back to it after attacking.
+    // Boomerang Energy discarded by this Pokémon's own attack comes back to it after attacking.
     for (const en of boomerang) if (p.discard.includes(en) && this.allMons(p).includes(a)) { a.energy.push(this.pullFromDiscard(p, en)); this.plog(p, 'log.t.attach', { c: C(en), m: a.name }); }
     // Swallow Dive: "if this Pokémon used Agility during your last turn" (recorded after this attack's own damage).
     if (this.allMons(p).includes(a)) a.effects.lastAtk = { atk: atk.name, expires: this.turn + 2 };
@@ -2119,7 +2126,7 @@ export class Game {
         if (fx.snipeAny.noPower && t.card.powerKind) { t.effects.noPower = { expires: this.turn + 1 }; this.log('log.noPower', { m: t.name }, 'status'); }
       }
     }
-    if (fx.discardHandEnergySnipe && this.modern) { // Tricolor Pump: up to N Energy cards from the hand, then that many hits on 1 of the opponent's PokAcmon
+    if (fx.discardHandEnergySnipe && this.modern) { // Tricolor Pump: up to N Energy cards from the hand, then that many hits on 1 of the opponent's Pokémon
       const sp = fx.discardHandEnergySnipe, have = p.hand.filter((y) => y.kind === 'energy');
       const k = await this.pickNumber(p, 'drawN', Math.min(sp.max, have.length), 'prompt.q.discardHandEnergyHowMany', { c: atk.name, n: sp.n }, `How many Energy cards do you discard from your hand (+${sp.n} each)?`, (x) => x);
       let got = 0;
@@ -2129,7 +2136,7 @@ export class Game {
         p.discard.push(this.takeFromHand(p, y)); got++;
       }
       const dmg0 = sp.n * got;
-      const t = got && (await this.pickMon(p, 'snipe', this.allMons(o), 'prompt.q.snipeAny', { c: atk.name, n: dmg0 }, `Choose any of the opponent's PokAcmon to take ${dmg0} damage.`, (x) => (x.hpLeft <= dmg0 ? 50 : 0) - x.hpLeft / 10));
+      const t = got && (await this.pickMon(p, 'snipe', this.allMons(o), 'prompt.q.snipeAny', { c: atk.name, n: dmg0 }, `Choose any of the opponent's Pokémon to take ${dmg0} damage.`, (x) => (x.hpLeft <= dmg0 ? 50 : 0) - x.hpLeft / 10));
       if (t) {
         const n = t === o.active ? this.finalDamage(a, t, dmg0).dmg : dmg0;
         await this.spread(a, [[t, n]]);

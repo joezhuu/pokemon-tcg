@@ -628,7 +628,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
               break;
             case 'runErrand': if (usable(mon) && !p.flags.runErrand && p.active === mon && p.deck.length) A('draw 2 cards. Once per turn, only while Active (only 1 Run Errand each turn).'); break;
             case 'deepSeaDraw': if (usable(mon) && p.deck.length) A('draw a card, then you may put a card from your hand on the bottom of your deck. Once per turn.'); break;
-            case 'torrentialHeart': if (usable(mon) && p.active === mon && mon.hpLeft > 50 && !mon.effects.boost) A('put 5 damage counters on this PokAcmon: its attacks do 120 more damage to the Active PokAcmon this turn. Once per turn.'); break; // Feraligatr (offered only while Active)
+            case 'torrentialHeart': if (usable(mon) && p.active === mon && mon.hpLeft > 50 && !mon.effects.boost) A('put 5 damage counters on this Pokémon: its attacks do 120 more damage to the Active Pokémon this turn. Once per turn.'); break; // Feraligatr (offered only while Active)
             case 'oceanicGain': if (usable(mon) && p.active === mon && mon.damage) A('heal 50 damage from this PokAcmon. Once per turn, only while Active.'); break;
             case 'happySwitch': if (usable(mon) && this.allMons(p).length > 1 && this.allMons(p).some((x) => x.energy.some(basicEnergy))) A('move a Basic Energy from one of your Pokémon to another. Once per turn.', { pkind: 'weedOut', happySwitch: true }); break; // bot: weedOut's low score
             case 'captivatingInvitation': if (usable(mon) && o.bench.length) A("flip a coin; if heads, switch in one of the opponent's Benched Pokémon, and it becomes Confused. Once per turn."); break;
@@ -1111,6 +1111,15 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         shuffle(p.deck);
         this.plog(p, 'log.bugOut', { list: low.map((y) => y.name).join(', ') || '-', n: bugs.length });
         bonus += fx.bugOut * bugs.length;
+      }
+      if (fx.futurePress) { // Destructo-Press: reveal the top N, damage per Future card; those are discarded, the rest shuffled back
+        const top = p.deck.splice(-Math.min(fx.futurePress.look, p.deck.length));
+        const fut = top.filter((y) => y.tags?.includes('Future') || y.tag === 'Future');
+        p.discard.push(...fut);
+        p.deck.push(...top.filter((y) => !fut.includes(y)));
+        shuffle(p.deck);
+        this.plog(p, 'log.futurePress', { list: top.map((y) => y.name).join(', ') || '-', n: fut.length });
+        bonus += fx.futurePress.n * fut.length;
       }
       bonus += await this.megaPreDamage(p, a, atk, fx);
       return bonus;
@@ -1613,6 +1622,12 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const t = await this.pickMon(p, 'heal', hurt, 'prompt.q.healWhich', { c: atk.name, n: fx.healAny }, `Heal ${fx.healAny} damage from which Pokémon?`, (x) => x.damage);
         if (t) await this.heal(t, fx.healAny);
       }
+      if (fx.healBenchTag) { // Supportive Singing: heal 1 of your Benched Pokémon with the tag (Ancient)
+        const hurt = p.bench.filter((x) => x.damage && x.card.tags?.includes(fx.healBenchTag.tag));
+        const t = await this.pickMon(p, 'heal', hurt, 'prompt.q.healWhich', { c: atk.name, n: fx.healBenchTag.n }, `Heal ${fx.healBenchTag.n} damage from which Pokémon?`, (x) => x.damage);
+        if (t) await this.heal(t, fx.healBenchTag.n);
+      }
+      if (fx.pollenPrizes && d && o.active === d && this.allMons(o).includes(d)) d.effects.pollen = { turn: this.turn, n: fx.pollenPrizes, expires: this.turn + 3 }; // Plentiful Pollen
       if (fx.attachDiscardAny) await this.attachFromDiscard(p, this.allMons(p), fx.attachDiscardAny.n, (x) => basicEnergy(x) && (!fx.attachDiscardAny.type || x.energyType === fx.attachDiscardAny.type), atk.name, { upTo: /up to/i.test(atk.text || '') });
       if (fx.attachDiscardBench && p.bench.length) await this.attachFromDiscard(p, p.bench, fx.attachDiscardBench.n || 1, (x) => basicEnergy(x) && (!fx.attachDiscardBench.type || x.energyType === fx.attachDiscardBench.type), atk.name, { upTo: !!fx.attachDiscardBench.n, instant: true });
       if (fx.searchBasicEnergy) {
