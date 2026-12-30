@@ -1347,6 +1347,21 @@ const sm = (c) => /^sm\d|^smp|^sm75|^sm35/.test(c.set || '');
     check('Cyrano: the 3 picks are in the hand', [exs[0], exs[1], exs[3]].every((x) => me.hand.includes(x)));
     delete g.controllers[0].chooseMany;
   }
+}{ // Ultra Ball: one window with 2 boxes picks both discards from the hand
+  const ub = Object.values(CARDS).find((x) => x.tkind === 'ultraBall');
+  const g = newGame(['swsh-charizard', 'swsh-zacian']);
+  const [me] = g.players;
+  me.active = mon(g, 'Muk');
+  const a = en('Fire'), b = en('Water'), keep = en('Grass');
+  const c = { ...ub, uid: uid++ };
+  me.hand = [c, a, b, keep];
+  me.deck = [card('Pawmi'), card('Pawmi')];
+  let asked = null, calls = 0;
+  g.controllers[0].chooseMany = async (gg, pp, pr) => { calls++; asked = pr; return pr.window ? [String(a.uid), String(b.uid)] : [String(me.deck[0].uid)]; };
+  const act = g.legalActions(me).find((x) => x.kind === 'trainer' && x.card === c);
+  if (act) await g.perform(me, act);
+  check('Ultra Ball: one window for both discards', asked && calls >= 1 && me.discard.includes(a) && me.discard.includes(b) && me.hand.includes(keep), `calls ${calls} disc ${me.discard.map((x) => x.name)}`);
+  delete g.controllers[0].chooseMany;
 }{ // Crispin: 2 Basic Energy of different types (one to the hand, one attached); only 1 type means hand only
   const cr = Object.values(CARDS).find((x) => x.tkind === 'crispin') || { id: 'SCR-133', name: 'Crispin', kind: 'trainer', trainer: 'supporter', ttype: 'supporter', tkind: 'crispin', set: 'sv7' };
   if (!cr) check('Crispin card found', false);

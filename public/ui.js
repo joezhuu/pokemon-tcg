@@ -2940,11 +2940,11 @@ class HumanController {
   chooseMany(g, p, prompt) {
     if (this.myGame !== gameId) return stale();
     const hand = game?.players[view]?.hand || [];
-    if (p === game?.players[view] && !prompt.show && prompt.cards.length && prompt.cards.every((c) => hand.includes(c))) {
+    if (!prompt.window && p === game?.players[view] && !prompt.show && prompt.cards.length && prompt.cards.every((c) => hand.includes(c))) {
       return chooseOnTable(prompt, { targets: prompt.cards.map((c) => ({ id: String(c.uid), card: c })), max: prompt.max, noneOk: true })
         .then((a) => (Array.isArray(a) ? a : []));
     }
-    return openPicker({ prompt, slots: Array.from({ length: prompt.max }, () => ({})), noneOk: true,
+    return openPicker({ prompt, slots: Array.from({ length: prompt.max }, () => ({})), noneOk: !prompt.min,
       picks: prompt.cards.map((c) => ({ id: String(c.uid), card: c })),
       pool: prompt.show || prompt.cards, done: (ids) => ids.filter(Boolean) });
   }
@@ -3046,7 +3046,7 @@ function openPicker({ prompt, slots, picks, pool, noneOk, words = [], done }) {
       }).join('');
       const n = filled.filter(Boolean).length;
       const ok = root.querySelector('[data-confirm]');
-      ok.disabled = !n && !noneOk;
+      ok.disabled = (!n && !noneOk) || n < (prompt.min || 0); // Ultra Ball: both boxes must be filled
       root.querySelector('.pk-count').textContent = slots.length > 1 ? `${n} / ${slots.length}` : '';
     };
     const finish = (v) => { inspect(null); closeModal(); resolve(v); };
@@ -3067,7 +3067,7 @@ function openPicker({ prompt, slots, picks, pool, noneOk, words = [], done }) {
         if (w) return finish(w.dataset.word);
         if (e.target.closest('[data-confirm]')) {
           const ids = filled.map((f) => f?.id || null);
-          if (!ids.some(Boolean) && !noneOk) return;
+          if ((!ids.some(Boolean) && !noneOk) || ids.filter(Boolean).length < (prompt.min || 0)) return;
           return finish(done(ids));
         }
         const slot = e.target.closest('[data-slot]');

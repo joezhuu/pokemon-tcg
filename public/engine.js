@@ -300,7 +300,7 @@ export class Game {
       { id: 'yes', label: { key: 'opt.yes' }, en: 'Yes.', ai: aiYes }, { id: 'no', label: { key: 'opt.no' }, en: 'No.', ai: 0 }], { params, en });
     return id === 'yes';
   }
-  async pickCard(p, kind, cards, text, params = {}, en = '', { none = false, ai = () => 0, unique = true, look = null, of = 1, batch = true, distinct = null } = {}) {
+  async pickCard(p, kind, cards, text, params = {}, en = '', { none = false, ai = () => 0, unique = true, look = null, of = 1, batch = true, distinct = null, min = 0, window = false } = {}) {
     // Several picks in a row list every copy, so 2 of the same card can be taken.
     const list = unique && of <= 1 ? uniqueByName(cards) : cards;
     if (!list.length) return null;
@@ -311,11 +311,12 @@ export class Game {
     // Several picks in a row (Cyrano: up to 3): a player's screen opens ONE window with a box for each pick, and the
     // answers are handed out one at a time to the repeated calls of the same loop. Bots still pick one at a time.
     const ctl = this.controllers[p.idx];
-    if (kind === 'search' && of > 1 && batch && ctl.chooseMany && cards.length) {
+    // window: a pick from the hand that still opens the window (Ultra Ball's 2 discards). min: boxes that must be filled.
+    if ((kind === 'search' || window) && of > 1 && batch && ctl.chooseMany && cards.length) {
       // The count can shrink between picks (a loop bound like the deck size), so it is not part of the key.
       const key = `${p.idx}|${text}`;
       if (this._batch?.key !== key) {
-        const ids = await ctl.chooseMany(this, p, { kind, title: 'prompt.gen.title', text, params, en, cards: [...cards], max: Math.min(of, cards.length), distinct,
+        const ids = await ctl.chooseMany(this, p, { kind, title: 'prompt.gen.title', text, params, en, cards: [...cards], max: Math.min(of, cards.length), distinct, min: Math.min(min, cards.length), window,
           show: look ? look.filter((c) => !p.hand.includes(c)) : fromDeck ? [...p.deck] : null });
         this._batch = { key, left: of, queue: (ids || []).map((id) => cards.find((c) => String(c.uid) === String(id))).filter(Boolean) };
       }
