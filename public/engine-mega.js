@@ -35,6 +35,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       if (tool(d, 'customVest') && !isMega(d.card) && a && isMega(a.card)) cut += 60; // Custom Vest
       if (q && d.energyTypes.some((t) => t === 'Metal')) cut += 20 * this.allMons(q).filter((x) => x.card.powerKind === 'gearCoating' && this.powerOn(x)).length; // Gear Coating
       if (q && q.until.ironDefender >= this.turn && q !== this.current && d.card.type === 'Metal') cut += 30; // Iron Defender
+      if (q && q.until.jasmine >= this.turn && q !== this.current) cut += 30; // Jasmine's Gaze
       const steven = d.name.startsWith("Steven's");
       if (steven && q?.bench.some((x) => x.card.powerKind === 'stonePalace')) cut += 30;
       if (steven && this.stadiumIs('graniteCave')) cut += 30;
@@ -468,6 +469,12 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'fightingGong': if (deckHas((x) => ofType('Fighting')(x) || (isBasic(x) && x.type === 'Fighting')) && once('gong')) T('fightingGong', {}, 'take a basic Fighting Energy or a Basic Fighting Pokémon from your deck.'); break;
         case 'lilliesDetermination': if (once('lillie')) T('lilliesDetermination', {}, `shuffle your hand into your deck and draw ${p.prizes.length === 6 ? 8 : 6} cards.`); break;
         case 'megaSignal': if (deckHas((x) => isMega(x)) && once('msig')) T('megaSignal', {}, 'take a Mega Evolution Pokémon ex from your deck.'); break;
+        case 'energySearchPro': if (deckHas(basicEnergy) && once('espro')) T('energySearchPro', {}, 'take Basic Energy cards of different types from your deck.'); break;
+        case 'jasminesGaze': if (!(p.until.jasmine >= this.turn + 1) && once('jasmine')) T('jasminesGaze', {}, "all of your Pokémon take 30 less damage from attacks during the opponent's next turn."); break;
+        case 'lisiasAppeal': if (o.bench.some((x) => x.card.stage === 0) && once('lisia')) T('lisiasAppeal', {}, "switch in one of the opponent's Benched Basic Pokémon; it becomes Confused."); break;
+        case 'meddlingMemo': if (o.hand.length && once('memo')) T('meddlingMemo', {}, 'the opponent puts their hand on the bottom of their deck and draws that many cards.'); break;
+        case 'megatonBlower': if ((this.stadium || this.allMons(o).some((x) => x.tools.length || x.energy.some((en) => en.special))) && once('blower')) T('megatonBlower', {}, "discard all Tools and Special Energy from the opponent's Pokémon, and the Stadium in play."); break;
+        case 'miracleHeadset': if (p.discard.some((x) => x.ttype === 'supporter') && once('headset')) T('miracleHeadset', {}, 'put up to 2 Supporter cards from your discard pile into your hand.'); break;
         case 'clemontsQuickWit': if (mons.some((x) => x.card.type === 'Lightning' && x.damage) && once('clemont')) T('clemontsQuickWit', {}, 'heal 60 damage from each of your Lightning Pokémon.'); break;
         case 'cyrano': if (deckHas((x) => x.kind === 'pokemon' && x.tags?.includes('ex')) && once('cyrano')) T('cyrano', {}, 'take up to 3 Pokémon ex from your deck.'); break;
         case 'deductionKit': if (p.deck.length && once('deduction')) T('deductionKit', {}, 'look at the top 3 cards of your deck: put them back in any order, or put them on the bottom.'); break;
@@ -586,6 +593,33 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'fightingGong': { const x = await take((y) => ofType('Fighting')(y) || (isBasic(y) && y.type === 'Fighting'), 'prompt.q.searchAny', 'Choose a basic Fighting Energy or Basic Fighting Pokémon.', { ai: (y) => (y.kind === 'pokemon' ? 2 : 1) }); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
         case 'lilliesDetermination': { const n = p.prizes.length === 6 ? 8 : 6; this.shuffleHandIn(p); L('drew', { n: this.draw(p, n) }); break; }
         case 'megaSignal': { const x = await take((y) => isMega(y), 'prompt.q.searchPokemon', 'Choose a Mega Evolution Pokémon ex.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
+        case 'energySearchPro': {
+          const used = [];
+          for (;;) {
+            const x = await take((y) => basicEnergy(y) && !used.includes(y.energyType), 'prompt.q.searchEnergy', 'Choose a Basic Energy of a new type.', { none: true, ai: () => 1 });
+            if (!x) break;
+            used.push(x.energyType);
+          }
+          shuffle(p.deck); L('drew', { n: used.length });
+          break;
+        }
+        case 'jasminesGaze': p.until.jasmine = this.turn + 1; this.plog(p, 'log.jasmine'); break;
+        case 'lisiasAppeal': {
+          const t = await this.pickMon(p, 'lure', o.bench.filter((x) => x.card.stage === 0), 'prompt.lure.text', {}, "Pull which of the opponent's Benched Basic Pokémon into the Active Spot?", (x) => -x.hpLeft / 10 + (x.card.prizes ? 40 : 0));
+          if (t) { this.swapActive(o, t); this.log('log.lure', { m: t.name }); this.applyStatus(o.active, 'confused'); }
+          break;
+        }
+        case 'meddlingMemo': { const n = o.hand.length; shuffle(o.hand); o.deck.unshift(...o.hand.splice(0)); this.plog(o, 'log.t.newHand', { n: this.draw(o, n) }); break; }
+        case 'megatonBlower': {
+          for (const x of this.allMons(o)) {
+            if (x.tools.length) { o.discard.push(...x.tools.splice(0).map((t) => t.card)); this.log('log.toolsDiscarded', { m: x.name }, 'status'); }
+            const sp = x.energy.filter((en) => en.special);
+            if (sp.length) { x.energy = x.energy.filter((en) => !sp.includes(en)); o.discard.push(...sp); this.log('log.discardedAll', { m: x.name, n: sp.length }, 'status'); }
+          }
+          if (this.stadium) { this.players[this.stadium.owner].discard.push(this.stadium.card); this.log('log.stadiumOff', { c: C(this.stadium.card) }); this.stadium = null; }
+          break;
+        }
+        case 'miracleHeadset': { const n = await fromDiscard((y) => y.ttype === 'supporter', 2, 'prompt.q.fromDiscard'); L('drew', { n }); break; }
         case 'clemontsQuickWit': for (const x of this.allMons(p)) if (x.card.type === 'Lightning' && x.damage) await this.heal(x, 60); break;
         case 'cyrano': {
           let n = 0;

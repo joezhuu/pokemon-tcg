@@ -83,6 +83,7 @@ export class Mon {
     if (this.card.tags?.includes('Ancient') && this.tools.some((t) => t.card.tool === 'ancientBooster')) hp += 60;
     if (this.card.stage === 2 && liveGame?.stadiumIs('gravityMountain')) hp -= 30;
     if (this.tools.some((t) => t.card.tool === 'bigCharm')) hp += 30;
+    if (liveGame?.modern && this.card.stage === 0 && liveGame.stadiumIs('livelyStadium')) hp += 30; // Lively Stadium
     if (this.card.type === 'Grass') hp += 20 * this.energy.filter((en) => en.special === 'growingGrass').length; // Growing Grass Energy
     if (this.name.startsWith("Cynthia's") && this.tools.some((t) => t.card.tool === 'cynthiasPowerWeight')) hp += 70; // Cynthia's Power Weight
     if (liveGame?.modern) { // Vibrant Dance (Ludicolo): all of its owner's PokAcmon get +40 HP (doesn't stack)
@@ -1882,7 +1883,7 @@ export class Game {
         let { dmg, notes } = fx.mirrorMove ? { dmg: base, notes: [] } : this.finalDamage(a, d, base, { noWR: fx.noWR, noWROnly: fx.noWROnly, noRes: fx.noRes, ignoreDef: fx.ignoreDefEffects || (ignoreDef && !fx.noWR), noWeakness: fx.noWeakness });
         if (surge > 0 && dmg > 0) dmg += 10;
         if (this.modern && dmg > 0 && !ignoreDef) dmg = await this.swshBeforeDamage(a, d, dmg, notes); // Infiltrator
-        const berry = { Dragon: 'habanBerry', Metal: 'babiriBerry', Darkness: 'colburBerry' }[a.card.type]; // Haban (Dragon), Babiri (Metal), Colbur (Darkness) Berry
+        const berry = { Dragon: 'habanBerry', Metal: 'babiriBerry', Darkness: 'colburBerry', Water: 'passhoBerry' }[a.card.type]; // Haban (Dragon), Babiri (Metal), Colbur (Darkness) Berry
         if (this.modern && dmg > 0 && berry && d.tools.some((t) => t.card.tool === berry)) { // 60 less, then the Berry is discarded
           dmg = Math.max(0, dmg - 60); notes.push('reduce');
           const hb = d.tools.find((t) => t.card.tool === berry); d.tools.splice(d.tools.indexOf(hb), 1); this.ownerOf(d)?.discard.push(hb.card);
