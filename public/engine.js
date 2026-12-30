@@ -229,6 +229,10 @@ export class Game {
       const q = this.ownerOf(m), names = q ? this.allMons(q).map((x) => x.name) : [];
       if (['Tornadus', 'Thundurus', 'Landorus', 'Enamorus'].every((n) => names.includes(n))) own = own.map((a) => ({ ...a, cost: a.cost.filter((t) => t !== 'Colorless') }));
     }
+    if (this.modern && m.card.powerKind === 'snipersEye' && this.powerOn(m)) { // Sniper's Eye (Decidueye ex): the opponent has exactly 4 cards in hand
+      const q = this.ownerOf(m);
+      if (q && this.opp(q).hand.length === 4) own = own.map((a) => ({ ...a, cost: a.cost.filter((t) => t !== 'Colorless') }));
+    }
     if (m.card.powerKind !== 'psylink' || !this.powerOn(m)) return own;
     const q = this.ownerOf(m), seen = new Set(own.map((a) => a.name));
     const extra = (q ? this.allMons(q) : []).filter((x) => x !== m && x.card.type === 'Psychic')
@@ -877,6 +881,7 @@ export class Game {
       if (fx.timesOwnInPlay) base = fx.timesOwnInPlay * (me ? this.allMons(me).length : 0);
       if (fx.timesAllEnergy) base = fx.timesAllEnergy * this.players.reduce((s, q) => s + this.allMons(q).reduce((t, x) => t + x.energyTypes.length, 0), 0);
       if (fx.bonusIfTool && a.tools.length) base += fx.bonusIfTool;
+      if (fx.timesBenchMaxHp && me) base = fx.timesBenchMaxHp.n * me.bench.filter((x) => x.maxHp === fx.timesBenchMaxHp.hp).length; // Bouncy Circle
       if (fx.plusBenchDamaged && me) base += fx.plusBenchDamaged * me.bench.filter((x) => x.damage).length; // Horrifying Rondo
       if (fx.bonusIfSelfCounters && a.counters >= fx.bonusIfSelfCounters.min) base += fx.bonusIfSelfCounters.n;
       if (fx.plusBenchNamed) base += fx.plusBenchNamed.n * (me ? me.bench.filter((x) => x.name === fx.plusBenchNamed.name).length : 0);
