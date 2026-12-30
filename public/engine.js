@@ -571,6 +571,7 @@ export class Game {
         if (fx.needsDefTera && !d.card.tera) return;
         if (fx.gx && p.gxUsed) return; // only 1 GX attack per game
         if (fx.copyBenchTag && !p.bench.some((x) => x.card.tags?.includes(fx.copyBenchTag) && x.card.attacks.length)) return;
+        if (fx.notFirstTurnSecond && this.turn === 2) return; // Unified Beatdown: not on the second player's first turn
         if (fx.copyBenchPrefix && !p.bench.some((x) => x.name.startsWith(fx.copyBenchPrefix) && x.card.attacks.length)) return; // Night Joker (N's)
         if (fx.flipMetronome && !d?.card.attacks.length) return;
         add('attack', lbl('attack', { name: atk.name }), this.attackPreview(p, i), { index: i });
@@ -832,6 +833,8 @@ export class Game {
       if (fx.plusDiscardNamed) base += fx.plusDiscardNamed.n * (me ? me.discard.filter((x) => x.name === fx.plusDiscardNamed.name).length : 0);
       if (fx.plusDefRetreat && foe && foe.active === d) base += fx.plusDefRetreat * this.retreatCost(foe, d);
       if (fx.plusDiscardAncient && me) base += fx.plusDiscardAncient * me.discard.filter((x) => x.tags?.includes('Ancient') || x.tag === 'Ancient').length; // Vengeance Fletching
+      if (fx.bonusIfDefTera && d.card.tera) base += fx.bonusIfDefTera; // Jewel Breaker
+      if (fx.timesOwnBench && me) base = fx.timesOwnBench * me.bench.length; // Unified Beatdown
       if (fx.timesSelfEnergy) base = fx.timesSelfEnergy * a.energyTypes.length; // Energy Feather
       if (fx.plusBothActiveEnergy) base += fx.plusBothActiveEnergy * this.players.reduce((t, q) => t + (q.active ? q.active.energyTypes.length : 0), 0); // Myriad Leaf Shower
       if (fx.timesOppEx) base = fx.timesOppEx * (foe ? this.allMons(foe).filter((x) => x.card.tags?.includes('ex')).length : 0); // Tenacious Tail
@@ -2224,6 +2227,8 @@ export class Game {
     this.phase = 'checkup';
     let any = false;
     // Corrosive Sludge: at the end of this player's turn, the marked PokAcmon and its cards go to the discard pile.
+    // Amarys: at the end of this turn, a hand of 5 or more cards is discarded.
+    if (this.modern && p.flags.amarys && p.hand.length >= 5) { const n = p.hand.length; p.discard.push(...p.hand.splice(0)); this.plog(p, 'log.amarys', { n }); }
     // Permeating Chill: at the end of this player's turn, damage counters on the marked Pokémon.
     if (this.modern) for (const m of this.allMons(p)) if (m.effects.chill?.expires === this.turn) { const n = m.effects.chill.n; delete m.effects.chill; await this.spread(null, [[m, n]], { counters: true }); this.log('log.counters', { n: n / 10, list: m.name }, 'dmg'); }
     if (this.modern) for (const m of this.allMons(p)) if (m.effects.corrosive?.expires === this.turn) { p.discard.push(...this.removeFromPlay(p, m)); this.plog(p, 'log.fossilDiscarded', { m: m.name }); await this.refillActive(); }

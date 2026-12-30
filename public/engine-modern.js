@@ -66,6 +66,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (d.card.powerKind === 'cornerstoneStance' && this.powerOn(d) && a?.card.power?.ability) { dmg = 0; notes.push('shield'); } // Cornerstone Stance
       if (d.card.powerKind === 'rockArmor' && this.powerOn(d) && d.energy.length) { dmg -= 30; notes.push('reduce'); } // Regirock (JTG): only with Energy attached
       if (d.effects.shield?.kind === 'basic' && a.card.stage === 0) { dmg = 0; notes.push('shield'); }
+      if (d.effects.shield?.kind === 'basicNonC' && a.card.stage === 0 && a.card.type !== 'Colorless') { dmg = 0; notes.push('shield'); } // Crown Opal
       if (d.card.powerKind === 'plumeProtection' && this.powerOn(d) && this.ownerOf(d)?.bench.includes(d)) { dmg = 0; notes.push('shield'); } // Plume Protection (on the Bench)
       // Ancient Bulwark (Bastiodon on the Bench): no damage from attackers with 2 or fewer Energy attached.
       const dq = this.ownerOf(d);
@@ -619,6 +620,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'runErrand': if (usable(mon) && !p.flags.runErrand && p.active === mon && p.deck.length) A('draw 2 cards. Once per turn, only while Active (only 1 Run Errand each turn).'); break;
             case 'deepSeaDraw': if (usable(mon) && p.deck.length) A('draw a card, then you may put a card from your hand on the bottom of your deck. Once per turn.'); break;
             case 'oceanicGain': if (usable(mon) && p.active === mon && mon.damage) A('heal 50 damage from this PokAcmon. Once per turn, only while Active.'); break;
+            case 'runAwayDraw': if (usable(mon) && p.deck.length && (mon !== p.active || p.bench.length)) A('draw 3 cards, then shuffle this Pokémon and its cards into your deck.'); break;
+            case 'fanCall': if (usable(mon) && this.turn <= 2 && !p.flags.fanCall && p.deck.some((x) => x.kind === 'pokemon' && x.type === 'Colorless' && x.hp <= 100)) A('take up to 3 Colorless Pokémon with 100 HP or less from your deck (first turn only).'); break;
             case 'adrenaBrain': if (usable(mon) && mon.energyTypes.some((t) => t === 'Darkness' || t === 'Any') && this.allMons(p).some((x) => x.damage)) A("move up to 3 damage counters from one of your Pokémon to one of the opponent's Pokémon. Once per turn."); break;
             case 'ripeningCharge': if (usable(mon) && handEnergy('Grass')) A('attach a basic Grass Energy from your hand to one of your Pokémon and heal 30 damage from it. Once per turn.'); break;
             case 'tealDance': if (usable(mon) && handEnergy('Grass')) A('attach a basic Grass Energy from your hand to this Pokémon, then draw a card. Once per turn.'); break;
@@ -726,6 +729,24 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'infernoFandango': await attachFromHand('Fire', this.allMons(p)); p.flags.powers[m.id] = false; break;
         case 'electricStreamer': await attachFromHand('Lightning', this.allMons(p).filter((x) => x.name.startsWith("Iono's"))); p.flags.powers[m.id] = false; break;
         case 'flashingDraw': { const en = m.energy.find((y) => basicEnergy(y) && y.energyType === 'Lightning'); p.discard.push(...m.energy.splice(m.energy.indexOf(en), 1)); this.plog(p, 'log.t.drewN', { n: this.draw(p, Math.max(0, 6 - p.hand.length)) }); break; }
+        case 'runAwayDraw': { // Dudunsparce: draw 3, then this Pokémon and its cards go into the deck
+          const n = this.draw(p, 3);
+          this.plog(p, 'log.t.drewN', { n });
+          if (n) { p.deck.push(...this.removeFromPlay(p, m)); shuffle(p.deck); this.plog(p, 'log.s.fuchsia', { m: m.name, c: power.name }); await this.refillActive(); }
+          break;
+        }
+        case 'fanCall': { // Fan Rotom: up to 3 Colorless Pokémon with 100 HP or less into the hand
+          p.flags.fanCall = true;
+          let n = 0;
+          for (let k = 0; k < 3; k++) {
+            const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'pokemon' && y.type === 'Colorless' && y.hp <= 100), 'prompt.q.searchPokemon', { c: power.name }, 'Choose a Colorless Pokémon with 100 HP or less.', { of: 3, none: k > 0, ai: (y) => y.stage * 2 + 1 });
+            if (!x) break;
+            p.hand.push(this.searchDeck(p, x)); n++;
+          }
+          shuffle(p.deck);
+          if (n) this.plog(p, 'log.t.drewN', { n });
+          break;
+        }
         case 'adrenaBrain': { // Munkidori: up to 3 damage counters from 1 of your Pokémon to 1 of the opponent's
           const from = await this.pickMon(p, 'heal', this.allMons(p).filter((x) => x.damage), 'prompt.q.adrenaFrom', { c: power.name }, 'Move damage counters from which of your Pokémon?', (x) => x.damage);
           if (!from) break;
@@ -1296,6 +1317,14 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           p.deck.push(...old);
           shuffle(p.deck);
           this.log('log.transformed', { m: old.at(-1).name, to: a.name }, 'status');
+        }
+      }
+      if (fx.flipUntilTailsRemoveEnergy && d && o.active === d && d.energy.length) { // Hyper Whirlpool: an Energy from the Defending Pokémon per heads
+        let heads = 0;
+        while (heads < 20 && (await this.flip('untilTails', { atk: atk.name, so: heads }, [{ key: 'coin.o.removeEnergy', params: {} }, { key: 'coin.o.stop', params: {} }]))) heads++;
+        for (let k = 0; k < heads && d.energy.length && !this.effectsBlocked(d); k++) {
+          const x = await this.pickCard(p, 'discard', d.energy, 'prompt.q.oppEnergyDiscard', { c: atk.name }, "Choose an Energy to discard from the opponent's Active Pokémon.", { unique: false, ai: (y) => (y.special ? 2 : 1) });
+          o.discard.push(...d.energy.splice(d.energy.indexOf(x), 1)); this.log('log.toolOff', { m: d.name, c: C(x) }, 'status');
         }
       }
       if (fx.flipUntilTailsMillOpp && o.deck.length) { // Wreak Havoc: the top card of the opponent's deck per heads

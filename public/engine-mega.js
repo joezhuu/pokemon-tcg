@@ -458,6 +458,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         case 'fightingGong': if (deckHas((x) => ofType('Fighting')(x) || (isBasic(x) && x.type === 'Fighting')) && once('gong')) T('fightingGong', {}, 'take a basic Fighting Energy or a Basic Fighting Pokémon from your deck.'); break;
         case 'lilliesDetermination': if (once('lillie')) T('lilliesDetermination', {}, `shuffle your hand into your deck and draw ${p.prizes.length === 6 ? 8 : 6} cards.`); break;
         case 'megaSignal': if (deckHas((x) => isMega(x)) && once('msig')) T('megaSignal', {}, 'take a Mega Evolution Pokémon ex from your deck.'); break;
+        case 'amarys': if (p.deck.length && once('amarys')) T('amarys', {}, 'draw 4 cards; at the end of this turn, if you have 5 or more cards in your hand, discard your hand.'); break;
         case 'nsPPUp': if (p.bench.some((x) => x.name.startsWith("N's")) && p.discard.some(basicEnergy) && once('ppup')) T('nsPPUp', {}, "attach a Basic Energy from your discard pile to one of your Benched N's Pokémon."); break;
         case 'redeemableTicket': if (p.prizes.length && p.deck.length >= p.prizes.length && once('ticket')) T('redeemableTicket', {}, 'put your Prize cards on the bottom of your deck and take new ones from the top.'); break;
         case 'ruffian': if (this.allMons(o).some((x) => x.tools.length || x.energy.some((en) => en.special)) && once('ruffian')) T('ruffian', {}, "discard a Pokémon Tool and a Special Energy from one of the opponent's Pokémon."); break;
@@ -546,6 +547,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         case 'fightingGong': { const x = await take((y) => ofType('Fighting')(y) || (isBasic(y) && y.type === 'Fighting'), 'prompt.q.searchAny', 'Choose a basic Fighting Energy or Basic Fighting Pokémon.', { ai: (y) => (y.kind === 'pokemon' ? 2 : 1) }); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
         case 'lilliesDetermination': { const n = p.prizes.length === 6 ? 8 : 6; this.shuffleHandIn(p); L('drew', { n: this.draw(p, n) }); break; }
         case 'megaSignal': { const x = await take((y) => isMega(y), 'prompt.q.searchPokemon', 'Choose a Mega Evolution Pokémon ex.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
+        case 'amarys': p.flags.amarys = true; L('drew', { n: this.draw(p, 4) }); break;
         case 'nsPPUp': await this.attachFromDiscard(p, p.bench.filter((x) => x.name.startsWith("N's")), 1, basicEnergy, c.name); break;
         case 'redeemableTicket': { // the Prize cards go to the bottom of the deck, the same number come off the top
           const n = p.prizes.length;
