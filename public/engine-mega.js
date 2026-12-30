@@ -551,6 +551,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'accompanyingFlute': if (o.deck.length && o.bench.length < MAX_BENCH && once('flute')) T('accompanyingFlute', {}, "look at the top 5 cards of the opponent's deck and put Basic Pokémon from them onto their Bench."); break;
         case 'enhancedHammer': if (this.allMons(o).some((x) => x.energy.some((en) => en.special)) && once('ehammer')) T('enhancedHammer', {}, "discard a Special Energy from one of the opponent's Pokémon."); break;
         case 'pokeVitalA': for (const m of mons) if (m.damage && once('vital' + m.id)) T('pokeVitalA', { m: m.name }, `heal 150 damage from ${monEn(m)}.`, { target: m }); break;
+        case 'picnicker': if (p.deck.length && once('picnicker')) T('picnicker', {}, 'flip a coin: heads draw 4 cards, tails draw 2.'); break;
         case 'mortysConviction': if (others > 0 && o.bench.length && p.deck.length && once('morty')) T('mortysConviction', {}, "discard a card from your hand, then draw a card for each of the opponent's Benched Pokémon."); break;
         case 'rebootPod': if (mons.some((x) => x.card.tags?.includes('Future')) && p.discard.some(basicEnergy) && once('reboot')) T('rebootPod', {}, 'attach a Basic Energy from your discard pile to each of your Future Pokémon.'); break;
         case 'salvatore': if (mons.some((x) => p.deck.some((y) => y.kind === 'pokemon' && y.evolvesFrom === x.name && !y.power)) && once('salvatore')) T('salvatore', {}, 'evolve one of your Pokémon with a card from your deck that has no Abilities (even one put down this turn).'); break;
@@ -691,6 +692,11 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'lilliesDetermination': { const n = p.prizes.length === 6 ? 8 : 6; this.shuffleHandIn(p); L('drew', { n: this.draw(p, n) }); break; }
         case 'megaSignal': { const x = await take((y) => isMega(y), 'prompt.q.searchPokemon', 'Choose a Mega Evolution Pokémon ex.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
         case 'pokeVitalA': await this.heal(m, 150); break;
+        case 'picnicker': {
+          const heads = await this.flip('trainer', { c: C(c) }, [{ key: 'coin.o.draw', params: { n: 4 } }, { key: 'coin.o.draw', params: { n: 2 } }]);
+          L('drew', { n: this.draw(p, heads ? 4 : 2) });
+          break;
+        }
         case 'mortysConviction': {
           const x = await this.pickCard(p, 'discard', p.hand, 'prompt.q.discard1', { c: C(c) }, 'Choose a card from your hand to discard.', { unique: false, ai: (y) => (y.kind === 'energy' ? 2 : y.ttype === 'supporter' ? -2 : 0) });
           if (x) { p.discard.push(this.takeFromHand(p, x)); L('drew', { n: this.draw(p, o.bench.length) }); }

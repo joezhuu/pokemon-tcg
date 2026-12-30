@@ -1101,7 +1101,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.millTimes) { // Hammer-lanche: discard the top N cards, damage for each basic Energy of the type among them
         const out = p.deck.splice(-Math.min(fx.millTimes.n, p.deck.length));
         p.discard.push(...out);
-        const hit = out.filter((y) => (fx.millTimes.prefix ? y.kind === 'pokemon' && y.name.startsWith(fx.millTimes.prefix) : basicEnergy(y) && y.energyType === fx.millTimes.type)).length; // prefix: Splashing Panic (Misty's PokAcmon)
+        const hit = out.filter((y) => (fx.millTimes.prefix ? y.kind === 'pokemon' && y.name.startsWith(fx.millTimes.prefix) : fx.millTimes.anyEnergy ? y.kind === 'energy' : basicEnergy(y) && y.energyType === fx.millTimes.type)).length; // prefix: Splashing Panic (Misty's PokAcmon)
         this.plog(p, 'log.milled', { n: out.length });
         bonus += fx.millTimes.per * hit;
       }

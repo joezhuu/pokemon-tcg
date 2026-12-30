@@ -1976,7 +1976,7 @@ export class Game {
     if (fx.drainHalf && dealt > 0 && a.damage) await this.heal(a, Math.ceil(dealt / 20) * 10);
     if (fx.drainAll && dealt > 0) await this.heal(a, dealt);
     await this.splashEffects(p, o, a, atk, fx, heads1);
-    if (fx.whirlwind && o.bench.length && o.active === d && d.damage < d.maxHp) {
+    if (fx.whirlwind && o.bench.length && o.active === d && d.damage < d.maxHp && (!fx.whirlwindMay || (await this.yesNo(p, 'prompt.q.whirlwindMay', { c: atk.name }, "Switch out the opponent's Active Pokémon?", 1)))) { // whirlwindMay: Winding Waves
       // The opponent chooses which Benched Pokémon comes in.
       const t = await this.pickMon(o, 'whirlwind', o.bench, 'prompt.whirlwind.text', {}, 'Your Active Pokémon is blown away: choose which Benched Pokémon becomes Active.', (x) => x.hpLeft / 10);
       this.swapActive(o, t);
@@ -2381,7 +2381,7 @@ export class Game {
       }
       const m = q.active;
       if (!m) continue;
-      if (m.status.poisoned) { const pd = (typeof m.status.poisoned === 'number' ? 10 * m.status.poisoned : 10) + (this.modern && this.stadiumIs('perilousJungle') && m.card.type !== 'Darkness' ? 20 : 0); /* Perilous Jungle: 2 more on non-Darkness */ await this.hit(null, m, pd, ['poison']); m.damage += pd; any = true; this.log('log.poison', { m: m.name, n: pd }, 'status'); }
+      if (m.status.poisoned) { const pd = (typeof m.status.poisoned === 'number' ? 10 * m.status.poisoned : 10) + (this.modern && this.stadiumIs('perilousJungle') && m.card.type !== 'Darkness' ? 20 : 0) + (this.modern && this.opp(q).active?.card.powerKind === 'toxicSubjugation' && this.powerOn(this.opp(q).active) ? 50 : 0); /* Perilous Jungle: 2 more on non-Darkness; Toxic Subjugation (Pecharunt Active): 5 more */ await this.hit(null, m, pd, ['poison']); m.damage += pd; any = true; this.log('log.poison', { m: m.name, n: pd }, 'status'); }
       if (m.status.burned) {
         any = true;
         await this.hit(null, m, 20, ['burn']); m.damage += 20;
