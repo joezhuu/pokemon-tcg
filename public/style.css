@@ -1932,3 +1932,27 @@ body.log-open .undo-split { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .your-turn-banner { animation: none; } }
 /* The Exit this game? window is above everything else: hints, previews, stages and other windows. */
 #modal:has(.dialog.exit-confirm) { z-index: 20000 !important; }
+
+/* Energy symbols on the card, bottom left */
+.top-card .en-row { position: absolute; left: 3px; bottom: 3px; display: flex; flex-wrap: wrap; gap: 1px; max-width: 90%; z-index: 4; pointer-events: none; }
+.top-card .en-row .ei { width: 15px; height: 15px; }
+.top-card .en-row .ei i { width: 9px; height: 9px; }
+.mon.active .top-card .en-row .ei { width: 20px; height: 20px; }
+.mon.active .top-card .en-row .ei i { width: 12px; height: 12px; }
+/* Glowing board: this Pokémon (or the Stadium) can do something now */
+.mon.can-act .top-card img.card-img, #stadium.can-act img { box-shadow: 0 0 0 3px #2fe8f5, 0 0 18px 4px rgba(47, 232, 245, .7), 0 3px 8px rgba(0, 0, 0, .45); }
+#stadium.can-act img { cursor: pointer; }
+/* Left click: the card opens big, its moves beside it */
+#mon-zoom { position: fixed; inset: 0; z-index: 40; background: rgba(4, 10, 28, .6); display: flex; align-items: center; justify-content: center; gap: 22px; padding: 16px; }
+#mon-zoom .mz-card { position: relative; flex: none; }
+#mon-zoom .mz-card img { height: min(82vh, 700px); width: auto; max-width: 46vw; border-radius: 14px; display: block; box-shadow: 0 12px 40px rgba(0, 0, 0, .6); }
+#mon-zoom .en-row.big { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 3px; }
+#mon-zoom .en-row.big .ei { width: 34px; height: 34px; }
+#mon-zoom .en-row.big .ei i { width: 20px; height: 20px; }
+#mon-zoom #mon-menu { position: static; min-width: 300px; max-width: 380px; }
+/* Right click: arrows through the cards behind the Pokémon */
+#preview .pv-nav { position: absolute; left: 0; top: 0; width: 230px; height: 322px; pointer-events: none; }
+#preview .pv-nav button { pointer-events: auto; position: absolute; top: 50%; margin-top: -20px; width: 36px; height: 40px; border: 0; border-radius: 10px; background: rgba(9, 18, 44, .78); color: #fff; font-size: 28px; line-height: 1; cursor: pointer; }
+#preview .pv-nav .pv-l { left: 4px; }
+#preview .pv-nav .pv-r { right: 4px; }
+#preview .pv-nav .pv-n { position: absolute; left: 6px; right: 6px; bottom: 6px; text-align: center; font-size: 12px; font-weight: 700; color: #fff; background: rgba(9, 18, 44, .78); border-radius: 99px; padding: 2px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

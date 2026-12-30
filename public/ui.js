@@ -91,6 +91,7 @@ function monTile(m, { active = false, owner }) {
       <div class="top-card ${arrivingCards.has(m.card.uid) ? 'arriving' : ''}" data-cuid="${m.card.uid}">
         <img class="card-img" src="${m.card.img}" alt="${esc(m.name)}" draggable="false">
         ${diceHtml(m)}
+        ${m.energy.length ? `<div class="en-row">${m.energy.map((c) => energyIcon(c.energyType)).join('')}</div>` : ''}
         <div class="tags">${tags}</div>
       </div>
     </div>
@@ -2074,6 +2075,7 @@ document.addEventListener('contextmenu', (e) => {
   inspect(card, reason, el);
   previewPinned = true;
   $('#preview').classList.add('live');
+  addStackNav(el);
   $('#preview img')?.addEventListener('load', () => !$('#preview').hidden && placePreview(el), { once: true });
 });
 // Left click on your own Pokémon during play: a small menu of what it can do now (attacks, ability, retreat).
@@ -2102,13 +2104,15 @@ document.addEventListener('click', (e) => {
   if (!el || !decision || e.target.closest('#preview') || document.getElementById('tp-float') || !$('#modal').hidden) return;
   const mon = monById(Number(el.dataset.mon));
   const moves = monMoves(mon).sort((x, y) => ({ power: 0, attack: 1, retreat: 2 }[x.kind] ?? 3) - ({ power: 0, attack: 1, retreat: 2 }[y.kind] ?? 3));
-  if (!moves.length) return;
   e.preventDefault();
   // A small box beside the Pokémon, to its right. A click anywhere else closes it.
+  // The card opens big in the middle of the screen with its moves beside it. A click outside closes it.
   document.getElementById('mon-menu')?.remove();
   const box = document.createElement('div');
   box.id = 'mon-menu';
   box.className = 'mon-menu';
+  const others = decision.actions.filter((a) => a.target === mon && (a.kind === 'energy' || a.kind === 'evolve'));
+  moves.push(...others);
   // Attack: light row. Ability: red row. Retreat: blue-grey row. Each row shows what it does underneath.
   // Clean rows: an Ability row has a red Ability tag; an attack row has its name and damage; each row has the card's own text under it.
   box.innerHTML = moves.map((a, i) => {
@@ -2129,23 +2133,53 @@ document.addEventListener('click', (e) => {
     }
     return `<button class="mm-row" data-i="${i}"><span class="mm-head"><b>${esc(t(a.label.key, a.label.params))}</b></span></button>`;
   }).join('');
-  document.body.append(box);
-  const r = el.getBoundingClientRect();
-  box.style.left = `${Math.min(r.right + 8, innerWidth - box.offsetWidth - 8)}px`;
-  box.style.top = `${Math.max(8, r.top)}px`;
+  const big = mon.card.imgLarge || mon.card.img;
+  const zoom = document.createElement('div');
+  zoom.id = 'mon-zoom';
+  zoom.innerHTML = `<div class="mz-card"><img src="${big}" alt="${esc(mon.name)}">${mon.energy.length ? `<div class="en-row big">${mon.energy.map((c) => energyIcon(c.energyType)).join('')}</div>` : ''}</div>`;
+  zoom.append(box);
+  document.body.append(zoom);
+  zoom.addEventListener('click', (ev) => { if (!ev.target.closest('.mz-card, #mon-menu')) closeZoom(); });
+  document.addEventListener('keydown', function esc1(ev) { if (ev.key === 'Escape') { closeZoom(); document.removeEventListener('keydown', esc1); } });
   box.querySelectorAll('[data-i]').forEach((b) => (b.onclick = (ev) => {
     ev.stopPropagation();
     const a = moves[Number(b.dataset.i)];
-    box.remove();
+    closeZoom();
     if (a.kind === 'retreat') return pickRetreat();
     decision?.pick(a);
   }));
-  setTimeout(() => document.addEventListener('click', function close(ev) {
-    if (ev.target.closest('#mon-menu')) return;
-    box.remove();
-    document.removeEventListener('click', close);
-  }), 0);
 });
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('#stadium.can-act');
+  if (!el || !decision || !$('#modal').hidden || document.getElementById('tp-float')) return;
+  const acts = decision.actions.filter((a) => a.kind === 'stadium');
+  if (acts.length === 1) decision.pick(acts[0]); else if (acts.length) chooseFromMenu(acts, e.clientX, e.clientY);
+});
+function closeZoom() { document.getElementById('mon-zoom')?.remove(); document.getElementById('mon-menu')?.remove(); }
+// Right click on a Pokémon with cards behind it (evolution line, Energy, Tools): arrows page through them.
+// The info text stays the one of the top Pokémon.
+function addStackNav(el) {
+  const key = el.dataset.inspect || '';
+  const mon = key.startsWith('m') ? monById(Number(key.slice(1))) : null;
+  if (!mon) return;
+  const list = [...mon.stack].reverse().concat(mon.energy, mon.tools.map((x) => x.card));
+  if (list.length < 2) return;
+  const pv = $('#preview');
+  const img = pv.querySelector('img');
+  let i = 0;
+  const nav = document.createElement('div');
+  nav.className = 'pv-nav';
+  nav.innerHTML = '<button class="pv-l" aria-label="Previous card">&#8249;</button><button class="pv-r" aria-label="Next card">&#8250;</button><span class="pv-n"></span>';
+  const show = () => {
+    const c = list[i];
+    img.src = c.imgLarge || c.img;
+    nav.querySelector('.pv-n').textContent = `${i + 1} / ${list.length} · ${cardName(c)}`;
+  };
+  nav.querySelector('.pv-l').onclick = (e) => { e.stopPropagation(); i = (i + list.length - 1) % list.length; show(); };
+  nav.querySelector('.pv-r').onclick = (e) => { e.stopPropagation(); i = (i + 1) % list.length; show(); };
+  pv.append(nav);
+  show();
+}
 document.addEventListener('mouseleave', () => { if (!previewPinned) inspect(null); });
 window.addEventListener('blur', () => { if (!previewPinned) inspect(null); });
 function dropStalePreview() { if (previewAnchor && !previewAnchor.isConnected) inspect(null); }
@@ -2282,6 +2316,11 @@ function markPlayable() {
     el.classList.toggle('can-play', myTurn && ok && (!!decision || !!pickCards || !!dragPick)); // bright border and arrow: you can play it now
   });
   document.querySelector('#end-slot .k-end')?.classList.toggle('go', !!decision && onlyEndLeft(decision.actions));
+  // A Pokémon (or the Stadium) that can do something now glows.
+  document.querySelectorAll('#you-active .mon[data-mon], #you-bench .mon[data-mon]').forEach((el) => {
+    el.classList.toggle('can-act', myTurn && !!decision && monMoves(monById(Number(el.dataset.mon))).length > 0);
+  });
+  $('#stadium')?.classList.toggle('can-act', myTurn && !!decision && decision.actions.some((a) => a.kind === 'stadium'));
   markAbilities();
 }
 
