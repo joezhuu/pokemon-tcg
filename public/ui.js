@@ -711,6 +711,7 @@ async function playOnTable(card) {
   document.body.append(el);
   tableCard = { el, card };
   inPlay.add(card.uid);
+  ownFlight.add(card.uid); // flies from the table to the pile itself (onTrainerDone)
   // The flight starts from the card in your hand, then the hand is redrawn without it.
   const flight = from && animOn() ? (el.style.visibility = 'hidden', fly(from, el, { front: card.img, faceUp: true })) : null;
   render(); // the card leaves the hand now, and is not in the discard pile yet
@@ -763,6 +764,7 @@ function clearTable() { tableCard?.el.remove(); tableCard = null; inPlay.clear()
 async function onTrainer({ p, card, label }) {
   if (p === 0) return playOnTable(card);
   if (p !== 1 || !animOn() || !$('#opt-oppcard').checked) return;
+  ownFlight.add(card.uid); // flies from the stage to the pile itself
   inspect(null);
   const from = document.querySelector('#opp-hand .ocard:last-child img');
   const k = card.stadium || card.tkind;
@@ -1365,8 +1367,8 @@ function prizesHtml(p) {
 }
 
 function pilesHtml(p) {
-  // A Trainer still being played sits on the table, not in the discard pile yet.
-  const disc = p.discard.filter((c) => !inPlay.has(c.uid));
+  // A Trainer still being played sits on the table, not in the discard pile yet; a card flying there from a hand neither.
+  const disc = p.discard.filter((c) => !inPlay.has(c.uid) && !discardFlying.has(c.uid));
   const top = disc.at(-1);
   if (top) inspectables.set('d' + p.idx, top);
   // Seen from above: the top card back, a few slightly misaligned cards peeking out from under it,
@@ -1390,7 +1392,46 @@ function pilesHtml(p) {
 let seenHand = new Set();          // your hand card uids at the last render
 let seenPrizes = [new Set(), new Set()];
 let seenOppHand = 0;
+let seenOppHandUids = new Set();   // Gary's hand card uids at the last render
 let animateDraws = false;          // off while restoring a saved game
+const discardFlying = new Set();   // uids flying from a hand to the discard pile, not shown on the pile yet
+const ownFlight = new Set();       // Trainer cards whose own animation takes them to the discard pile
+
+// Cards discarded from a hand (Ultra Ball's cost, Professor's Research, Gary's discards) fly from the hand
+// to the discard pile. Read before the hand is redrawn, while the old hand cards are still on screen.
+function handDiscards() {
+  const out = [];
+  if (!animateDraws || !animOn()) return out;
+  for (const p of game.players) {
+    const mine = p.idx === view;
+    const was = mine ? seenHand : seenOppHandUids;
+    const cards = p.discard.filter((c) => was.has(c.uid) && !inPlay.has(c.uid) && !discardFlying.has(c.uid)
+      && !(ownFlight.has(c.uid) && ownFlight.delete(c.uid)));
+    if (!cards.length) continue;
+    const back = document.querySelector('#opp-hand .ocard:last-child img') || $('#opp-hand');
+    for (const c of cards) {
+      const el = mine ? document.querySelector(`#hand [data-uids~="${c.uid}"]`) : back;
+      if (!el) continue;
+      const box = mine ? layoutBox(el) : cardBox(el.getBoundingClientRect());
+      out.push({ c, mine, side: mine ? 'you' : 'opp', from: { getBoundingClientRect: () => box } });
+      discardFlying.add(c.uid);
+    }
+  }
+  return out;
+}
+function flyDiscards(list) {
+  if (!list.length) return;
+  const pileOf = (side) => () => document.querySelector(`#${side}-piles [data-pile="discard"]`);
+  const flights = list.map(({ c, mine, side, from }, i) =>
+    fly(from, pileOf(side), { front: c.img, faceUp: mine, delay: i * 90 }).then(() => {
+      discardFlying.delete(c.uid);
+      for (const [p, key] of [[game.players[view], 'you'], [game.players[1 - view], 'opp']]) put($(`#${key}-piles`), pilesHtml(p));
+    }));
+  // Cards drawn right after (Professor's Research) wait until the discards have landed.
+  const all = track(Promise.all(flights));
+  drawChain = drawChain.then(() => Promise.race([all, sleep(2500)]));
+  setTimeout(() => list.forEach(({ c }) => discardFlying.delete(c.uid)), 4000); // never hide a card on the pile for good
+}
 const arrivingCards = new Set();   // uids still flying into your hand
 
 // Overlap hand cards when they don't fit, instead of scrolling.
@@ -1592,6 +1633,7 @@ function flyNewCards(you, opp, newCards) {
   seenHand = new Set(you.hand.map((c) => c.uid));
   seenPrizes = game.players.map((p) => new Set(p.prizes.map((c) => c.uid)));
   seenOppHand = opp.hand.length;
+  seenOppHandUids = new Set(opp.hand.map((c) => c.uid));
 }
 
 // A zone is rewritten only when its markup changed: unchanged cards keep their (decoded) images and nothing re-lays out.
@@ -1605,6 +1647,7 @@ function render() {
   if (!game) return;
   inspectables = new Map();
   const you = game.players[view], opp = game.players[1 - view];
+  const discards = handDiscards(); // before the hands are redrawn
   for (const [p, key] of [[you, 'you'], [opp, 'opp']]) {
     put($(`#${key}-prizes`), prizesHtml(p));
     put($(`#${key}-piles`), pilesHtml(p));
@@ -1648,6 +1691,7 @@ function render() {
     pickDraw?.();
     dropStalePreview();
   } catch (err) { console.error('render: hand step failed', err); }
+  flyDiscards(discards);
   flyNewCards(you, opp, newCards);
 
   const cur = game.current;
@@ -3853,6 +3897,9 @@ function resetTable() {
   seenPrizes = [new Set(), new Set()];
   prizeSlots = [[], []];
   seenOppHand = 0;
+  seenOppHandUids = new Set();
+  discardFlying.clear();
+  ownFlight.clear();
   decision = null;
   winState = null;
   $('#win-meter').hidden = true;
