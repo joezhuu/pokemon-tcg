@@ -3835,7 +3835,8 @@ class HumanController {
     await handoff(p);
     if (this.myGame !== gameId) return stale();
     const targets = prompt.mons.map((m) => ({ id: String(m.id), mon: m }));
-    const picked = await chooseOnTable(prompt, { targets, max: prompt.max, noneOk: true });
+    // "Up to 2" from cards everyone can see means at least 1: Confirm stays off until one is picked.
+    const picked = await chooseOnTable(prompt, { targets, max: prompt.max, noneOk: false });
     const mons = (Array.isArray(picked) ? picked : []).map((id) => prompt.mons.find((m) => String(m.id) === id)).filter(Boolean);
     if (!mons.length || this.myGame !== gameId) return [];
     return openPicker({ prompt: { ...prompt, text: prompt.drag, en: '', min: mons.length },

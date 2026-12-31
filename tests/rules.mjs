@@ -1369,7 +1369,29 @@ const sm = (c) => /^sm\d|^smp|^sm75|^sm35/.test(c.set || '');
     check('Glass Trumpet: one window for up to 2 of 3 Colorless Pokémon', asked?.max === 2 && asked?.mons.length === 3, `${asked?.max} ${asked?.mons?.length}`);
     check('Glass Trumpet: each Pokémon gets the Energy dragged onto it', c.energy[0] === e2 && a.energy[0] === e1 && !b.energy.length && !me.discard.some((x) => x === e1 || x === e2), `${a.energy.length} ${b.energy.length} ${c.energy.length}`);
     delete g.controllers[0].attachStage;
+    // "Up to 2" from public cards means at least 1: an empty answer still attaches one, and the first pick has no "nothing".
+    const gt2 = { ...gt0, uid: uid++ };
+    for (const m of [a, b, c]) m.energy = [];
+    me.discard = [e1, e2].filter(Boolean); me.hand = [gt2];
+    g.controllers[0].attachStage = async () => [];
+    const ctl = g.controllers[0], choose0 = ctl.choose.bind(ctl), seen = [];
+    ctl.choose = (gg, pp, pr) => { seen.push(pr.options.some((o) => o.id === 'none')); return seen.at(-1) ? 'none' : choose0(gg, pp, pr); }; // take "nothing" whenever it is offered
+    const act2 = g.legalActions(me).find((x) => x.kind === 'trainer' && x.card === gt2);
+    if (act2) await g.perform(me, act2);
+    const got = [a, b, c].filter((m) => m.energy.length).length;
+    check('Glass Trumpet: up to 2 means at least 1 (no "nothing" on the first pick)', seen[0] === false && got >= 1, `${seen} ${got}`);
+    ctl.choose = choose0;
+    delete g.controllers[0].attachStage;
   }
+}{ // "Up to" from a hidden zone (the deck) may still find nothing
+  const g = newGame(['swsh-charizard', 'swsh-zacian']);
+  const [me] = g.players;
+  g._upTo = new Set();
+  const deckCard = me.deck[0], discCard = me.deck[1];
+  me.deck.splice(1, 1); me.discard.push(discCard);
+  check('Up to: a deck search keeps "nothing"', g.mustPick(me, 't', 'e', [deckCard]) === false);
+  check('Up to: the discard pile drops "nothing" on the first pick', g.mustPick(me, 't2', 'e2', [discCard]) === true && g.mustPick(me, 't2', 'e2', [discCard]) === false);
+  check('Up to: "you may" keeps "nothing"', g.mustPick(me, 't3', 'You may take a card.', [discCard]) === false);
 }{ // Iron Leaves ex (Rapid Vernier): switch in, then one answer moves the chosen Energy from any of your Pokémon
   const g = newGame(['swsh-charizard', 'swsh-zacian'], { answers0: ['yes'] });
   const [me] = g.players;

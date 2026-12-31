@@ -1219,13 +1219,14 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
               t.energy.push(this.pullFromDiscard(p, en));
               this.plog(p, 'log.energy', { c: C(en), m: t.name });
             }
-            break;
+            if (done.size) break; // "up to 2" from public cards means at least 1: an empty answer falls through to the forced pick below
           }
           const used = [];
           for (let k = 0; k < 2 && p.discard.some(basicEnergy); k++) {
             const pool = p.bench.filter((x) => x.card.type === 'Colorless' && !used.includes(x));
             if (!pool.length) break;
-            const t = await this.pickMonOrNone(p, 'attachTo', pool, 'prompt.q.attachTo', { c: C(c) }, 'Attach a Basic Energy from your discard pile to which Benched Colorless Pokémon?', (x) => 5 - x.energy.length);
+            const q = ['attachTo', pool, 'prompt.q.attachTo', { c: C(c) }, 'Attach a Basic Energy from your discard pile to which Benched Colorless Pokémon?', (x) => 5 - x.energy.length];
+            const t = await this.pickMonOrNone(p, ...q); // "up to 2" on the Bench: the engine makes the first a must
             if (!t) break;
             used.push(t);
             await this.attachFromDiscard(p, [t], 1, basicEnergy, c.name);

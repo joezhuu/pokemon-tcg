@@ -613,7 +613,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
       }
       // Swim: if any of the opponent's Pokémon has Water Energy, the damage may go to a Benched Pokémon instead.
       if (fx.swimSnipe && o.bench.length && this.allMons(o).some((x) => x.energyTypes.some((t) => isType(t, fx.swimSnipe.type)))) {
-        const t = await this.pickMonOrNone(p, 'snipe', o.bench.filter((x) => !this.effectsBlocked(x)), 'prompt.q.swim', { c: atk.name, n: atk.base }, `Do ${atk.base} damage to a Benched Pokémon instead of the Active one?`, (x) => (x.hpLeft <= atk.base ? 100 + (x.card.prizes || 1) * 10 : -50), d && d.hpLeft <= atk.base ? 50 : 0);
+        const t = await this.pickMonOrNone(p, 'snipe', o.bench.filter((x) => !this.effectsBlocked(x)), 'prompt.q.swim', { c: atk.name, n: atk.base }, `Do ${atk.base} damage to a Benched Pokémon instead of the Active one?`, (x) => (x.hpLeft <= atk.base ? 100 + (x.card.prizes || 1) * 10 : -50), d && d.hpLeft <= atk.base ? 50 : 0, { may: true }); // Swim: the damage MAY go to the Bench
         if (t) { p.flags.swimTarget = t.id; return -1e9; }
       }
       if (fx.bonusIfOppHandHas) {
@@ -785,7 +785,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
         this.plog(p, 'log.t.shuffledBack', { c: atk.name, n });
       }
       if (fx.attachHandBenchN && p.bench.length) {
-        const t = await this.pickMonOrNone(p, 'attachTo', p.bench, 'prompt.q.attachTo', { c: atk.name }, 'Attach basic Energy from your hand to which Benched Pokémon?', (x) => -this.energyGap(x) * -1, -5);
+        const t = await this.pickMonOrNone(p, 'attachTo', p.bench, 'prompt.q.attachTo', { c: atk.name }, 'Attach basic Energy from your hand to which Benched Pokémon?', (x) => -this.energyGap(x) * -1, -5, { may: true }); // the Energy comes from the hand
         for (let k = 0; t && k < fx.attachHandBenchN; k++) {
           const en = await this.pickCard(p, 'discard', p.hand.filter(basicEnergy), 'prompt.q.energyFromHand', { c: atk.name }, 'Attach a basic Energy from your hand.', { none: true, unique: false, ai: () => 1 });
           if (!en) break;

@@ -288,9 +288,26 @@ export class Game {
     const id = await this.pick(p, kind, 'prompt.gen.title', text, mons.map((m) => ({ id: String(m.id), mon: m, ai: ai(m) })), { params, en });
     return mons.find((m) => String(m.id) === id) || mons[0];
   }
-  // Like pickMon, but "nothing" is also an answer (for cards that say "you may").
-  async pickMonOrNone(p, kind, mons, text, params = {}, en = '', ai = () => 0, noneAi = -1) {
+  // Official rule: "up to X" from cards everyone can see (Pokémon in play, a discard pile) means at least 1.
+  // Only a "you may" or a look at hidden cards (the deck, a hand, Prize cards) may end with nothing.
+  // So the FIRST pick of an "up to" in one action has no "nothing"; later ones in the same loop do.
+  // may: the card says "you may" (the en text saying "You may" or "or leave it" counts too).
+  isPublicCard(c) {
+    return this.players.some((q) => q.discard.includes(c) || this.allMons(q).some((m) => m.allCards().includes(c)));
+  }
+  mustPick(p, text, en, cards, may) {
+    if (may || /\byou may\b|or leave it|\(nothing:/i.test(en || '')) return false;
+    if (cards && !cards.every((c) => this.isPublicCard(c))) return false; // a hidden zone may fail
+    if (!this._upTo) return false;
+    const key = `${p.idx}|${text}|${en}`;
+    if (this._upTo.has(key)) return false;
+    this._upTo.add(key);
+    return true;
+  }
+  // Like pickMon, but "nothing" is also an answer (for cards that say "you may", or the 2nd pick of an "up to").
+  async pickMonOrNone(p, kind, mons, text, params = {}, en = '', ai = () => 0, noneAi = -1, { may = false } = {}) {
     if (!mons.length) return null;
+    if (this.mustPick(p, text, en, null, may)) return this.pickMon(p, kind, mons, text, params, en, ai);
     const opts = [...mons.map((m) => ({ id: String(m.id), mon: m, ai: ai(m) })), { id: 'none', label: { key: 'opt.none' }, en: 'Choose nothing.', ai: noneAi }];
     const id = await this.pick(p, kind, 'prompt.gen.title', text, opts, { params, en });
     return mons.find((m) => String(m.id) === id) || null;
@@ -300,10 +317,12 @@ export class Game {
       { id: 'yes', label: { key: 'opt.yes' }, en: 'Yes.', ai: aiYes }, { id: 'no', label: { key: 'opt.no' }, en: 'No.', ai: 0 }], { params, en });
     return id === 'yes';
   }
-  async pickCard(p, kind, cards, text, params = {}, en = '', { none = false, ai = () => 0, unique = true, look = null, of = 1, batch = true, distinct = null, min = 0, window = false } = {}) {
+  async pickCard(p, kind, cards, text, params = {}, en = '', { none = false, ai = () => 0, unique = true, look = null, of = 1, batch = true, distinct = null, min = 0, window = false, may = false } = {}) {
     // Several picks in a row list every copy, so 2 of the same card can be taken.
     const list = unique && of <= 1 ? uniqueByName(cards) : cards;
     if (!list.length) return null;
+    // "Up to" from public cards: the first pick is a must (see mustPick). A multi-pick window then needs 1 box filled.
+    if (none && !look && this.mustPick(p, text, en, cards, may)) { none = false; min = Math.max(min, 1); }
     // Discarding Energy from your hand: when every Energy you could discard is the same type, there is no choice to make.
     if (kind === 'discard' && of <= 1 && !none && cards.every((c) => c.kind === 'energy') && new Set(cards.map((c) => c.energyType)).size === 1) return cards[0];
     // A deck search shows the player the whole deck while choosing.
@@ -1229,6 +1248,7 @@ export class Game {
 
   async performCore(p, act) {
     this._batch = null; // an action starts with no half-used multi-pick
+    this._upTo = new Set(); // "up to" picks from public cards already made in this action (see mustPick)
     switch (act.kind) {
       case 'bench': {
         this.hooks.onBench?.({ p: p.idx, card: act.card });
@@ -2454,7 +2474,7 @@ export class Game {
     // Corrosive Sludge: at the end of this player's turn, the marked PokAcmon and its cards go to the discard pile.
     // Powerglass: at the end of this player's turn, its Active holder may take a Basic Energy from the discard pile.
     if (this.modern && p.active?.effTools.some((t) => t.card.tool === 'powerglass') && p.discard.some((x) => x.kind === 'energy' && !x.special)) {
-      const en = await this.pickCard(p, 'search', p.discard.filter((x) => x.kind === 'energy' && !x.special), 'prompt.q.powerglass', { m: p.active.name }, `Powerglass: attach a Basic Energy from your discard pile to ${p.active.name}?`, { none: true, unique: false, ai: () => 1 });
+      const en = await this.pickCard(p, 'search', p.discard.filter((x) => x.kind === 'energy' && !x.special), 'prompt.q.powerglass', { m: p.active.name }, `Powerglass: attach a Basic Energy from your discard pile to ${p.active.name}?`, { none: true, unique: false, ai: () => 1, may: true }); // Powerglass: "you may"
       if (en) { p.active.energy.push(this.pullFromDiscard(p, en)); this.plog(p, 'log.energy', { c: C(en), m: p.active.name }); }
     }
     // Freezing Shroud (Froslass): each one puts 1 damage counter on every Pokémon with an Ability, except Froslass.

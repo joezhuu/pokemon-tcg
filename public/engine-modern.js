@@ -1645,7 +1645,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         for (let k = 0; k < fx.evolveTypeFromDeck.n; k++) {
           const pool = this.allMons(p).filter((x) => !done.has(x) && x.card.type === fx.evolveTypeFromDeck.type && p.deck.some((y) => y.kind === 'pokemon' && y.evolvesFrom === x.name));
           if (!pool.length) break;
-          const b = await this.pickMonOrNone(p, 'evolveWhich', pool, 'prompt.q.evolveWhich', { c: atk.name }, 'Which PokAcmon evolves from your deck?', (x) => x.card.stage + 2);
+          const b = await this.pickMonOrNone(p, 'evolveWhich', pool, 'prompt.q.evolveWhich', { c: atk.name }, 'Which Pokémon evolves from your deck?', (x) => x.card.stage + 2, -1, { may: true }); // a deck search may fail
           if (!b) break;
           done.add(b);
           const options = p.deck.filter((x) => x.kind === 'pokemon' && x.evolvesFrom === b.name);
@@ -1945,7 +1945,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           // Recomputed each time: the first evolution may have used the only matching card in the deck.
           const pool = p.bench.filter((x) => !done.has(x) && p.deck.some((y) => y.kind === 'pokemon' && y.evolvesFrom === x.name));
           if (!pool.length) break;
-          const b = await this.pickMonOrNone(p, 'evolveWhich', pool, 'prompt.q.evolveWhich', { c: atk.name }, 'Which Benched Pokémon evolves from your deck?', (x) => x.card.stage + 2);
+          const b = await this.pickMonOrNone(p, 'evolveWhich', pool, 'prompt.q.evolveWhich', { c: atk.name }, 'Which Benched Pokémon evolves from your deck?', (x) => x.card.stage + 2, -1, { may: true }); // a deck search may fail
           if (!b) break;
           done.add(b);
           const options = p.deck.filter((x) => x.kind === 'pokemon' && x.evolvesFrom === b.name);
@@ -1999,7 +1999,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
     async modernOnKO(q, m) {
       if (this.koBy && this.ownerOf(this.koBy) !== q && q.active === m && tool(m, 'heavyBaton') && this.retreatCost(q, m) === 4 && q.bench.length) { // Heavy Baton: up to 3 Basic Energy to the Bench
         for (const en of m.energy.filter(basicEnergy).slice(0, 3)) {
-          const t = await this.pickMonOrNone(q, 'attachTo', q.bench, 'prompt.q.attachTo', { c: 'Heavy Baton' }, `Move ${en.name} to which Benched Pokémon?`, (x) => 5 - x.energy.length);
+          const t = await this.pickMonOrNone(q, 'attachTo', q.bench, 'prompt.q.attachTo', { c: 'Heavy Baton' }, `Move ${en.name} to which Benched Pokémon?`, (x) => 5 - x.energy.length, -1, { may: true }); // Heavy Baton: "you may"
           if (!t) break;
           t.energy.push(...m.energy.splice(m.energy.indexOf(en), 1));
           this.log('log.energyMoved', { a: m.name, b: t.name, t: { $type: en.energyType } });
