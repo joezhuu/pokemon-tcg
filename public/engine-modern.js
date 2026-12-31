@@ -1738,6 +1738,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         if (x) { p.hand.push(this.pullFromDiscard(p, x)); this.plog(p, 'log.t.retrievedN', { c: atk.name, n: 1 }); }
       }
       if (fx.doomDef && d && o.active === d && !this.effectsBlocked(d)) { d.effects.doom = { expires: this.turn + 1 }; this.log('log.doomSet', { m: d.name }, 'status'); } // Slow Crunch (Pinsir TWM)
+      if (fx.toHp10 && d && o.active === d && !this.effectsBlocked(d) && d.hpLeft > 10) { const n = d.hpLeft - 10; await this.spread(a, [[d, n]], { counters: true }); this.log('log.counters', { n: n / 10, list: d.name }, 'dmg'); } // Dastardly Jab (Scolipede TWM)
       if (fx.koIfDefSpecial && d && o.active === d && !this.effectsBlocked(d) && d.energy.some((en) => en.special)) { d.damage = Math.max(d.damage, d.maxHp); this.log('log.hydraBreath', { m: d.name }, 'dmg'); } // Bring Down the Axe (Haxorus SFA)
       if (fx.moveOppCounters && this.allMons(o).length > 1) { // Strange Hacking (Alakazam TWM): move damage counters among the opponent's Pokémon (the bot skips it)
         for (let k = 0; k < 40 && this.allMons(o).some((x) => x.damage); k++) {

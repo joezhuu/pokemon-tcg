@@ -116,6 +116,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         this.shuffleDeck(q);
       }
       if (d.card.powerKind === 'poisonPoint' && this.powerOn(d) && this.allMons(this.opp(q)).includes(attacker)) this.applyStatus(attacker, 'poisoned'); // Poison Point
+      if (d.card.powerKind === 'incandescentBody' && this.powerOn(d) && q.active === d && this.allMons(this.opp(q)).includes(attacker)) this.applyStatus(attacker, 'burned'); // Incandescent Body (Heatran TWM)
       let n = 0;
       if (tool(d, 'punkHelmet') && d.card.type === 'Darkness') n += 40;
       if (d.card.type === 'Darkness') n += 10 * this.allMons(q).filter((x) => x.card.powerKind === 'spitefulSwirl' && this.powerOn(x)).length; // Spiteful Swirl (Spiritomb, MEG)
@@ -370,6 +371,13 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         if (en) { top.splice(top.indexOf(en), 1); await this.hooks.onAttach?.({ p: p.idx, mon: m.id, card: en }); m.energy.push(en); this.plog(p, 'log.ability', { m: m.name, pw: m.card.power.name }); }
         shuffle(top);
         p.deck.unshift(...top);
+        return true;
+      }
+      if (k === 'impromptuCarrier') { // Farfetch'd (TWM): a Pokémon Tool from the deck onto this Pokémon
+        const pool = p.deck.filter((y) => y.ttype === 'tool');
+        const x = !m.tools.length && pool.length ? await this.pickCard(p, 'search', pool, 'prompt.q.searchAny', { c: m.card.power.name }, 'Attach which Pokémon Tool from your deck?', { none: true, ai: () => 1 }) : null;
+        if (x) { m.tools.push({ card: this.searchDeck(p, x), expires: 1e9 }); this.plog(p, 'log.ability', { m: m.name, pw: m.card.power.name }); this.plog(p, 'log.t.attach', { c: C(x), m: m.name }); }
+        this.shuffleDeck(p);
         return true;
       }
       if (k === 'obligingHeal') { // Indeedee (SSP): heal 30 from the Active and cure its Special Conditions
