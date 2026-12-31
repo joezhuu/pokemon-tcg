@@ -1465,5 +1465,35 @@ const sm = (c) => /^sm\d|^smp|^sm75|^sm35/.test(c.set || '');
     check(`Crispin (${label}): ${wantHand} to the hand, ${wantAttach} attached`, inHand === wantHand && onBoard() === wantAttach, `hand ${inHand} board ${onBoard()}`);
     delete g.controllers[0].chooseMany;
   }
-}console.log(`scenario checks: ${passed} passed, ${failed} failed`);
+}{ // Feedback: Ultra Ball keeps the last Supporter in hand (the bot discards the spare one first)
+  const ub = Object.values(CARDS).find((x) => x.tkind === 'ultraBall');
+  const g = newGame(['swsh-charizard', 'swsh-zacian']);
+  const [me] = g.players;
+  me.active = mon(g, 'Muk');
+  const sup = Object.values(CARDS).find((x) => x.ttype === 'supporter');
+  const s1 = { ...sup, uid: uid++ }, pk = card('Pawmi');
+  const c = { ...ub, uid: uid++ };
+  me.hand = [c, s1, pk, en('Water')];
+  me.deck = [card('Pawmi')];
+  let opts = null;
+  g.controllers[0].choose = async (gg, pp, pr) => { opts ||= pr.options; return pr.options[0].id; };
+  const act = g.legalActions(me).find((x) => x.kind === 'trainer' && x.card === c);
+  if (act) await g.perform(me, act);
+  const ais = opts ? Object.fromEntries(opts.map((o) => [o.card?.uid, o.ai])) : {};
+  check('Ultra Ball: the last Supporter is the least wanted discard', opts && ais[s1.uid] < ais[pk.uid], JSON.stringify(opts?.slice(0,2)) + !!act);
+  delete g.controllers[0].choose;
+}{ // Feedback: Night Stretcher is worth playing when the discarded Energy lets the Active Pokemon attack
+  const { cpuScore } = await import('../public/ai.js');
+  const ns = Object.values(CARDS).find((x) => x.tkind === 'nightStretcher');
+  const g = newGame(['swsh-charizard', 'swsh-zacian']);
+  const [me, op] = g.players;
+  me.active = mon(g, 'Zacian V', { energy: ['Metal', 'Metal'] });
+  op.active = mon(g, 'Muk');
+  const fire = en('Metal'), c = { ...ns, uid: uid++ };
+  me.hand = [c]; me.discard = [fire];
+  const mk = () => ({ kind: 'trainer', tkind: 'nightStretcher', card: c, target: null });
+  const withNeed = cpuScore(g, me, mk());
+  me.active.energy = [en('Metal'), en('Metal'), en('Metal')];
+  const noNeed = cpuScore(g, me, mk());
+  check('Night Stretcher: high score when it gets the Energy for an attack', withNeed > 50 && noNeed < 50, `${withNeed} ${noNeed}`);}console.log(`scenario checks: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

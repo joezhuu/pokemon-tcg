@@ -306,7 +306,14 @@ export function cpuScore(game, p, a) {
         case 'scrambleSwitch': return (me.status.asleep || me.status.paralyzed || me.hpLeft <= 30) && m.hpLeft > 40 ? 55 : 3;
         case 'tool': return a.card.tool?.startsWith('tm') ? (a.card.tool === 'tmEvolution' && p.bench.length ? 40 : 3) : 45;
         case 'stadium': return 35;
-        case 'energyRetrievalM': case 'superRod': case 'nightStretcher': case 'palPad': return 20;
+        case 'energyRetrievalM': case 'superRod': case 'nightStretcher': case 'palPad': {
+          // No Energy in hand, and one Energy from the discard pile lets the Active Pokémon attack: get it now.
+          if (t !== 'palPad' && !p.hand.some((c) => c.kind === 'energy')) {
+            const types = p.discard.filter((c) => c.kind === 'energy' && !c.special).map((c) => c.energyType);
+            if (me && me.card.attacks.some((x) => !canPay(me.payTypes, x.cost) && types.some((e) => canPay([...me.payTypes, e], x.cost)))) return 66;
+          }
+          return 20;
+        }
         case 'electricGenerator': case 'energySticker': case 'earthenVessel': return 48;
         case 'energySwitch': return 15;
         case 'mela': case 'unfairStamp': case 'trArcher': return 50;
