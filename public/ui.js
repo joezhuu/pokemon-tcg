@@ -1,4 +1,4 @@
-import { DECKS, CARDS, CARD_BACK, PRIZES, DECK_GROUPS, MODERN_GROUPS, loadDeck, addUserDeck, removeUserDeck } from './cards.js';
+import { DECKS, CARDS, CARD_BACK, PRIZES, DECK_GROUPS, MODERN_GROUPS, loadDeck, addUserDeck, removeUserDeck, deckArt } from './cards.js';
 import { Game, Mon, isType } from './engine.js';
 import { AIController, rankActions, aiConfig } from './ai.js';
 import { SearchController } from './search-ai.js';
@@ -4711,7 +4711,7 @@ function deckTile(k, d) {
   const chips = d.types.map((x) => `<span class="chip">${energyIcon(x)}${esc(t('type.' + x))}</span>`).join('');
   const on = k === (pickFor === 'opp' ? (oppMode === 'choose' ? oppChoice : null) : selectedDeck);
   return `<button class="deck ${on ? 'sel' : ''}" data-deck="${k}" aria-pressed="${on}" style="--c1:var(--${c1});--c2:var(--${c2})">
-    <div class="deck-art"><div class="fan">${d.featured.map((n, i) => `<img src="${d.featuredImgs?.[i] || CARDS[n].img}" alt="" loading="lazy">`).join('')}</div></div>
+    <div class="deck-art"><div class="fan">${deckArt(d).map((src) => `<img src="${src}" alt="" loading="lazy">`).join('')}</div></div>
     <div class="deck-body">
       <div class="d-name">${esc(d.name)}</div>
       <div class="d-sub">${esc(d.user ? (d.updated ? 'Last modified ' + new Date(d.updated).toLocaleString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Your deck') : t('deck.' + k))}</div>
@@ -4815,24 +4815,17 @@ function renderPlayPanel() {
   let stats = null;
   try { stats = d ? deckStats(d) : null; } catch { /* modern deck still loading */ }
   const total = stats ? stats.pokemon + stats.trainer + stats.energy : 0;
-  const fan = d ? `<div class="pp-fan" aria-hidden="true">${d.featured.slice(0, 3).map((n, i) => `<img src="${d.featuredImgs?.[i] || CARDS[n]?.img || ''}" alt="">`).join('')}</div>` : '';
+  const fan = d ? `<div class="pp-fan" aria-hidden="true">${deckArt(d).map((src) => `<img src="${src}" alt="">`).join('')}</div>` : '';
   const [c1] = d?.types || [];
   $('#pp-deck').style.setProperty('--c1', c1 ? `var(--${c1})` : '#2a75bb');
   $('#pp-deck').innerHTML = d
     ? `${fan}<div class="pp-kicker">${icon('layers')} My deck${total ? `<span class="sep"></span>${total} cards` : ''}</div>
        <h2 class="pp-name">${esc(d.name)}</h2>
        ${stats ? `<div class="pp-stats"><span>Pokémon<b>${stats.pokemon}</b></span><span>Trainers<b>${stats.trainer}</b></span><span>Energy<b>${stats.energy}</b></span></div>` : ''}
-       <div class="pp-actions"><button class="pp-btn main" data-pick>${icon('arrow-left-right')} Change deck</button><button class="pp-btn" data-import>${icon('package')} Import deck</button>${d.user ? `<button class="pp-btn" data-edit>${icon('wrench')} Edit deck</button><button class="pp-btn danger" data-delete>${icon('x')} Delete</button>` : `<button class="pp-btn" data-clone>${icon('layers')} Copy and edit</button>`}</div>`
+       <div class="pp-actions"><button class="pp-btn main" data-pick>${icon('arrow-left-right')} Change deck</button></div>`
     : `<div class="pp-kicker">${icon('layers')} My deck</div><h2 class="pp-name empty">No deck picked yet</h2>
-       <div class="pp-actions"><button class="pp-btn main" data-pick>${icon('arrow-left-right')} Choose a deck</button><button class="pp-btn" data-import>${icon('package')} Import deck</button></div>`;
-  $('#pp-deck [data-pick]').onclick = () => openDeckPicker('mine');
-  $('#pp-deck [data-import]').onclick = () => needLogin('Log in to import your own decks.', openImport);
-  const copy = $('#pp-deck [data-clone]');
-  if (copy) copy.onclick = () => needLogin('Log in to make your own copy of a deck.', () => cloneBuiltinDeck(selectedDeck));
-  const edit = $('#pp-deck [data-edit]');
-  if (edit) edit.onclick = () => needLogin('Log in to edit your decks.', openEditDeck);
-  const del = $('#pp-deck [data-delete]');
-  if (del) del.onclick = () => deleteUserDeck(selectedDeck);
+       <div class="pp-actions"><button class="pp-btn main" data-pick>${icon('arrow-left-right')} Choose a deck</button></div>`;
+  $('#pp-deck [data-pick]').onclick = () => openDeckPicker('mine'); // import, edit and delete live on the Decks page
   const off = !selectedDeck || deckLoading;
   $('#btn-play-local').disabled = off;
   $('#btn-play-local').textContent = deckLoading ? 'Loading deck…' : selectedDeck ? 'Start game' : 'Pick your deck first';
