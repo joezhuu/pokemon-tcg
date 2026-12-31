@@ -981,6 +981,7 @@ export class Game {
       if (fx.timesHand) base = fx.timesHand * (me ? me.hand.length : 0);
       if (fx.timesOwnInPlay) base = fx.timesOwnInPlay * (me ? this.allMons(me).length : 0);
       if (fx.timesDiscardAttack) base = fx.timesDiscardAttack.n * (me ? me.discard.filter((x) => x.kind === 'pokemon' && x.attacks?.some((t) => t.name === fx.timesDiscardAttack.atk)).length : 0); // United Wings (Dartrix SFA)
+      if (fx.bonusIfSharedType && me && foe && this.allMons(me).some((x) => this.allMons(foe).some((y) => y.card.type === x.card.type))) base += fx.bonusIfSharedType; // Love Resonance (Enamorus TWM)
       if (fx.timesOwnBasic) base = fx.timesOwnBasic * (me ? this.allMons(me).filter((x) => x.card.stage === 0).length : 0); // Coordinated Throwing (Passimian SSP)
       if (fx.bonusIfOtherAncientLast && ((l) => l?.turn === this.turn - 2 && l.ancient && l.mon !== a.id)(me?.until.lastAtk?.turn === this.turn ? me.until.prevAtk : me?.until.lastAtk)) base += fx.bonusIfOtherAncientLast; // Unrelenting Onslaught (Koraidon SSP)
       if (fx.timesAllEnergy) base = fx.timesAllEnergy * this.players.reduce((s, q) => s + this.allMons(q).reduce((t, x) => t + x.energyTypes.length, 0), 0);
