@@ -2361,7 +2361,7 @@ function pickRetreat() {
     let cost = 0;
     try { cost = game.retreatCost(decision.p, mon); } catch { /* pay nothing */ }
     if (cost > 0 && mon.energy.length) {
-      const pay = await pickRetreatEnergy(mon, cost);
+      const pay = autoRetreatPay(mon, cost) || await pickRetreatEnergy(mon, cost);
       if (!pay || !decision) { if (decision) renderDecision(); return; } // cancelled
       act.pay = pay;
     }
@@ -2369,6 +2369,18 @@ function pickRetreat() {
     decision?.pick(act);
     setTimeout(endSwapAnim, 60); // the engine redraws the board right after the pick
   });
+}
+// Retreat cost with no real choice: the Energy only just covers the cost (pay it all), or every attached Energy
+// is the same card (any pick is the same). Returns the uids to pay, or null when the player must choose.
+function autoRetreatPay(mon, cost) {
+  const units = (c) => c.provides || 1;
+  const en = mon.energy;
+  if (en.reduce((s, c) => s + units(c), 0) <= cost) return en.map((c) => c.uid);
+  const kind = (c) => `${c.id || c.name}|${c.energyType}|${units(c)}`;
+  if (new Set(en.map(kind)).size > 1) return null;
+  const pay = [];
+  for (let i = 0, u = 0; u < cost && i < en.length; i++) { pay.push(en[i].uid); u += units(en[i]); }
+  return pay;
 }
 // Retreat cost: the panel shows one empty circle per Energy to pay. Click an Energy on your Active Pokémon to move it
 // into a circle; click it in the circle to put it back. Confirm when full. Resolves with the uids, or null on Cancel.
