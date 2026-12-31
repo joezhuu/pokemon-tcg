@@ -19,6 +19,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       if (tool(a, 'futureBooster') && tagged(a.card, 'Future')) n += 20;
       if (a.card.powerKind === 'loseCool' && this.powerOn(a) && a.counters >= 2) n += 120; // Lose Cool (Annihilape, DRI)
       if (a.card.powerKind === 'excitedPower' && q && this.allMons(q).some((x) => isMega(x.card) && x.card.type === 'Darkness')) n += 120;
+      if (q && (a.card.type === 'Grass' || a.card.type === 'Fire')) n += 20 * this.allMons(q).filter((x) => x.card.powerKind === 'sunnyDay' && this.powerOn(x)).length; // Sunny Day (Lilligant, JTG)
       if (q) n += 20 * this.allMons(q).filter((x) => x.card.powerKind === 'regalCheer' && this.powerOn(x)).length; // Regal Cheer (Serperior ex)
       if (q && a.name.startsWith("Cynthia's")) n += 30 * this.allMons(q).filter((x) => x.card.powerKind === 'cheerOnToGlory' && this.powerOn(x)).length; // Cheer On to Glory
       if (a.card.type === 'Fighting' && q) n += 30 * this.allMons(q).filter((x) => x.card.powerKind === 'powerfulASalt' && this.powerOn(x)).length; // Powerful a-Salt
@@ -115,6 +116,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       let n = 0;
       if (tool(d, 'punkHelmet') && d.card.type === 'Darkness') n += 40;
       if (d.card.type === 'Darkness') n += 10 * this.allMons(q).filter((x) => x.card.powerKind === 'spitefulSwirl' && this.powerOn(x)).length; // Spiteful Swirl (Spiritomb, MEG)
+      if (d.card.powerKind === 'explodingNeedles' && this.powerOn(d) && d.damage >= d.maxHp) n += 60; // Exploding Needles (Maractus, JTG): only when Knocked Out
       if (d.card.powerKind === 'automatedCombat') n += 30;
       if (d.card.powerKind === 'counterattackingCrest' && this.powerOn(d)) n += 50; // Mega Scrafty ex
       const tbomb = d.effTools.find((t) => t.card.tool === 'tremendousBomb'); // Tremendous Bomb: 240+ damage from a Mega Evolution Pokémon ex
