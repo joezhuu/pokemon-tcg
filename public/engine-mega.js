@@ -1179,15 +1179,22 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         }
         case 'carmine': p.discard.push(...p.hand.splice(0)); L('drew', { n: this.draw(p, 5) }); break;
         case 'crispin': {
-          const first = await this.pickCard(p, 'search', p.deck.filter(basicEnergy), 'prompt.q.searchEnergy', { c: C(c) }, 'Choose 2 Basic Energy of different types. The first goes into your hand, the second is attached to one of your Pokémon. If you choose only 1, it goes into your hand.', { of: 2, distinct: 'energyType', ai: () => 1 });
+          const first = await this.pickCard(p, 'search', p.deck.filter(basicEnergy), 'prompt.q.crispinPick', { c: C(c) }, 'Choose 2 Basic Energy of different types. Next, you attach 1 to your Pokémon and the other goes into your hand. If you pick only 1, it goes into your hand.', { of: 2, distinct: 'energyType', ai: () => 1 });
           if (first) {
-            p.hand.push(this.searchDeck(p, first));
-            const second = await this.pickCard(p, 'search', p.deck.filter((y) => basicEnergy(y) && y.energyType !== first.energyType), 'prompt.q.searchEnergy', { c: C(c) }, 'Choose a Basic Energy of another type to attach.', { of: 2, distinct: 'energyType', none: true, ai: () => 1 });
-            if (second && this.allMons(p).length) {
-              const t = await this.pickMon(p, 'attachTo', this.allMons(p), 'prompt.q.attachTo', { c: C(c) }, `Attach ${second.name} to which Pokémon?`, (x) => (x === p.active ? 2 : 0) + (x.card.attacks?.some((a) => a.cost.includes(second.energyType)) ? 2 : 0));
-              await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: second });
-              t.energy.push(this.searchDeck(p, second));
-              this.plog(p, 'log.energy', { c: C(second), m: t.name });
+            const second = await this.pickCard(p, 'search', p.deck.filter((y) => basicEnergy(y) && y !== first && y.energyType !== first.energyType), 'prompt.q.crispinPick', { c: C(c) }, 'Choose 2 Basic Energy of different types. Next, you attach 1 to your Pokémon and the other goes into your hand. If you pick only 1, it goes into your hand.', { of: 2, distinct: 'energyType', none: true, ai: () => 1 });
+            const mons = this.allMons(p);
+            if (!second || !mons.length) p.hand.push(this.searchDeck(p, first)); // only 1: it goes into the hand
+            else {
+              // Then, on the board: which of the 2 goes onto which Pokémon (dragged there); the other goes into the hand.
+              const score = (e, m) => (m === p.active ? 2 : 0) + (m.card.attacks?.some((a) => a.cost.includes(e.energyType)) ? 2 : 0);
+              const opts = [first, second].flatMap((e) => mons.map((m) => ({ id: `${e.uid}:${m.id}`, card: e, mon: m, ai: score(e, m) })));
+              const id = await this.pick(p, 'attachOneOf', 'prompt.gen.title', 'prompt.q.crispinAttach', opts, { params: { c: C(c) }, en: 'Drag 1 Energy onto one of your Pokémon. The other goes into your hand.' });
+              const o = opts.find((x) => x.id === id) || [...opts].sort((a, b) => b.ai - a.ai)[0];
+              const other = o.card === first ? second : first;
+              await this.hooks.onAttach?.({ p: p.idx, mon: o.mon.id, card: o.card });
+              o.mon.energy.push(this.searchDeck(p, o.card));
+              this.plog(p, 'log.energy', { c: C(o.card), m: o.mon.name });
+              p.hand.push(this.searchDeck(p, other));
             }
           }
           shuffle(p.deck);

@@ -1684,7 +1684,9 @@ function flyNewCards(you, opp, newCards) {
     newCards.filter((c) => !fromDeck.includes(c)).forEach((c, i) => {
       arrivingCards.add(c.uid);
       const staged = prizeFrom?.uid === c.uid && prizeFrom.el.isConnected ? prizeFrom.el : null;
-      const from = staged || (seenPrizes[view].has(c.uid) ? $('#you-prizes img') || $('#you-prizes') : $('#you-piles .deck img.top') || $('#you-piles [data-pile="deck"]'));
+      const startRect = handFrom.get(c.uid);
+      handFrom.delete(c.uid);
+      const from = staged || (startRect && { getBoundingClientRect: () => startRect }) || (seenPrizes[view].has(c.uid) ? $('#you-prizes img') || $('#you-prizes') : $('#you-piles .deck img.top') || $('#you-piles [data-pile="deck"]'));
       const target = () => cardEl(c.uid);
       if (!from || !target()) { arrivingCards.delete(c.uid); return; }
       const stage = staged && prizeFrom.stage;
@@ -2447,6 +2449,119 @@ function pickRetreatEnergy(mon, cost) {
     draw();
   });
 }
+// Crispin: the 2 Energy wait in circles on the info panel. Drag one onto a Pokémon (or click it, then the Pokémon);
+// the other goes into your hand. Resolves with the option id "<energy uid>:<mon id>".
+function chooseAttachOneOf(prompt) {
+  return new Promise((resolve) => {
+    inspect(null);
+    const cards = [...new Map(prompt.options.map((o) => [o.card.uid, o.card])).values()];
+    const optFor = (uid, monId) => prompt.options.find((o) => String(o.card.uid) === String(uid) && String(o.mon.id) === String(monId));
+    clearActions('<div class="waiting">…</div>');
+    document.getElementById('tp-float')?.remove();
+    const panel = document.createElement('div');
+    panel.id = 'tp-float';
+    panel.innerHTML = `<div class="tp-title">${esc(t(prompt.title, prompt.params))}</div><p class="tp-text">${esc(t(prompt.text, prompt.params))}</p>
+      <div class="pay-slots">${cards.map((c) => `<button class="pay-slot full drag-en" data-uid="${c.uid}" title="${esc(cardName(c))}">${energyIcon(c.energyType)}</button>`).join('')}</div>`;
+    document.body.append(panel);
+    let sel = null; // clicked Energy, waiting for a Pokémon
+    const mons = () => [...document.querySelectorAll('.mon[data-mon]')].filter((el) => prompt.options.some((o) => String(o.mon.id) === el.dataset.mon));
+    const mark = (on) => mons().forEach((el) => el.classList.toggle('tp-target', on));
+    const place = () => {
+      const r = document.querySelector('#you-active .top-card')?.getBoundingClientRect();
+      const w = panel.offsetWidth, h = panel.offsetHeight;
+      let x = r ? r.right + 24 : (innerWidth - w) / 2;
+      const y = r ? r.top + r.height / 2 - h / 2 : (innerHeight - h) / 2;
+      if (x + w > innerWidth - 8) x = (innerWidth - w) / 2;
+      panel.style.left = `${Math.round(Math.max(8, x))}px`;
+      panel.style.top = `${Math.round(Math.min(Math.max(8, y), innerHeight - h - 8))}px`;
+      tableCardBeside(panel);
+    };
+    const finish = (o, rect) => {
+      window.removeEventListener('click', onClick, true);
+      window.removeEventListener('resize', place);
+      panel.removeEventListener('pointerdown', onDown);
+      mark(false);
+      // The attached one flies from where it was let go; the other flies from its circle into the hand.
+      lastDrop = { rect, at: Date.now() };
+      const other = cards.find((c) => c !== o.card);
+      const otherEl = other && panel.querySelector(`[data-uid="${other.uid}"] .ei`);
+      if (otherEl) handFrom.set(other.uid, otherEl.getBoundingClientRect());
+      panel.remove();
+      if (tableCard) placeTableCard(tableCard.el);
+      resolve(o.id);
+    };
+    let dragged = false;
+    const onClick = (e) => {
+      if (dragged) { e.stopPropagation(); return; }
+      const slot = e.target.closest('#tp-float .drag-en');
+      if (slot) {
+        e.stopPropagation();
+        sel = sel === slot.dataset.uid ? null : slot.dataset.uid;
+        panel.querySelectorAll('.drag-en').forEach((x) => x.classList.toggle('picked', x.dataset.uid === sel));
+        return;
+      }
+      const el = sel && e.target.closest('.mon[data-mon]');
+      const o = el && optFor(sel, el.dataset.mon);
+      if (!o) return;
+      e.stopPropagation(); e.preventDefault();
+      finish(o, panel.querySelector(`[data-uid="${sel}"] .ei`).getBoundingClientRect());
+    };
+    // Drag: a copy of the icon follows the pointer; let go over a Pokémon to attach it there.
+    const onDown = (e) => {
+      const slot = e.target.closest('.drag-en');
+      if (!slot || e.button !== 0) return;
+      const uid = slot.dataset.uid;
+      const r0 = slot.querySelector('.ei').getBoundingClientRect();
+      const sx = e.clientX, sy = e.clientY;
+      let g = null;
+      const move = (ev) => {
+        if (!g && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return; // a click, not a drag
+        if (!g) {
+          g = document.createElement('div');
+          g.className = 'pay-fly';
+          g.innerHTML = energyIcon(cards.find((c) => String(c.uid) === uid).energyType);
+          Object.assign(g.style, { left: `${r0.left}px`, top: `${r0.top}px`, width: `${r0.width}px`, height: `${r0.height}px` });
+          document.body.append(g);
+          slot.classList.add('dragging');
+        }
+        g.style.transform = `translate(${ev.clientX - sx}px, ${ev.clientY - sy}px) scale(1.15)`;
+        const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.mon[data-mon]');
+        mons().forEach((el) => el.classList.toggle('tp-on', el === over));
+      };
+      const up = (ev) => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        if (!g) return; // a click: onClick handles it
+        const rect = g.getBoundingClientRect();
+        g.remove();
+        slot.classList.remove('dragging');
+        mons().forEach((el) => el.classList.remove('tp-on'));
+        const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.mon[data-mon]');
+        const o = el && optFor(uid, el.dataset.mon);
+        // The click that ends a drag must not also select the circle.
+        dragged = true;
+        setTimeout(() => { dragged = false; }, 60);
+        if (o) finish(o, rect);
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    };
+    window.addEventListener('click', onClick, true);
+    window.addEventListener('resize', place);
+    panel.addEventListener('pointerdown', onDown);
+    mark(true);
+    place();
+  });
+}
+const handFrom = new Map(); // uid -> where a card coming into your hand starts its flight (Crispin's circle)
+// The played Trainer card moves right of an info panel that would cover it.
+function tableCardBeside(panel) {
+  if (!tableCard) return;
+  const el = tableCard.el;
+  placeTableCard(el);
+  const p = panel.getBoundingClientRect(), c = el.getBoundingClientRect();
+  if (c.left < p.right && c.right > p.left && c.top < p.bottom && c.bottom > p.top) el.style.left = `${Math.round(Math.min(innerWidth - c.width - 8, p.right + 16))}px`;
+}
 // Retreat: the Active and the new Active trade places (copies fly; the real board redraws under them).
 function swapAnim(from, to) {
   const a = document.querySelector(`.mon[data-mon="${from.id}"] .top-card`), b = document.querySelector(`.mon[data-mon="${to.id}"] .top-card`);
@@ -2925,6 +3040,7 @@ function chooseOnTable(prompt, { targets, max = 1, noneOk = false, words = [], i
       if (x + w > innerWidth - 8) x = (innerWidth - w) / 2;
       panel.style.left = `${Math.round(Math.max(8, x))}px`;
       panel.style.top = `${Math.round(Math.min(Math.max(8, y), innerHeight - h - 8))}px`;
+      tableCardBeside(panel);
     };
     window.addEventListener('resize', place);
     const ok = panel.querySelector('[data-tp-ok]');
@@ -2949,6 +3065,7 @@ function chooseOnTable(prompt, { targets, max = 1, noneOk = false, words = [], i
     const finish = (answer) => {
       pickDraw = null;
       panel.remove();
+      if (tableCard) placeTableCard(tableCard.el);
       pickCards = null;
       markPlayable();
       window.removeEventListener('resize', place);
@@ -3443,6 +3560,7 @@ class HumanController {
       const seat = tableTargets(prompt, p);
       return seat ? dragSetupActive(seat) : chooseActiveStage(prompt);
     }
+    if (prompt.kind === 'attachOneOf' && prompt.options.every((o) => o.card && o.mon)) return chooseAttachOneOf(prompt);
     // A Pokémon on the board, or cards from your hand: pick them where they are, then Confirm.
     const onTable = tableTargets(prompt, p);
     if (onTable) {
