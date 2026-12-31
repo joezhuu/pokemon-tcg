@@ -1086,7 +1086,8 @@ export class Game {
       if (fx.bonusIfDeckLE && me && me.deck.length <= fx.bonusIfDeckLE.max) base += fx.bonusIfDeckLE.n;
       if (fx.bonusIfMoreHand && me && me.hand.length > foe.hand.length) base += fx.bonusIfMoreHand;
       if (fx.bonusIfFewerInPlay && me && this.allMons(me).length < this.allMons(foe).length) base += fx.bonusIfFewerInPlay;
-      if (fx.bonusIfSelfType && a.energyTypes.some((t) => isType(t, fx.bonusIfSelfType.type))) base += fx.bonusIfSelfType.n;
+      if (fx.bonusIfSelfTypeN && a.energyTypes.filter((t) => isType(t, fx.bonusIfSelfTypeN.type)).length >= fx.bonusIfSelfTypeN.min) base += fx.bonusIfSelfTypeN.n; // Frozen Wood (Abomasnow, DRI)
+    if (fx.bonusIfSelfType && a.energyTypes.some((t) => isType(t, fx.bonusIfSelfType.type))) base += fx.bonusIfSelfType.n;
       if (fx.timesSelfType) base = fx.timesSelfType.n * a.energyTypes.filter((t) => isType(t, fx.timesSelfType.type)).length;
       if (fx.bonusIfPrizesExactly && me && me.prizes.length === fx.bonusIfPrizesExactly.n) base += fx.bonusIfPrizesExactly.bonus;
       if (fx.plusBenchEvolved && me) base += fx.plusBenchEvolved * me.bench.filter((x) => x.card.stage > 0).length;
