@@ -237,6 +237,12 @@ export function installSwsh(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       if (fx.weaken && dActive) { d.effects.weaken = { n: fx.weaken, expires: this.turn + 1 }; this.log('log.weaken', { m: d.name, n: fx.weaken }, 'status'); }
       if (fx.statusIfPlayed && dActive && p.flags.played?.includes(fx.statusIfPlayed.name)) this.applyStatus(d, fx.statusIfPlayed.status);
       // Aqua Wash / Hydro Snipe: you may return Energy from the Defending Pokémon to its owner's hand.
+      // Crushing Pulse: the opponent reveals their hand; discard every Item and Pokémon Tool in it.
+      if (fx.discardOppHandItems) {
+        this.plog(o, 'log.revealHand', { list: o.hand.map((x) => x.name).join(', ') || '-' });
+        const out = o.hand.filter((x) => x.kind === 'trainer' && (x.ttype === 'item' || x.ttype === 'tool'));
+        if (out.length) { o.hand = o.hand.filter((x) => !out.includes(x)); o.discard.push(...out); this.plog(o, 'log.handItemsDiscarded', { n: out.length }); }
+      }
       // Cursed Edge: discard all Special Energy from all of the opponent's Pokémon.
       if (fx.discardOppSpecialAll) for (const x of this.allMons(o)) {
         if (x === d && !dActive) continue;

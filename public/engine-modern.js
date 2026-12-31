@@ -724,6 +724,9 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       // Cursed Blast (Dusclops, Dusknoir PRE): pkind weedOut borrows the bot's low score, so the bot rarely Knocks Out its own Pokémon.
       for (const m of this.allMons(p)) if (m.card.powerKind === 'cursedBlast' && this.powerOn(m) && !p.flags.powers?.[m.id] && this.allMons(this.opp(p)).some((x) => !this.abilityImmune(x)))
         add('power', lbl('ability', { m: m.name, pw: m.card.power.name }), `Ability ${m.card.power.name} of ${m.name}: put ${m.card.power.counters} damage counters on 1 of the opponent's Pokémon; then ${m.name} is Knocked Out.`, { target: m, pkind: 'weedOut', cursedBlast: true });
+      // Overvolt Discharge (Magneton, SSP): up to 3 Basic Energy from the discard pile to your Lightning Pokémon, then this Pokémon is Knocked Out.
+      for (const m of this.allMons(p)) if (m.card.powerKind === 'overvoltDischarge' && this.powerOn(m) && !p.flags.powers?.[m.id] && p.discard.some(basicEnergy) && this.allMons(p).some((x) => x.card.type === 'Lightning'))
+        add('power', lbl('ability', { m: m.name, pw: m.card.power.name }), `Ability ${m.card.power.name} of ${m.name}: attach up to 3 Basic Energy from your discard pile to your Lightning Pokémon; then ${m.name} is Knocked Out.`, { target: m, pkind: 'weedOut', overvolt: true });
       for (const m of this.allMons(p)) if (m.card.powerKind === 'rocketBrain' && this.powerOn(m) && this.allMons(p).some((x) => x.damage && x.name.startsWith("Team Rocket's")) && this.allMons(p).length > 1) {
         add('power', lbl('ability', { m: m.name, pw: m.card.power.name }), `Ability ${m.card.power.name} of ${m.name}: move 1 damage counter from one of your Team Rocket's PokAcmon to another of your PokAcmon. As often as you like.`, { target: m, pkind: 'weedOut', rocketBrain: true });
         break;
@@ -778,6 +781,15 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         this.plog(p, 'log.ability', { m: m.name, pw: m.card.power.name });
         for (let k = 0; k < 2; k++) { const y = await this.pickCard(p, 'discard', p.hand, 'prompt.q.discard1', { c: m.card.power.name }, 'Choose a card from your hand to discard.', { unique: false, ai: (z) => (z.kind === 'energy' ? 1 : 0) }); if (y) p.discard.push(this.takeFromHand(p, y)); }
         this.plog(p, 'log.t.drewN', { n: this.draw(p, 1) });
+        return;
+      }
+      if (act.overvolt) {
+        const m = act.target, power = m.card.power;
+        p.flags.powers[m.id] = true;
+        this.plog(p, 'log.ability', { m: m.name, pw: power.name });
+        await this.attachFromDiscard(p, this.allMons(p).filter((x) => x.card.type === 'Lightning'), 3, basicEnergy, power.name, { upTo: true, instant: true });
+        m.damage = Math.max(m.damage, m.maxHp);
+        await this.handleKOs(p);
         return;
       }
       if (act.cursedBlast) {
