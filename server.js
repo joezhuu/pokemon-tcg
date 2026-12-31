@@ -40,12 +40,18 @@ function enLines(rules, codeJson, name) {
     const out = [];
     let stage = head, evo = '';
     const ev = /^(.*?) - Evolves from (.*)$/s.exec(head);
-    if (ev) { stage = ev[1]; evo = ev[2]; head = ''; }
+    let evoAbility = '';
+    if (ev) {
+      stage = ev[1]; evo = ev[2]; head = '';
+      // The Ability comes right after "Evolves from X": split it off so it gets its own lines.
+      const ab = /^(.*?)\s+((?:Ability|Pok.-Power|Pok.-Body):.*)$/s.exec(evo);
+      if (ab) { evo = ab[1]; evoAbility = ab[2]; }
+    }
     if (!ev && parts.length > 1) head = '';
     if (!ev && parts.length === 1) { const a = /^(Basic|Stage \d)\b\s*(.*)$/s.exec(head); stage = a ? a[1] : head; head = a ? a[2] : ''; }
     let abilityText = '';
     if (parts.length > 1 && !ev) { const a = /^(Basic|Stage \d)\b\s*(.*)$/s.exec(parts[0].trim()); if (a) { stage = a[1]; abilityText = a[2]; } }
-    else if (ev) abilityText = '';
+    else if (ev) abilityText = evoAbility;
     out.push(`${h[1]} - ${h[2]} - ${h[3]} HP - ${stage}${evo ? ' (evolves from ' + evo + ')' : ''}`);
     if (abilityText) {
       const ai = code.abilityInfo;
