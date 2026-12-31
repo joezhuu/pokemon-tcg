@@ -1379,7 +1379,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         }
       }
       if (fx.discardHandEnergyBonus) { // Shooting Moons: up to N Energy cards from the hand, more damage each
-        const eok = (y) => (fx.discardHandEnergyBonus.basic ? basicEnergy(y) : y.kind === 'energy'); // Make It Rain: Basic Energy only
+        const eok = (y) => (fx.discardHandEnergyBonus.basic ? basicEnergy(y) : y.kind === 'energy') && (!fx.discardHandEnergyBonus.type || y.energyType === fx.discardHandEnergyBonus.type); // Twin Cannons: Basic Water only // Make It Rain: Basic Energy only
         const have = p.hand.filter(eok);
         const n = await this.pickNumber(p, 'drawN', Math.min(fx.discardHandEnergyBonus.max, have.length), 'prompt.q.discardHandEnergyHowMany', { c: atk.name, n: fx.discardHandEnergyBonus.n }, `How many Energy cards do you discard from your hand (+${fx.discardHandEnergyBonus.n} each)?`, (k) => k);
         for (let k = 0; k < n; k++) {
@@ -1910,7 +1910,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       }
       if (fx.healOwnBasics) for (const x of this.allMons(p).filter((y) => y.card.stage === 0)) await this.heal(x, fx.healOwnBasics); // Healing Wrapping
       if (fx.oppDiscardHand && o.hand.length) { // Tighten Up: the opponent chooses which cards to discard
-        for (let k = 0; k < fx.oppDiscardHand && o.hand.length; k++) {
+        for (let k = 0; k < fx.oppDiscardHand + (fx.oppDiscardEvolvedBonus && a.effects.evolvedNow ? fx.oppDiscardEvolvedBonus : 0) && o.hand.length; k++) { // Sudden Scorching (Salazzle SCR): more if it evolved this turn
           const x = await this.pickCard(o, 'discard', o.hand, 'prompt.q.discard1', { c: atk.name }, 'Your opponent made you discard: choose a card from your hand.', { unique: false, ai: (y) => (y.kind === 'energy' ? 1 : 0) });
           if (!x) break;
           o.discard.push(this.takeFromHand(o, x));

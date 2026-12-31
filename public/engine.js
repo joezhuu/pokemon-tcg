@@ -1142,7 +1142,7 @@ export class Game {
       if (fx.discardBenchEnergyBonus) return [base, base + fx.discardBenchEnergyBonus.n * fx.discardBenchEnergyBonus.max];
       if (fx.discardBenchNamedTimes) return [0, fx.discardBenchNamedTimes.n * (me ? me.bench.filter((x) => x.name === fx.discardBenchNamedTimes.name).length : 0)];
       if (fx.flipEachOpp) return [0, fx.flipEachOpp];
-      if (fx.discardHandEnergyBonus) return [base, base + fx.discardHandEnergyBonus.n * Math.min(fx.discardHandEnergyBonus.max, me ? me.hand.filter((x) => (fx.discardHandEnergyBonus.basic ? x.kind === 'energy' && !x.special : x.kind === 'energy')).length : 0)];
+      if (fx.discardHandEnergyBonus) return [base, base + fx.discardHandEnergyBonus.n * Math.min(fx.discardHandEnergyBonus.max, me ? me.hand.filter((x) => (fx.discardHandEnergyBonus.basic ? x.kind === 'energy' && !x.special : x.kind === 'energy') && (!fx.discardHandEnergyBonus.type || x.energyType === fx.discardHandEnergyBonus.type)).length : 0)];
       if (fx.revealHandNamed) { const k = Math.min(fx.revealHandNamed.max || 99, me ? me.hand.filter((x) => x.name === fx.revealHandNamed.name).length : 0); return [base, base + fx.revealHandNamed.n * k]; } // Hot-Blooded Head, Hustle Screw
       if (fx.optionalDiscardAllBonus) return [base, base + (a.energy.length ? fx.optionalDiscardAllBonus : 0)];
     if (fx.optionalDiscardTypeAll) return [base, base + (a.energyTypes.includes(fx.optionalDiscardTypeAll.type) ? fx.optionalDiscardTypeAll.bonus : 0)];
