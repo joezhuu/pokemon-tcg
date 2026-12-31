@@ -2114,7 +2114,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.searchBasicEnergy) {
         let n = 0;
         for (let k = 0; k < fx.searchBasicEnergy.n; k++) {
-          const ok = fx.searchBasicEnergy.type ? (x) => x.kind === 'energy' && x.energyType === fx.searchBasicEnergy.type : basicEnergy; // Water Reserve: "Water Energy cards"
+          const ok = fx.searchBasicEnergy.any ? (x) => x.kind === 'energy' : fx.searchBasicEnergy.type ? (x) => x.kind === 'energy' && x.energyType === fx.searchBasicEnergy.type : basicEnergy; // any: Parabolic Charge (Heliolisk SSP), Special Energy too // Water Reserve: "Water Energy cards"
           const en = await this.pickCard(p, 'search', p.deck.filter(ok), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose a basic Energy from your deck.', { of: fx.searchBasicEnergy.n, none: true, ai: () => 1 });
           if (!en) break;
           p.hand.push(p.deck.splice(p.deck.indexOf(en), 1)[0]); n++;
