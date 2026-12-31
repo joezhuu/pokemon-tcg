@@ -113,6 +113,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
         case 'smoothOver': if (usable(mon) && p.deck.length) A('search your deck for a card and put it on top of your deck. Once per turn.'); break;
         case 'unseenFlash': if (usable(mon) && p.hand.filter((x) => x.kind === 'energy' && x.energyType === 'Lightning').length >= 2 && o.active) A("put 2 Lightning Energy from your hand in the Lost Zone: the opponent's Active Pokémon is Paralyzed. Once per turn."); break;
         case 'sprint': if (usable(mon) && p.deck.length) A('discard your hand and draw 4 cards. Once per turn.'); break;
+        case 'dynamotor': if (usable(mon) && p.bench.length && p.discard.some((x) => x.kind === 'energy' && x.energyType === 'Lightning')) A('attach a Lightning Energy from your discard pile to one of your Benched Pok\u00e9mon. Once per turn.'); break;
         case 'firestarter': if (usable(mon) && p.bench.length && p.discard.some((x) => x.kind === 'energy' && x.energyType === 'Fire')) A('attach a Fire Energy from your discard pile to one of your Benched Pokémon. Once per turn.'); break;
         case 'roaringResolve': if (usable(mon) && mon.hpLeft > 20 && deck((x) => x.kind === 'energy' && x.energyType === 'Fire')) A('put 2 damage counters on this Pokémon to attach up to 2 Fire Energy from your deck to it. Once per turn.'); break;
         case 'queensCall': if (usable(mon) && deck((x) => x.kind === 'pokemon' && !isGXorEX(x))) A('take a Pokémon (not a Pokémon-GX or EX) from your deck. Once per turn.'); break;
@@ -173,6 +174,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
           break;
         }
         case 'psychicRecharge': await this.attachFromDiscard(p, p.bench, 1, (x) => x.kind === 'energy' && x.energyType === 'Psychic' && !x.special, power.name); break;
+        case 'dynamotor': await this.attachFromDiscard(p, p.bench, 1, (x) => x.kind === 'energy' && x.energyType === 'Lightning' && !x.special, power.name); break; // Eelektrik (BLK)
         case 'firestarter': await this.attachFromDiscard(p, p.bench, 1, (x) => x.kind === 'energy' && x.energyType === 'Fire' && !x.special, power.name); break;
         case 'smoothOver': {
           const x = await this.pickCard(p, 'search', p.deck, 'prompt.q.searchAny', { c: power.name }, 'Choose a card to put on top of your deck.', { ai: (y) => (y.ttype === 'supporter' ? 4 : y.kind === 'pokemon' && y.stage > 0 ? 3 : 1) });
