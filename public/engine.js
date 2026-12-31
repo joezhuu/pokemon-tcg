@@ -1019,7 +1019,7 @@ export class Game {
       if (fx.timesOwnBench && me) base = fx.timesOwnBench * me.bench.length; // Unified Beatdown
       if (fx.timesSelfEnergy) base = fx.timesSelfEnergy * a.energyTypes.length; // Energy Feather
       if (fx.plusBothActiveEnergy) base += fx.plusBothActiveEnergy * this.players.reduce((t, q) => t + (q.active ? q.active.energyTypes.length : 0), 0); // Myriad Leaf Shower
-      if (fx.timesOppEx) base = fx.timesOppEx * (foe ? this.allMons(foe).filter((x) => x.card.tags?.includes('ex')).length : 0); // Tenacious Tail
+      if (fx.timesOppEx) base = fx.timesOppEx * (foe ? this.allMons(foe).filter((x) => x.card.tags?.includes('ex') || (fx.countV && x.card.tags?.includes('V'))).length : 0); // Tenacious Tail; countV: Illusory Hijacking (Zoroark SFA)
       if (fx.plusBenchStage2) base += fx.plusBenchStage2 * (me ? me.bench.filter((x) => x.card.stage === 2).length : 0); // Rumbling March
       if (fx.timesDefRetreat && foe && foe.active === d) base = fx.timesDefRetreat * this.retreatCost(foe, d); // Shadowy Knot
       if (fx.bonusIfExtraEnergy && a.energyTypes.length > atk.cost.length) base += fx.bonusIfExtraEnergy;
@@ -2418,6 +2418,11 @@ export class Game {
         if (i >= 0) { p.hand.push(p.discard.splice(i, 1)[0]); got++; }
       }
       this.plog(p, 'log.recovered', { n: got, t: { $type: fx.flipRecoverEnergy.type } });
+    }
+    if (fx.peekOppTop && o.deck.length) { // Mischievous Tentacles (Inkay SFA): look at the top card of the opponent's deck; you may have them shuffle
+      const top = o.deck[o.deck.length - 1];
+      this.plog(p, 'log.sawOppTop', { m: top.name, c: atk.name });
+      if (await this.yesNo(p, 'prompt.q.shuffleOppDeck', { c: atk.name, m: top.name }, `The top card is ${top.name}. Have your opponent shuffle their deck?`, top.kind === 'pokemon' || top.ttype === 'supporter' ? 1 : -1)) this.shuffleDeck(o);
     }
     if (fx.peekHand) this.plog(p, 'log.t.sawHand', { list: o.hand.map((x) => x.name).join(', ') || '—', c: atk.name });
     if (fx.falseCharity && o.deck.length && (await flip(O('peekTop'), O('nothing')))) {

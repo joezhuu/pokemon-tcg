@@ -672,7 +672,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'ancientWing': if (usable(mon) && p.active === mon && this.allMons(o).some((x) => x.stack.length > 1 && !this.abilityImmune(x))) A("devolve one of the opponent's evolved PokAcmon: its top Evolution card goes to their hand. Once per turn, only while Active."); break;
             case 'healingLeaves': if (usable(mon) && p.active?.damage) A(`heal 20 damage from your Active ${p.active.name}. Once per turn.`); break;
             case 'mammothHauler': if (usable(mon) && p.deck.some((x) => x.kind === 'pokemon')) A('search your deck for a Pokémon and put it into your hand. Once per turn.'); break;
-            case 'tranquilFlower': if (usable(mon) && p.active === mon && this.allMons(p).some((x) => x.damage)) A('heal 60 damage from 1 of your Pokémon. Once per turn, only while Active.'); break;
+            case 'shadowyEnvoy': if (usable(mon) && p.flags.played?.includes("Janine's Secret Art") && p.hand.length < 8 && p.deck.length) A('draw until you have 8 cards in your hand (you played Janine\'s Secret Art this turn). Once per turn.'); break;
+        case 'tranquilFlower': if (usable(mon) && p.active === mon && this.allMons(p).some((x) => x.damage)) A('heal 60 damage from 1 of your Pokémon. Once per turn, only while Active.'); break;
         case 'confectionaryGift': if (usable(mon) && this.allMons(p).some((x) => x.damage)) A('heal 30 damage from 1 of your Pokémon. Once per turn.'); break;
             case 'metallicSignal': if (usable(mon) && p.deck.some((x) => x.kind === 'pokemon' && x.stage > 0 && x.type === 'Metal')) A('take up to 2 Evolution Metal PokAcmon from your deck. Once per turn.'); break;
             case 'gentleFin': if (usable(mon) && p.active === mon && p.bench.length < this.benchMax(p) && p.discard.some((x) => isBasic(x) && x.hp <= 70)) A('put a Basic PokAcmon with 70 HP or less from your discard pile onto your Bench. Once per turn, only while Active.'); break;
@@ -1071,6 +1072,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           this.shuffleDeck(p);
           break;
         }
+        case 'shadowyEnvoy': this.plog(p, 'log.t.drewN', { n: this.draw(p, Math.max(0, 8 - p.hand.length)) }); break; // Crobat (SFA)
         case 'tranquilFlower': { // Venusaur ex (SCR): heal 60 damage from 1 of your Pokémon
           const t = await this.pickMon(p, 'heal', this.allMons(p).filter((x) => x.damage), 'prompt.q.healWhich', { c: power.name, n: 60 }, 'Heal 60 damage from which Pokémon?', (x) => x.damage);
           if (t) await this.heal(t, 60);
