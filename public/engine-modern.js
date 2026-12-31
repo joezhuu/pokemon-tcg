@@ -652,7 +652,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'generatorsTouch': if (usable(mon) && p.discard.some((x) => basicEnergy(x) && x.energyType === 'Lightning')) A('attach a basic Lightning Energy from your discard pile to one of your Pok\u00e9mon. Once per turn.'); break;
             case 'seethingSpirit': if (usable(mon) && p.discard.some(basicEnergy)) A('attach a basic Energy from your discard pile to one of your PokAcmon. Once per turn.'); break;
             case 'acidTrap': if (usable(mon) && this.stadium && o.active && !this.abilityImmune(o.active)) A("make the opponent's Active Pokémon Poisoned and Burned (a Stadium is in play). Once per turn."); break; // Victreebel (M7)
-            case 'scaldingSteam': if (usable(mon) && p.active === mon && o.active && !o.active.status.burned && !this.abilityImmune(o.active)) A("make the opponent's Active PokAcmon Burned. Once per turn, only while Active."); break;
+            case 'scaldingSteam': if (usable(mon) && p.active === mon && o.active && !o.active.status[mon.card.power?.status || 'burned'] && !this.abilityImmune(o.active)) A(mon.card.power?.status ? `make the opponent's Active Pokémon ${mon.card.power.status === 'asleep' ? 'Asleep' : mon.card.power.status}. Once per turn, only while Active.` : "make the opponent's Active PokAcmon Burned. Once per turn, only while Active."); break;
             case 'reconstitute': if (usable(mon) && p.hand.length >= 2 && p.deck.length) A('discard 2 cards from your hand to draw a card. Once per turn.', { pkind: 'weedOut', reconstitute: true }); break; // bot: weedOut's low score
             case 'championsCall': if (usable(mon) && p.deck.some((x) => x.kind === 'pokemon' && x.name.startsWith("Cynthia's"))) A("take a Cynthia's PokAcmon from your deck. Once per turn."); break;
             case 'goldenFlame': if (usable(mon) && handEnergy('Fire') && p.bench.some((x) => x.name.startsWith("Ethan's"))) A("attach up to 2 basic Fire Energy from your hand to one of your Benched Ethan's PokAcmon. Once per turn."); break;
@@ -992,7 +992,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         }
         case 'generatorsTouch': await this.attachFromDiscard(p, this.allMons(p), 1, (x) => basicEnergy(x) && x.energyType === 'Lightning', power.name); break;
         case 'seethingSpirit': await this.attachFromDiscard(p, this.allMons(p), 1, basicEnergy, power.name); break;
-        case 'scaldingSteam': this.applyStatus(o.active, 'burned'); break;
+        case 'scaldingSteam': this.applyStatus(o.active, m.card.power?.status || 'burned'); break; // Calming Light: Asleep
         case 'acidTrap': { const oo = this.opp(p); this.applyStatus(oo.active, 'poisoned'); this.applyStatus(oo.active, 'burned'); break; }
         case 'championsCall': {
           const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'pokemon' && y.name.startsWith("Cynthia's")), 'prompt.q.searchPokemon', { c: power.name }, "Choose a Cynthia's PokAcmon.", { ai: (y) => y.stage + (y.prizes || 0) });

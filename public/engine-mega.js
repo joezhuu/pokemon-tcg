@@ -1774,7 +1774,10 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         if (id === 'yes') { p.deck.push(...a.energy.splice(0)); this.shuffleDeck(p); this.log('log.shuffleEnergy', { m: a.name }, 'status'); bonus += fx.shuffleEnergyBonus; }
       }
       if (fx.returnEnergyBonus) {
-        const en = a.energy.find((x) => x.energyType === fx.returnEnergyBonus.type);
+        if (fx.returnEnergyBonus.all && a.energy.length) { // Jungle Whip: all Energy attached into the hand
+          if (await this.yesNo(p, 'prompt.q.returnAllForBonus', { c: atk.name, b: fx.returnEnergyBonus.bonus }, `Put all Energy from this Pokémon into your hand for +${fx.returnEnergyBonus.bonus} damage?`, 1)) { p.hand.push(...a.energy.splice(0)); bonus += fx.returnEnergyBonus.bonus; }
+        }
+        const en = !fx.returnEnergyBonus.all && a.energy.find((x) => x.energyType === fx.returnEnergyBonus.type);
         if (en) {
           const id = await this.pick(p, 'yesno', 'prompt.gen.title', 'prompt.q.returnForBonus', [
             { id: 'yes', label: { key: 'opt.yes' }, en: `Put a ${fx.returnEnergyBonus.type} Energy into your hand for +${fx.returnEnergyBonus.bonus} damage.`, ai: 1 },

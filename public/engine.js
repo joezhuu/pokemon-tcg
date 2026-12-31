@@ -1128,7 +1128,7 @@ export class Game {
       if (fx.bonusIfEnergyInPlay && me && this.allMons(me).reduce((s, x) => s + x.energyTypes.length, 0) >= fx.bonusIfEnergyInPlay.min) base += fx.bonusIfEnergyInPlay.n;
       if (fx.discardSelfTimes) return [0, fx.discardSelfTimes.n * Math.min(fx.discardSelfTimes.max, a.energy.length)];
       if (fx.shuffleEnergyBonus) return [base, base + (a.energy.length ? fx.shuffleEnergyBonus : 0)]; // Chrono Burst
-    if (fx.returnEnergyBonus) return [base, base + (a.energyTypes.includes(fx.returnEnergyBonus.type) ? fx.returnEnergyBonus.bonus : 0)];
+    if (fx.returnEnergyBonus) return [base, base + ((fx.returnEnergyBonus.all ? a.energy.length : a.energyTypes.includes(fx.returnEnergyBonus.type)) ? fx.returnEnergyBonus.bonus : 0)];
       if (fx.flipUntilTailsBonus) return [base, base + fx.flipUntilTailsBonus * 3];
       if (fx.optionalDiscardBonus) return [base, base + fx.optionalDiscardBonus.bonus];
       if (fx.hailBlade) return [0, fx.hailBlade.n * Math.min(fx.hailBlade.max ?? 99, me ? this.allMons(me).reduce((s, m) => s + (fx.hailBlade.type ? m.energyTypes.filter((t) => t === fx.hailBlade.type).length : m.energy.filter((en) => !en.special).length), 0) : 0)];
@@ -1149,6 +1149,7 @@ export class Game {
     if (fx.spiral || (fx.lure && !fx.fixedBase)) return [0, 0]; // a lure with fixedBase (Drag Off, Suction Shock) hits the new Active
     if (fx.flipMulti) return [0, base * fx.flipMulti];
     if (fx.flipPerEnergy) return [0, base * a.energyTypes.length];
+    if (fx.flipPerEnergyBoth) return [0, base * (a.energyTypes.length + (d?.energyTypes.length || 0))]; // Barrage O'Clock
     if (fx.flipPerTypeInPlay) return [0, base * (this.ownerOf(a) ? this.allMons(this.ownerOf(a)).filter((x) => x.card.type === fx.flipPerTypeInPlay).length : 0)];
     if (fx.flipUntilTails) return [0, base * 4];
     if (fx.flipFail || fx.flipAll || fx.riskyTails) return [0, base];
@@ -2068,7 +2069,7 @@ export class Game {
       for (let k = 0; k < n; k++) if (await this.flip('multi', { atk: atk.name, i: k + 1, n, so: heads }, [O('plus', { n: fx.waterPunch }), O('zero')])) heads++;
       base += fx.waterPunch * heads;
     }
-    const multi = fx.flipMulti || (fx.flipPerEnergy ? a.energyTypes.length : 0) || (fx.flipPerTypeInPlay ? this.allMons(p).filter((x) => x.card.type === fx.flipPerTypeInPlay).length : 0); // Ruffians Attack: a coin per Darkness PokAcmon
+    const multi = fx.flipMulti || (fx.flipPerEnergy ? a.energyTypes.length : 0) || (fx.flipPerEnergyBoth ? a.energyTypes.length + (this.opp(p).active?.energyTypes.length || 0) : 0) || (fx.flipPerTypeInPlay ? this.allMons(p).filter((x) => x.card.type === fx.flipPerTypeInPlay).length : 0); // Ruffians Attack: a coin per Darkness PokAcmon
     if (multi) {
       let heads = 0;
       for (let k = 0; k < multi; k++)
