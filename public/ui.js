@@ -745,10 +745,16 @@ addEventListener('resize', () => tableCard && placeTableCard(tableCard.el));
 async function onTrainerDone({ p, card }) {
   if (p !== 0 || !tableCard || tableCard.card.uid !== card.uid) return;
   const { el } = tableCard;
+  const me = game?.players[view];
+  // An Item or Supporter first shows what it did (the Energy moved, the found cards fly to the hand,
+  // the deck shuffles), and only then goes to the discard pile. It stays out of the pile until then.
+  if (me?.discard.includes(card) && animOn()) {
+    render();
+    await Promise.race([Promise.all([...pendingAnims, drawChain, sleep(350)]), sleep(5000)]);
+  }
   tableCard = null;
   inPlay.delete(card.uid);
   // Where the card ends up: the discard pile (Items, Supporters), the Stadium spot, or the Pokémon holding the Tool.
-  const me = game?.players[view];
   const holder = me && [me.active, ...me.bench].find((m) => m?.tools?.some((x) => x.card.uid === card.uid));
   const pile = me?.discard.includes(card) ? document.querySelector('#you-piles [data-pile="discard"]')
     : game?.stadium?.card === card ? document.querySelector('#stadium')
@@ -1522,7 +1528,7 @@ function flyToDeck(list) {
 // A deck search (Crispin, Ultra Ball, Cyrano...) ends with a shuffle: the engine counts each one in
 // p.shuffles, and the deck plays its riffle shuffle once. Cards flying back from a hand shuffle there already.
 let seenShuffles = null; // { id: gameId, counts: [player 0, player 1] }
-function shuffleOnSearch(toDeck) {
+function shuffleOnSearch(toDeck, after = Promise.resolve()) {
   const now = game.players.map((p) => p.shuffles || 0);
   const was = seenShuffles?.id === gameId ? seenShuffles.counts : null;
   seenShuffles = { id: gameId, counts: now };
@@ -1531,7 +1537,7 @@ function shuffleOnSearch(toDeck) {
     const side = p.idx === view ? 'you' : 'opp';
     if (now[i] <= was[i] || toDeck.some((x) => x.side === side)) return;
     if (document.getElementById(`${side}-piles`)?.classList.contains('shuffling')) return;
-    track(shuffleDeckAnim(side));
+    track(Promise.race([after, sleep(4000)]).then(() => shuffleDeckAnim(side)));
   });
 }
 const arrivingCards = new Set();   // uids still flying into your hand
@@ -1689,8 +1695,10 @@ function runDraw(cards) {
   }).finally(() => { row.remove(); dim.remove(); });
 }
 
+// Returns a promise that settles once the cards flying straight to a hand (a deck search) have landed.
 function flyNewCards(you, opp, newCards) {
   const anim = animateDraws && $('#opt-anim').checked;
+  const toHand = [];
   if (anim) {
     // Cards drawn from your deck go to the middle of the board first, face up, then into your hand.
     // Only real draws (the engine said so): a card found by a deck search flies straight to the hand.
@@ -1706,7 +1714,7 @@ function flyNewCards(you, opp, newCards) {
       const target = () => cardEl(c.uid);
       if (!from || !target()) { arrivingCards.delete(c.uid); return; }
       const stage = staged && prizeFrom.stage;
-      fly(from, target, { front: c.img, delay: i * 120, faceUp: !!staged }).then(() => reveal(c.uid));
+      toHand.push(track(fly(from, target, { front: c.img, delay: i * 120, faceUp: !!staged }).then(() => reveal(c.uid))));
       setTimeout(() => arrivingCards.has(c.uid) && reveal(c.uid), 3000 + i * 120); // never leave a drawn card hidden
       if (stage) closePrizeStage(stage);
     });
@@ -1719,7 +1727,7 @@ function flyNewCards(you, opp, newCards) {
       const target = () => document.querySelector(`#opp-hand .ocard:nth-child(${k}) img`) || $('#opp-hand .ocard:last-child img');
       // Fly to just below Gary's hand, then the real card slides up into the fan, behind the board's top edge.
       const slide = (target()?.offsetHeight || 60) * 0.7;
-      track(fly(prizeTaken ? $('#opp-prizes img') || $('#opp-prizes') : $('#opp-piles .deck img.top') || $('#opp-piles [data-pile="deck"]'),
+      toHand[toHand.length] = track(fly(prizeTaken ? $('#opp-prizes img') || $('#opp-prizes') : $('#opp-piles .deck img.top') || $('#opp-piles [data-pile="deck"]'),
         target, { delay: i * 120, offsetY: slide, spin: prizeTaken ? -360 : 0 }).then(() => {
         oppArriving.delete(k);
         const oc = document.querySelector(`#opp-hand .ocard:nth-child(${k})`);
@@ -1740,6 +1748,7 @@ function flyNewCards(you, opp, newCards) {
   seenPrizes = game.players.map((p) => new Set(p.prizes.map((c) => c.uid)));
   seenOppHand = opp.hand.length;
   seenOppHandUids = new Set(opp.hand.map((c) => c.uid));
+  return Promise.all(toHand);
 }
 
 // A zone is rewritten only when its markup changed: unchanged cards keep their (decoded) images and nothing re-lays out.
@@ -1800,8 +1809,7 @@ function render() {
   } catch (err) { console.error('render: hand step failed', err); }
   flyDiscards(discards);
   flyToDeck(toDeck);
-  shuffleOnSearch(toDeck);
-  flyNewCards(you, opp, newCards);
+  shuffleOnSearch(toDeck, flyNewCards(you, opp, newCards)); // the deck shuffles once the found cards are in the hand
 
   const cur = game.current;
   $('#turn-info').innerHTML = game.phase === 'setup' ? esc(t('ui.setup'))
