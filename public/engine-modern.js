@@ -665,7 +665,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'ancientWing': if (usable(mon) && p.active === mon && this.allMons(o).some((x) => x.stack.length > 1 && !this.abilityImmune(x))) A("devolve one of the opponent's evolved PokAcmon: its top Evolution card goes to their hand. Once per turn, only while Active."); break;
             case 'healingLeaves': if (usable(mon) && p.active?.damage) A(`heal 20 damage from your Active ${p.active.name}. Once per turn.`); break;
             case 'mammothHauler': if (usable(mon) && p.deck.some((x) => x.kind === 'pokemon')) A('search your deck for a Pokémon and put it into your hand. Once per turn.'); break;
-            case 'confectionaryGift': if (usable(mon) && this.allMons(p).some((x) => x.damage)) A('heal 30 damage from 1 of your Pokémon. Once per turn.'); break;
+            case 'tranquilFlower': if (usable(mon) && p.active === mon && this.allMons(p).some((x) => x.damage)) A('heal 60 damage from 1 of your Pokémon. Once per turn, only while Active.'); break;
+        case 'confectionaryGift': if (usable(mon) && this.allMons(p).some((x) => x.damage)) A('heal 30 damage from 1 of your Pokémon. Once per turn.'); break;
             case 'metallicSignal': if (usable(mon) && p.deck.some((x) => x.kind === 'pokemon' && x.stage > 0 && x.type === 'Metal')) A('take up to 2 Evolution Metal PokAcmon from your deck. Once per turn.'); break;
             case 'gentleFin': if (usable(mon) && p.active === mon && p.bench.length < this.benchMax(p) && p.discard.some((x) => isBasic(x) && x.hp <= 70)) A('put a Basic PokAcmon with 70 HP or less from your discard pile onto your Bench. Once per turn, only while Active.'); break;
             case 'skyTransport': if (usable(mon) && p.bench.length) A('switch your Active PokAcmon with one of your Benched PokAcmon. Once per turn.'); break;
@@ -1061,6 +1062,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'pokemon'), 'prompt.q.searchPokemon', { c: power.name }, 'Choose a Pokémon from your deck.', { ai: (y) => (y.stage > 0 ? 5 : 0) + (y.prizes ? 4 : 0) });
           if (x) { p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.t.got', { c: power.name, got: C(x) }); }
           this.shuffleDeck(p);
+          break;
+        }
+        case 'tranquilFlower': { // Venusaur ex (SCR): heal 60 damage from 1 of your Pokémon
+          const t = await this.pickMon(p, 'heal', this.allMons(p).filter((x) => x.damage), 'prompt.q.healWhich', { c: power.name, n: 60 }, 'Heal 60 damage from which Pokémon?', (x) => x.damage);
+          if (t) await this.heal(t, 60);
           break;
         }
         case 'confectionaryGift': { // Alcremie ex: heal 30 damage from 1 of your Pokémon

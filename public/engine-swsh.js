@@ -192,6 +192,9 @@ export function installSwsh(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       const o = this.opp(p), d = o.active;
       let bonus = 0;
       // Pluck: discard the Defending Pokémon's Tools before doing damage.
+      if (fx.discardDefSpecial && d && !this.effectsBlocked(d) && d.energy.some((en) => en.special)) { // Reaping Dash (Mow Rotom SCR): Special Energy too
+        const sp = d.energy.filter((en) => en.special); d.energy = d.energy.filter((en) => !en.special); o.discard.push(...sp); this.log('log.discardedAll', { m: d.name, n: sp.length }, 'status');
+      }
       if (fx.discardDefTools && d?.tools.length && !this.effectsBlocked(d)) {
         const n = d.tools.length;
         o.discard.push(...d.tools.splice(0).map((t) => t.card));

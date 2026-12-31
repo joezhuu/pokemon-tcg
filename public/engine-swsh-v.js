@@ -87,6 +87,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
     // After the once-per-turn Energy attachment: Aurora Energy's cost, Old Cemetery.
     async swshAttached(p, c, m) {
       await this.autoHeal(p, m);
+      if (c.special === 'jet' && p.bench.includes(m)) { this.swapActive(p, m); this.plog(p, 'log.t.switched', { m: m.name }); } // Jet Energy: attached to a Benched Pokémon, it switches into the Active Spot
       if (c.special === 'aurora' && p.hand.length) {
         const d = await this.pickCard(p, 'discard', p.hand, 'prompt.q.discard1', { c: C(c) }, 'Aurora Energy: discard another card from your hand.', { unique: false, ai: (x) => (x.kind === 'energy' ? 1 : x.kind === 'pokemon' ? 0 : -1) });
         if (d) p.discard.push(this.takeFromHand(p, d));
@@ -823,6 +824,17 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
         t.energy.splice(t.energy.indexOf(en), 1);
         o.active.energy.push(en);
         this.log('log.energyWarp', { a: t.name, b: o.active.name, c: C(en) }, 'status');
+      }
+      if (fx.breezyGift && inPlay) { // Breezy Gift (Eldegoss SCR): this Pokémon goes into the deck, then up to N cards from the deck to the hand
+        p.deck.push(...this.removeFromPlay(p, a)); this.plog(p, 'log.shuffledSelf', { m: a.name });
+        let n = 0;
+        for (let k = 0; k < fx.breezyGift && p.deck.length; k++) {
+          const x = await this.pickCard(p, 'search', p.deck, 'prompt.q.searchAny', { c: atk.name }, 'Choose a card to put into your hand.', { of: fx.breezyGift, none: k > 0, unique: false, ai: (y) => (y.ttype === 'supporter' ? 3 : y.kind === 'pokemon' ? 2 : 1) });
+          if (!x) break;
+          p.hand.push(p.deck.splice(p.deck.indexOf(x), 1)[0]); n++;
+        }
+        this.shuffleDeck(p); this.plog(p, 'log.t.drewN', { n });
+        await this.refillActive();
       }
       if (fx.shuffleSelfMay && inPlay && p.bench.length &&
         (await this.yesNo(p, 'prompt.q.shuffleSelf', { c: atk.name, m: a.name }, `Shuffle ${a.name} and all attached cards into your deck?`, a.hpLeft <= 60 ? 1 : -1))) {
