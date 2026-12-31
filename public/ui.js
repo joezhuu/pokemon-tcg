@@ -1703,9 +1703,11 @@ function flyNewCards(you, opp, newCards) {
     const fromDeck = newCards.filter((c) => pendingDraws.has(c.uid));
     pendingDraws.clear();
     if (fromDeck.length) drawViaMiddle(fromDeck);
+    const stages = new Set();
     newCards.filter((c) => !fromDeck.includes(c)).forEach((c, i) => {
       arrivingCards.add(c.uid);
-      const staged = prizeFrom?.uid === c.uid && prizeFrom.el.isConnected ? prizeFrom.el : null;
+      const se = prizeFrom?.els?.get(c.uid);
+      const staged = se?.isConnected ? se : null;
       const startRect = handFrom.get(c.uid);
       handFrom.delete(c.uid);
       const from = staged || (startRect && { getBoundingClientRect: () => startRect }) || (seenPrizes[view].has(c.uid) ? $('#you-prizes img') || $('#you-prizes') : $('#you-piles .deck img.top') || $('#you-piles [data-pile="deck"]'));
@@ -1714,8 +1716,9 @@ function flyNewCards(you, opp, newCards) {
       const stage = staged && prizeFrom.stage;
       toHand.push(track(fly(from, target, { front: c.img, delay: i * 120, faceUp: !!staged }).then(() => reveal(c.uid))));
       setTimeout(() => arrivingCards.has(c.uid) && reveal(c.uid), 3000 + i * 120); // never leave a drawn card hidden
-      if (stage) closePrizeStage(stage);
+      if (stage) stages.add(stage);
     });
+    stages.forEach(closePrizeStage); // after every staged card has started its flight from the stage
     const extra = opp.hand.length - seenOppHand;
     const prizeTaken = seenPrizes[1].size > opp.prizes.length;
     for (let i = 0; i < Math.min(extra, 10); i++) {
@@ -4115,63 +4118,82 @@ async function choosePrize(prompt) {
   prizeStage?.remove();
   const el = prizeStage = document.createElement('div');
   el.className = 'overlay prize-ov';
-  const n = prompt.options.length;
+  const n = prompt.options.length, count = Math.min(prompt.count || 1, n);
   el.innerHTML = `<div class="prize-stage">
     <div class="cs-title">${icon('trophy')} <span>${esc(t('prompt.prize.title'))}</span></div>
-    <div class="cs-sub">${esc(t('prompt.prize.text'))}</div>
+    <div class="cs-sub">${esc(count > 1 ? t('prompt.prize.textN', { n: count }) : t('prompt.prize.text'))}</div>
     <div class="pz-row pz-table" style="--n:${n}">${prizePickSlots(prompt).map((o, i) => (o ? `<button class="pz-card" data-id="${o.id}" style="--i:${i};--o:0" aria-label="Prize ${i + 1}">
       <span class="pz-flip"><img class="pz-back" src="${CARD_BACK}" alt=""><img class="pz-front" alt=""></span><span class="pz-num">${i + 1}</span></button>` : '<div class="pz-gap"></div>')).join('')}</div>
     <div class="pz-caption"><b class="pz-name"></b><span class="pz-note"></span></div>
     <div class="pz-left">${esc(t('ui.prizesLeft', { n }))}</div>
   </div>`;
   document.body.append(el);
+  // Several to take: click cards to mark them (click again to unmark); the last one needed takes them all.
+  const picks = el.prizePicks = [];
+  const left = el.querySelector('.pz-left');
+  const showLeft = () => { left.textContent = count > 1 ? t('ui.prizePickMore', { n: count - picks.length }) : t('ui.prizesLeft', { n }); };
+  showLeft();
   return new Promise((resolve) => {
     el.querySelectorAll('.pz-card').forEach((b) => (b.onclick = () => {
       if (el.classList.contains('picked')) return;
+      const at = picks.indexOf(b);
+      if (at >= 0) { picks.splice(at, 1); b.classList.remove('sel'); showLeft(); return; }
+      picks.push(b);
+      b.classList.add('sel');
+      showLeft();
+      if (picks.length < count) return;
       el.classList.add('picked');
-      b.classList.add('chosen');
-      resolve(b.dataset.id);
+      picks.forEach((x) => x.classList.add('chosen'));
+      resolve(count > 1 ? picks.map((x) => x.dataset.id) : b.dataset.id);
     }));
   });
 }
 
-async function onPrize(p, card) {
+// `cards`: the Prize card taken, or a list when several were taken in one pick (in the order they were clicked).
+async function onPrize(p, cards) {
   if (p.idx !== view) return;
-  const el = prizeStage, c = el?.querySelector('.pz-card.chosen');
-  if (!c) return;
-  const front = c.querySelector('.pz-front');
-  front.src = card.imgLarge || card.img;
-  await Promise.race([front.decode?.().catch(() => {}), sleep(1200)]);
+  cards = [].concat(cards);
+  const el = prizeStage;
+  const chosen = el?.prizePicks?.length ? el.prizePicks : [...(el?.querySelectorAll('.pz-card.chosen') || [])];
+  if (!chosen.length) return;
+  const k = Math.min(chosen.length, cards.length);
+  const fronts = [];
+  for (let j = 0; j < k; j++) { const f = chosen[j].querySelector('.pz-front'); f.src = cards[j].imgLarge || cards[j].img; fronts.push(f); }
+  await Promise.race([Promise.all(fronts.map((f) => f.decode?.().catch(() => {}))), sleep(1200)]);
   const anim = animOn();
-  // Lift the chosen card out of the row to the centre of the screen, bigger.
-  // Measure the card's untransformed layout box (offsets ignore its fan rotation / hover lift).
-  const st = c.offsetParent.getBoundingClientRect();
-  const cx = st.left + c.offsetLeft + c.offsetWidth / 2, cy = st.top + c.offsetTop + c.offsetHeight / 2;
-  const h = Math.min(innerHeight * 0.5, 400), w = h * 0.716;
-  const dx = innerWidth / 2 - cx, dy = innerHeight * 0.47 - cy, s = w / c.offsetWidth;
-  const flip = c.querySelector('.pz-flip');
+  // Lift the chosen cards out of the row to the centre of the screen, bigger, side by side.
+  // Measure each card's untransformed layout box (offsets ignore its fan rotation / hover lift).
+  const gap = 24;
+  let h = Math.min(innerHeight * (k > 1 ? 0.42 : 0.5), k > 1 ? 340 : 400), w = h * 0.716;
+  if (k * w + (k - 1) * gap > innerWidth - 80) { w = (innerWidth - 80 - (k - 1) * gap) / k; h = w / 0.716; }
+  const moves = chosen.slice(0, k).map((c, j) => {
+    const st = c.offsetParent.getBoundingClientRect();
+    const cx = st.left + c.offsetLeft + c.offsetWidth / 2, cy = st.top + c.offsetTop + c.offsetHeight / 2;
+    const tx = innerWidth / 2 + (j - (k - 1) / 2) * (w + gap);
+    return { c, flip: c.querySelector('.pz-flip'), to: `translate(${tx - cx}px, ${innerHeight * 0.47 - cy}px) scale(${w / c.offsetWidth})` };
+  });
   if (anim) {
-    c.animate([{ transform: c.style.transform || getComputedStyle(c).transform }, { transform: `translate(${dx}px, ${dy}px) scale(${s})` }],
+    for (const { c, to } of moves) c.animate([{ transform: c.style.transform || getComputedStyle(c).transform }, { transform: to }],
       { duration: 520, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'forwards' });
     await sleep(380);
     el.classList.add('revealing');
     // Spin while flipping face up, settling with a little overshoot.
-    flip.animate([
+    for (const { flip } of moves) flip.animate([
       { transform: 'rotateY(0) rotateZ(0)' },
       { transform: 'rotateY(-200deg) rotateZ(-8deg)', offset: 0.75 },
       { transform: 'rotateY(-180deg) rotateZ(0)' },
     ], { duration: 900, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'forwards' });
     await sleep(820);
   } else {
-    c.style.transform = `translate(${dx}px, ${dy}px) scale(${s})`;
-    flip.style.transform = 'rotateY(-180deg)';
+    for (const { c, flip, to } of moves) { c.style.transform = to; flip.style.transform = 'rotateY(-180deg)'; }
   }
   el.classList.add('revealed');
-  el.querySelector('.pz-name').textContent = cardName(card);
-  el.querySelector('.pz-note').textContent = `${t('ui.prizeToHand')} · ${t('ui.prizesLeft', { n: p.prizes.length })}`;
-  await sleep(anim ? 1500 : 900);
-  // The engine re-renders next; the card then flies from here into your hand.
-  prizeFrom = { uid: card.uid, el: front, stage: el };
+  el.querySelector('.pz-caption').style.top = `calc(47vh + ${h / 2 + 16}px)`;
+  el.querySelector('.pz-name').textContent = cards.slice(0, k).map(cardName).join(' · ');
+  el.querySelector('.pz-note').textContent = `${t(k > 1 ? 'ui.prizesToHand' : 'ui.prizeToHand')} · ${t('ui.prizesLeft', { n: p.prizes.length })}`;
+  await sleep(anim ? 1500 + (k - 1) * 400 : 900);
+  // The engine re-renders next; the cards then fly from here into your hand.
+  prizeFrom = { els: new Map(cards.slice(0, k).map((c, j) => [c.uid, fronts[j]])), stage: el };
   setTimeout(() => closePrizeStage(el), 1200); // in case nothing picks it up (animations off)
 }
 

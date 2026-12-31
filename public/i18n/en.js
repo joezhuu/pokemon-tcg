@@ -22,7 +22,7 @@ export const STRINGS = {
   'ui.retreatTitle': 'Retreat',
   'ui.retreatText': 'Pick a Benched Pokemon to become your Active Pokemon.', 'ui.retreatPay': 'Click Energy on {m} to pay the retreat cost. Click a circle to put it back.', 'ui.retreatPayLeft': '{n} more to pay', 'prompt.q.crispinPick': 'Choose 2 Basic Energy of different types. Next, you attach 1 to your Pokémon and the other goes into your hand. If you pick only 1, it goes into your hand.', 'prompt.q.crispinAttach': 'Drag 1 Energy onto one of your Pokémon. The other goes into your hand.', 'ui.retreatPutBack': 'Click to put it back', 'prompt.q.energySwitch': 'Drag 1 basic Energy from one of your Pokémon onto another of your Pokémon.',
   'ui.benchText': 'You may put up to 5 more Basic Pokémon on your Bench now. They can replace your Active Pokémon if it is Knocked Out, and they can evolve later. Click a card to select or deselect it.',
-  'ui.prizeToHand': 'goes into your hand', 'ui.prizesLeft': 'Prize cards left: {n}',
+  'ui.prizeToHand': 'goes into your hand', 'ui.prizesToHand': 'go into your hand', 'ui.prizesLeft': 'Prize cards left: {n}', 'ui.prizePickMore': 'Pick {n} more',
   'ui.prizeTaken': 'Prize card!', 'ui.youTookPrize': 'You took this Prize card:', 'ui.ok': 'OK',
   'ui.hp': 'HP', 'ui.card': 'card',
   'ui.footer': 'Fan-made learning tool. Pokémon and card images © Nintendo / Creatures / GAME FREAK / The Pokémon Company. Not affiliated with or endorsed by them.',
@@ -417,7 +417,7 @@ export const STRINGS = {
   // ---- Prompts ----
   'prompt.active.title': 'Choose your Active Pokémon', 'prompt.active.text': 'Your Active Pokémon fights first. Pick a Basic Pokémon from your hand.',
   'prompt.promote.title': 'Choose a new Active Pokémon', 'prompt.promote.text': 'Your Active Pokémon is gone. Move one of your Benched Pokémon into the Active Spot.',
-  'prompt.prize.title': 'Take a Prize card', 'prompt.prize.text': 'You Knocked Out a Pokémon! Pick one of your face-down Prize cards.',
+  'prompt.prize.title': 'Take a Prize card', 'prompt.prize.textN': 'You Knocked Out a Pokémon! Pick {n} of your face-down Prize cards.', 'prompt.prize.text': 'You Knocked Out a Pokémon! Pick one of your face-down Prize cards.',
   'prompt.ser.title': 'Super Energy Removal', 'prompt.ser.text': 'First, choose one of your Pokémon to discard 1 Energy from.',
   'prompt.discard1.title': 'Energy Retrieval', 'prompt.discard1.text': 'Choose 1 card from your hand to discard.',
   'prompt.discardN.title': 'Computer Search', 'prompt.discardN.text': 'Choose card #{k} of 2 to discard from your hand.',

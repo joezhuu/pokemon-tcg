@@ -48,7 +48,7 @@ function rolloutPolicy(temp) {
       return actions[sc.indexOf(max)];
     },
     choose: async (g, p, prompt) => (prompt.kind === 'prize' || prompt.kind === 'rps'
-      ? prompt.options[Math.floor(Math.random() * prompt.options.length)].id : cpuPick(g, p, prompt)),
+      ? (prompt.count > 1 ? prompt.options.map((o) => o.id).sort(() => Math.random() - 0.5).slice(0, prompt.count) : prompt.options[Math.floor(Math.random() * prompt.options.length)].id) : cpuPick(g, p, prompt)),
     setupBench: async (g, p, basics) => basics.map((c) => c.uid),
   };
 }
@@ -196,7 +196,7 @@ export class SearchController extends AIController {
 
   // Setup, promotion and search prompts: the CPU player's answers.
   async choose(game, p, prompt) {
-    if (prompt.kind === 'prize' || prompt.kind === 'rps') return prompt.options[Math.floor(Math.random() * prompt.options.length)].id;
+    if (prompt.kind === 'prize' || prompt.kind === 'rps') return (prompt.count > 1 ? prompt.options.map((o) => o.id).sort(() => Math.random() - 0.5).slice(0, prompt.count) : prompt.options[Math.floor(Math.random() * prompt.options.length)].id);
     return cpuPick(game, p, prompt);
   }
 }

@@ -2425,7 +2425,7 @@ export class Game {
     const order = [attacker, this.opp(attacker)];
     for (const taker of order) {
       const n = kos.filter(([p]) => p !== taker).reduce((s, [, m]) => s + (m.prizeValue ?? 1), 0);
-      for (let k = 0; k < n && taker.prizes.length; k++) await this.takePrize(taker);
+      if (n) await this.takePrizes(taker, n);
     }
 
     const losers = new Set();
@@ -2451,6 +2451,27 @@ export class Game {
     p.hand.push(card);
     this.plog(p, 'log.prizeCard', { c: this.secret(p, C(card)), n: p.prizes.length });
     await this.hooks.onPrize?.(p, card);
+    this.update();
+  }
+
+  // Several Prize cards at once (an ex, a double Knock Out): one pick of `n` cards. `count` on the prompt asks for
+  // a list of ids; a single id (or too few) is topped up with the first ones left.
+  async takePrizes(p, n) {
+    n = Math.min(n, p.prizes.length);
+    if (n <= 1) { if (n) await this.takePrize(p); return; }
+    const ans = await this.ask(p, {
+      kind: 'prize', count: n, title: 'prompt.prize.title', text: 'prompt.prize.textN', params: { n },
+      options: p.prizes.map((c, i) => ({ id: String(i), back: true })),
+    });
+    const ids = [...new Set((Array.isArray(ans) ? ans : [ans]).map(Number).filter((i) => Number.isInteger(i) && i >= 0 && i < p.prizes.length))];
+    for (let i = 0; ids.length < n; i++) if (!ids.includes(i)) ids.push(i);
+    const cards = ids.slice(0, n).map((i) => p.prizes[i]);
+    for (const card of cards) {
+      p.prizes.splice(p.prizes.indexOf(card), 1);
+      p.hand.push(card);
+      this.plog(p, 'log.prizeCard', { c: this.secret(p, C(card)), n: p.prizes.length });
+    }
+    await this.hooks.onPrize?.(p, cards);
     this.update();
   }
 

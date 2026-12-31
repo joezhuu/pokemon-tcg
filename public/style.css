@@ -2095,6 +2095,9 @@ body.log-open .undo-split { visibility: hidden; }
 .pz-table .pz-card:hover, .pz-table .pz-card:focus-visible { transform: translateY(-6%) scale(1.04); z-index: 3; filter: drop-shadow(0 0 16px rgba(255,203,5,.8)); }
 .pz-table .pz-num { left: 7px; top: 7px; font-size: 14px; line-height: 22px; min-width: 24px; z-index: 4; }
 .pz-table .pz-gap { pointer-events: none; }
+.pz-card.sel .pz-flip img { box-shadow: 0 0 0 4px #ffcb05, 0 0 22px rgba(255,203,5,.9); }
+.pz-card.sel::after { content: '\2713'; position: absolute; right: 7px; top: 7px; z-index: 4; width: 26px; height: 26px; border-radius: 50%; background: #1e5fd0; color: #fff; border: 2px solid #fff; font: 900 16px/22px sans-serif; text-align: center; box-sizing: border-box; box-shadow: 0 1px 4px rgba(0,0,0,.5); pointer-events: none; }
+.prize-ov.picked .pz-card.sel::after { opacity: 0; transition: opacity .2s; }
 .prize-ov.picked .pz-table .pz-card:not(.chosen) { transform: translateY(30px) scale(.9); }
 .prize-ov.picked .pz-card.chosen .pz-num { opacity: 0; transition: opacity .2s; }
 /* Both side columns get the same width, so the Active and the Bench sit in the exact middle on both mats,

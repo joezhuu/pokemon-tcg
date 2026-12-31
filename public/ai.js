@@ -415,7 +415,7 @@ export class AIController {
 
   async choose(game, p, prompt) {
     // Face-down Prize cards and Rock-Paper-Scissors throws: a random pick is the right play (and costs no model call).
-    if (prompt.kind === 'prize' || prompt.kind === 'rps') return prompt.options[Math.floor(Math.random() * prompt.options.length)].id;
+    if (prompt.kind === 'prize' || prompt.kind === 'rps') return (prompt.count > 1 ? prompt.options.map((o) => o.id).sort(() => Math.random() - 0.5).slice(0, prompt.count) : prompt.options[Math.floor(Math.random() * prompt.options.length)].id);
     if (aiConfig.engine === 'cpu') return cpuPick(game, p, prompt);
     this.onThinking(true);
     try {
