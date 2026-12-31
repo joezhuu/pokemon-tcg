@@ -68,6 +68,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (tool(a, 'lightBall') && a.name === 'Pikachu ex' && d?.card.tags?.includes('ex') && o?.active === d) n += 50; // Light Ball
       if (q?.flags.kieran && (d?.card.tags?.includes('ex') || d?.card.tags?.includes('V')) && o?.active === d) n += 30; // Kieran
       if (a.card.powerKind === 'adrenaPower' && this.powerOn(a) && a.energyTypes.some((t) => t === 'Darkness' || t === 'Any')) n += 100; // Adrena-Power (Okidogi)
+      if (q && d && o?.active === d && d.card.stage > 0) n += 30 * this.allMons(q).filter((x) => x.card.powerKind === 'primalKnowledge' && this.powerOn(x)).length; // Primal Knowledge (Carracosta SCR): vs an Evolution Pokémon
       return n + this.megaAttackBonus(a, q);
     },
     // Damage reductions of the Defending Pokémon (after Weakness and Resistance).
@@ -83,6 +84,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (this.stadiumIs('neutralizationZone') && !d.card.ruleBox && (a?.card.tags?.includes('ex') || a?.card.tags?.includes('V'))) { dmg = 0; notes.push('shield'); } // Neutralization Zone
       { const cq = this.ownerOf(d); const cp = cq?.codeProtect; // C.O.D.E.: Protect (Miraidon SSP): no damage to Future Pokémon from Pokémon ex while that Miraidon stays Active
         if (cp && cp.turn === this.turn && cq.active === cp.mon && d.card.tags?.includes('Future') && a?.card.tags?.includes('ex') && this.ownerOf(a) !== cq) { dmg = 0; notes.push('shield'); } }
+      if (d.card.powerKind === 'imperviousShell' && this.powerOn(d) && dmg >= 200 && a && this.ownerOf(a) !== this.ownerOf(d)) { dmg = 0; notes.push('shield'); } // Impervious Shell (Drednaw SCR)
       if (d.card.powerKind === 'safeguard' && this.powerOn(d) && a?.card.tags?.includes('ex')) { dmg = 0; notes.push('shield'); } // Safeguard (Sylveon PRE)
       if (d.card.powerKind === 'megaProtector' && this.powerOn(d) && a?.card.tags?.includes('Mega') && this.ownerOf(a) !== this.ownerOf(d)) { dmg = 0; notes.push('shield'); } // Mega Protector (Sigilyph ex)
       if (d.card.powerKind === 'armorTail' && this.powerOn(d) && a?.card.tags?.includes('ex') && a.card.stage === 0) { dmg = 0; notes.push('shield'); } // Armor Tail (Farigiraf ex): Basic Pokémon ex
