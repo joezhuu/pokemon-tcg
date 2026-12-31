@@ -112,6 +112,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       if (d.card.powerKind === 'poisonPoint' && this.powerOn(d) && this.allMons(this.opp(q)).includes(attacker)) this.applyStatus(attacker, 'poisoned'); // Poison Point
       let n = 0;
       if (tool(d, 'punkHelmet') && d.card.type === 'Darkness') n += 40;
+      if (d.card.type === 'Darkness') n += 10 * this.allMons(q).filter((x) => x.card.powerKind === 'spitefulSwirl' && this.powerOn(x)).length; // Spiteful Swirl (Spiritomb, MEG)
       if (d.card.powerKind === 'automatedCombat') n += 30;
       if (d.card.powerKind === 'counterattackingCrest' && this.powerOn(d)) n += 50; // Mega Scrafty ex
       const tbomb = d.effTools.find((t) => t.card.tool === 'tremendousBomb'); // Tremendous Bomb: 240+ damage from a Mega Evolution Pokémon ex
