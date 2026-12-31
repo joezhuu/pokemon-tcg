@@ -85,6 +85,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (d.card.powerKind === 'megaProtector' && this.powerOn(d) && a?.card.tags?.includes('Mega') && this.ownerOf(a) !== this.ownerOf(d)) { dmg = 0; notes.push('shield'); } // Mega Protector (Sigilyph ex)
       if (d.card.powerKind === 'armorTail' && this.powerOn(d) && a?.card.tags?.includes('ex') && a.card.stage === 0) { dmg = 0; notes.push('shield'); } // Armor Tail (Farigiraf ex): Basic Pokémon ex
       if (d.card.powerKind === 'cornerstoneStance' && this.powerOn(d) && a?.card.power?.ability) { dmg = 0; notes.push('shield'); } // Cornerstone Stance
+      if (d.card.powerKind === 'highDensityArmor' && this.powerOn(d) && d.damage === 0) { dmg -= 60; notes.push('reduce'); } // Steelix (DLR): only with full HP
       if (d.card.powerKind === 'rockArmor' && this.powerOn(d) && d.energy.length) { dmg -= 30; notes.push('reduce'); } // Regirock (JTG): only with Energy attached
       if (d.effects.shield?.kind === 'basic' && a.card.stage === 0) { dmg = 0; notes.push('shield'); }
       if (d.effects.shield?.kind === 'ancient' && a.card.tags?.includes('Ancient')) { dmg = 0; notes.push('shield'); } // Anachronism Repulsor
@@ -686,6 +687,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'lovelyFragrance': if (usable(mon) && this.allMons(p).some((x) => x.damage)) A('heal 30 damage from each of your Pokémon. Once per turn.'); break;
             case 'oceanicGain': if (usable(mon) && p.active === mon && mon.damage) A('heal 50 damage from this PokAcmon. Once per turn, only while Active.'); break;
             case 'happySwitch': if (usable(mon) && this.allMons(p).length > 1 && this.allMons(p).some((x) => x.energy.some(basicEnergy))) A('move a Basic Energy from one of your Pokémon to another. Once per turn.', { pkind: 'weedOut', happySwitch: true }); break; // bot: weedOut's low score
+            case 'maternalCall': if (usable(mon) && o.bench.length) A("flip a coin; if heads, switch in one of the opponent's Benched Pok\u00e9mon. Once per turn."); break;
             case 'captivatingInvitation': if (usable(mon) && o.bench.length) A("flip a coin; if heads, switch in one of the opponent's Benched Pokémon, and it becomes Confused. Once per turn."); break;
             case 'pyroDance': if (usable(mon) && (handEnergy('Fire') || handEnergy('Fighting'))) A('attach a basic Fire Energy, a basic Fighting Energy, or one of each from your hand to your Pokémon. Once per turn.'); break;
             case 'selectiveSlime': if (usable(mon) && o.active) A("flip a coin; if heads, make the opponent's Active Pokémon Burned, Confused or Poisoned (your choice). Once per turn."); break;
@@ -822,6 +824,12 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'infernoFandango': await attachFromHand('Fire', this.allMons(p)); p.flags.powers[m.id] = false; break;
         case 'electricStreamer': await attachFromHand('Lightning', this.allMons(p).filter((x) => x.name.startsWith("Iono's"))); p.flags.powers[m.id] = false; break;
         case 'flashingDraw': { const en = m.energy.find((y) => basicEnergy(y) && y.energyType === 'Lightning'); p.discard.push(...m.energy.splice(m.energy.indexOf(en), 1)); this.plog(p, 'log.t.drewN', { n: this.draw(p, Math.max(0, 6 - p.hand.length)) }); break; }
+        case 'maternalCall': { // Nidoqueen (DLR): heads, a Benched opposing Pok\u00e9mon comes in
+          if (!(await this.flip('power', { pw: power.name }, [{ key: 'coin.o.lure', params: {} }, { key: 'coin.o.nothing', params: {} }]))) break;
+          const t = await this.pickMon(p, 'lure', o.bench, 'prompt.lure.text', {}, "Pull which of the opponent's Benched Pok\u00e9mon into the Active Spot?", (x) => -x.hpLeft / 10 + (x.card.prizes ? 40 : 0));
+          if (t) { this.swapActive(o, t); this.log('log.lure', { m: t.name }); }
+          break;
+        }
         case 'captivatingInvitation': { // Florges: heads, a Benched opposing Pokémon comes in Confused
           if (!(await this.flip('power', { pw: power.name }, [{ key: 'coin.o.lure', params: {} }, { key: 'coin.o.nothing', params: {} }]))) break;
           const t = await this.pickMon(p, 'lure', o.bench, 'prompt.lure.text', {}, "Pull which of the opponent's Benched Pokémon into the Active Spot?", (x) => -x.hpLeft / 10 + (x.card.prizes ? 40 : 0));
@@ -1311,6 +1319,16 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
     // Everything after the damage.
     async modernAfter(p, o, a, d, atk, fx, dealt) {
       const names = (l) => l.map((x) => x.name).join(', ');
+      if (fx.lureOut && o.deck.length) { // Sableye (DLR): Basic Pok\u00e9mon from the top 5 of the opponent's deck onto their Bench
+        const top = o.deck.splice(-5);
+        this.plog(o, 'log.t.sawHand', { list: names(top), c: atk.name });
+        while (o.bench.length < this.benchMax(o)) {
+          const x = await this.pickCard(p, 'search', top.filter((y) => isBasic(y)), 'prompt.q.flute', { c: atk.name }, "Choose a Basic Pok\u00e9mon to put onto the opponent's Bench.", { of: this.benchMax(o) - o.bench.length, look: top, none: true, unique: false, ai: (y) => 100 - y.hp });
+          if (!x) break;
+          top.splice(top.indexOf(x), 1); o.bench.push(new Mon(x, this.turn)); this.plog(o, 'log.bench', { c: C(x) });
+        }
+        o.deck.push(...top); this.shuffleDeck(o);
+      }
       if (fx.cureSelf && a.conditions().length) { a.status = {}; this.log('log.cured', { m: a.name }, 'heal'); }
       if (fx.dmgEachOppEx) { // Severe Squall: damage to each of the opponent's Pokémon ex (no Weakness or Resistance)
         const hits = this.allMons(o).filter((x) => x.card.tags?.includes('ex'));
