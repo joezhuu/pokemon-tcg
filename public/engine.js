@@ -1179,7 +1179,7 @@ export class Game {
     if (dmg > 0 && d.effects.reduce) { dmg = Math.max(0, dmg - d.effects.reduce.n); notes.push('reduce'); }
     const sh = d.effects.shield;
     if (sh && sh.kind === 'damage') { dmg = 0; notes.push('shield'); }
-    if (sh && sh.kind === 'harden' && dmg <= 30) { dmg = 0; notes.push('harden'); }
+    if (sh && sh.kind === 'harden' && dmg <= (sh.max ?? 30)) { dmg = 0; notes.push('harden'); }
     // Strange Barrier: attacks by Basic Pokémon that would do 20 or more only do 10.
     if (dmg >= 20 && d.card.powerKind === 'strangeBarrier' && a.card.stage === 0 && this.powerOn(d)) { dmg = 10; notes.push('barrier10'); }
     return { dmg, notes };
@@ -2413,7 +2413,8 @@ export class Game {
     if (risky) await recoil(fx.riskyTails);
     if (surge < 0) await recoil(10);
     if (fx.flipTailsDiscard && !(await flip(O('nothing'), O('discardOwn', { t: { $type: fx.flipTailsDiscard } })))) await this.discardEnergyOfType(p, a, fx.flipTailsDiscard, 1);
-    if (fx.shield) { a.effects.shield = { kind: fx.shield, expires: this.turn + 1 }; this.log('log.shield.' + fx.shield, { m: a.name }, 'status'); }
+    if (fx.shield) { a.effects.shield = { kind: fx.shield, expires: this.turn + 1, ...(fx.hardenMax ? { max: fx.hardenMax } : {}) }; // hardenMax: Harden (Roggenrola, WHT) blocks 40 or less
+      this.log('log.shield.' + fx.shield, { m: a.name }, 'status'); }
     if (fx.flipShield && (await flip(O('shield'), O('nothing')))) { a.effects.shield = { kind: fx.flipShield, expires: this.turn + 1 }; this.log('log.shield.' + fx.flipShield, { m: a.name }, 'status'); }
     if (fx.destinyBond) { a.effects.destinyBond = { expires: this.turn + 1 }; this.log('log.destinyBond', { m: a.name }, 'status'); }
     if (fx.switchSelf && p.bench.length && p.active === a && (await flip(O('switchSelf'), O('nothing')))) {
