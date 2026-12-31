@@ -1018,6 +1018,7 @@ export class Game {
       if (fx.timesDiscardSupporterHas && me) base = fx.timesDiscardSupporterHas.n * me.discard.filter((x) => x.ttype === 'supporter' && x.name.includes(fx.timesDiscardSupporterHas.has)).length; // R Command
       if (fx.timesBenchPrefixCounters && me) base = fx.timesBenchPrefixCounters.n * me.bench.filter((x) => x.name.startsWith(fx.timesBenchPrefixCounters.prefix)).reduce((t, x) => t + x.counters, 0); // Raging Curse
       if (fx.bonusIfSelfUndamaged && !a.damage) base += fx.bonusIfSelfUndamaged; // Vigorous Tackle
+      if (fx.timesOppEvolved && foe) base = fx.timesOppEvolved * this.allMons(foe).filter((x) => x.card.stage > 0).length; // Shinobi Slash
       if (fx.timesDefConditions) base = fx.timesDefConditions * d.conditions().length; // Hazardous Venom
       if (fx.plusDefConditions) base += fx.plusDefConditions * d.conditions().length; // Assassin Blade
       if (fx.timesNameHasInPlayBoth) base = fx.timesNameHasInPlayBoth.n * this.players.reduce((t, q) => t + this.allMons(q).filter((x) => fx.timesNameHasInPlayBoth.names.some((s) => x.name.includes(s))).length, 0); // Explode Together Now
@@ -1905,6 +1906,7 @@ export class Game {
       // a Benched Pokémon still gets its "takes less damage from attacks" (the Active already got it through finalDamage).
       const fromAttack = !!src && this.attacking === src && !!q && this.ownerOf(src) !== q;
       if (fromAttack && (m.effects.shield?.kind === 'all' || (this.modern && this.smBarrier(src, m)))) { this.log('log.barrier', { m: m.name }, 'status'); continue; }
+      if (fromAttack && this.modern && !counters && n > 0 && q.bench.includes(m) && src.card.type === 'Water' && this.allMons(this.ownerOf(src)).some((x) => x.card.powerKind === 'gushingPump' && this.powerOn(x))) n += 30; // Gushing Pump (Blastoise M7): doesn't stack
       if (fromAttack && this.modern && !counters && n > 0 && q.bench.includes(m)) n = this.modernDefense(src, m, n, []);
       if (this.modern && !counters && m.card.tera && q?.bench.includes(m)) { this.log('log.tera', { m: m.name }, 'status'); continue; }
       if (this.modern && !counters && fromAttack && q.bench.includes(m) && m.card.type === 'Darkness' && m.energy.some((en) => en.special === 'shadowyDarkness')) { this.log('log.barrier', { m: m.name }, 'status'); continue; } // Shadowy Darkness Energy

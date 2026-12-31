@@ -86,6 +86,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       if (by && by.card.tera && q.active === m && this.ownerOf(by) !== q && this.ownerOf(by)?.flags.briar) n += 1; // Briar
       if (by && m.card.powerKind === 'ohNoYouDont' && this.powerOn(m) && this.ownerOf(by) !== q && this.allMons(q).some((x) => x !== m && x.name === 'Pecharunt ex')) n = Math.max(0, n - 1); // Oh No You Don't (Munkidori ex)
       if (by && tool(m, 'lilliesPearl') && m.name.startsWith("Lillie's") && this.ownerOf(by) !== q) n = Math.max(0, n - 1); // Lillie's Pearl
+      if (m.card.powerKind === 'illusion' && this.powerOn(m) && q.hand.length === 5) return 0; // Illusion (Ninetales M7)
       if (by && m.extraPrize) n += m.extraPrize; // Mysterious Signal (Unown)
       if (by && q.active === m && by.name.startsWith("N's") && this.ownerOf(by) !== q && this.ownerOf(by)?.flags.antheaConcordia) n += 3; // Anthea & Concordia
       if (m.effects.pollen && this.turn === m.effects.pollen.turn + 2 && this.current !== q) n += m.effects.pollen.n; // Plentiful Pollen (Ribombee): KO'd during the attacker's next turn
