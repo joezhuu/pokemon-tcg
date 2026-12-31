@@ -69,7 +69,11 @@ export function parseCard(html) {
     ?.replace(/\s*\([^)]*\)\s*$/, '').replace(/&amp;/g, '&').trim() ?? null;
   const code = buildCode(block);
   if (code.abilityInfo) code.abilityCode = ABILITY_CODED[code.abilityInfo.text] ?? null;
-  return { name, img, rules: strip(block), jp, setName, code, simple: codeSimple(code) };
+  const regMark = /class="regulation-mark">\s*([A-Z])\s+Regulation Mark/.exec(html)?.[1] ?? null;
+  // A Japanese page: the international print of the same card, when there is one ("DLR/12").
+  const versions = /<table class="card-prints-versions">([\s\S]*?)<\/table>/.exec(html)?.[1] ?? '';
+  const intl = /href="\/cards\/(?!jp\/)([A-Za-z0-9-]+)\/(\d+[a-z]?)"/.exec(versions);
+  return { name, img, rules: strip(block), jp, setName, code, simple: codeSimple(code), regMark, intl: intl ? { set: intl[1], number: intl[2] } : null };
 }
 
 // The card's code: its Ability flag and each attack's damage and effects, one step per known effect.
@@ -120,12 +124,12 @@ export function codeSimple(code) {
   return code.pokemon && !code.ability && code.attacks.every((a) => a.effects.every((e) => e.op !== 'unknown'));
 }
 
-function insertPrint({ set, number, lang, name, img, rules, rulesId, setName = null, simple = false, code = null }) {
+function insertPrint({ set, number, lang, name, img, rules, rulesId, setName = null, simple = false, code = null, regMark = null }) {
   // No review: every card is approved when it loads. Codes are checked in play later.
   const status = 'approved';
-  db.prepare(`INSERT OR IGNORE INTO cards (set_code, number, lang, name, img, rules_id, status, rules, created, set_name, code)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(set, number, lang, name, img, rulesId, status, rules, now(), setName, code ? JSON.stringify(code) : null);
+  db.prepare(`INSERT OR IGNORE INTO cards (set_code, number, lang, name, img, rules_id, status, rules, created, set_name, code, reg_mark)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(set, number, lang, name, img, rulesId, status, rules, now(), setName, code ? JSON.stringify(code) : null, regMark);
   return db.prepare('SELECT id FROM cards WHERE set_code = ? AND number = ? AND lang = ?').get(set, number, lang)?.id;
 }
 
@@ -143,7 +147,7 @@ export async function loadPrint(set, number, delayMs = 4000) {
   const owner = rulesOwner(card.name, card.rules);
   const enId = insertPrint({ set, number, lang: 'EN', name: card.name, img: card.img,
     rules: owner ? null : card.rules, rulesId: owner, setName: card.setName,
-    simple: codeSimple(fillFromSaved(card.code)), code: owner ? null : fillFromSaved(card.code) });
+    simple: codeSimple(fillFromSaved(card.code)), code: owner ? null : fillFromSaved(card.code), regMark: card.regMark });
   if (card.jp) {
     await sleep(delayMs);
     const [jpSet, jpNum] = card.jp.split('/');
@@ -152,6 +156,19 @@ export async function loadPrint(set, number, delayMs = 4000) {
       rules: null, rulesId: owner ?? enId, setName: jp?.setName ?? null });
   }
   return owner ? `reprint of print ${owner}` : 'new rules, status review';
+}
+
+// A Japanese print, read from its fan-translated page. When the same card is already stored in English
+// (its international print), the Japanese row points at it; otherwise it keeps its own rules and code.
+export async function loadPrintJP(set, number) {
+  if (db.prepare('SELECT 1 FROM cards WHERE set_code = ? AND number = ? AND lang = ?').get(set, number, 'JP')) return 'skip (exists)';
+  const card = parseCard(await fetchPage(`/cards/jp/${set}/${number}?translate=en`));
+  if (!card) return 'no card';
+  const en = card.intl && db.prepare("SELECT id, rules_id FROM cards WHERE set_code = ? AND number = ? AND lang = 'EN'").get(card.intl.set, card.intl.number);
+  const owner = en ? (en.rules_id ?? en.id) : null;
+  insertPrint({ set, number, lang: 'JP', name: card.name, img: card.img, rules: owner ? null : card.rules, rulesId: owner,
+    setName: card.setName, code: owner ? null : fillFromSaved(card.code), regMark: card.regMark });
+  return owner ? `same card as EN ${card.intl.set} ${card.intl.number}` : 'new rules (fan translation)';
 }
 
 // Stores the code of every English card that has none, and approves the simple ones still in review. One page at a time.

@@ -1,7 +1,12 @@
 # Card maker (AI job)
 
 You are the AI that adds new cards to this game. A cron job wakes you when `card-requests.json`
-has cards with `"status": "queued"`. The owner checks every card you make before anyone can use it.
+has cards with `"status": "queued"`. There is no owner check: you make, test and approve each card yourself
+(CARDS-BATCH.md step 6). The owner only helps with cards you mark `"failed"`.
+
+`node addset.mjs <limitless set link>` queues the requests: one per card that the game cannot play yet, named by
+its exact set and number (`lang` is `EN` or `JP`). Make exactly that print: never copy the stats of another card
+with the same name. The card's `id` is `<SET>-<number>` of the request.
 
 Repo: `C:\Users\joezh\Documents\Projects\pokemon-tcg`
 
@@ -38,7 +43,7 @@ Repo: `C:\Users\joezh\Documents\Projects\pokemon-tcg`
 ## Rules
 
 - Change only `card-requests.json`, images under `public/img/cards/`, and engine files if needed.
-  Never edit `user-cards.json` (the owner's approve button writes it) or `user-decks.json`.
+  Never edit `user-cards.json` by hand (`node approve-card.mjs` writes it) or `user-decks.json`.
 - Never kill all `node` processes or match `server.js` in a command line (Kiro's own tools die).
 - After engine changes, restart only the game server and proxy by port (8787 then 8788):
   `$p=(Get-NetTCPConnection -LocalPort 8787 -State Listen).OwningProcess; Stop-Process -Id $p -Force; Start-ScheduledTask TCG-Server`
