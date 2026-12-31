@@ -1362,6 +1362,12 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         this.players[this.stadium.owner].discard.push(this.stadium.card); this.log('log.stadiumOff', { c: C(this.stadium.card) }); this.stadium = null; // Crushing Press
         bonus += fx.optionalDiscardStadiumBonus;
       }
+      if (fx.faceUpPrizeBonus && p.prizes.length > (p.prizesUp || 0) && // Crescent Purge (Cresselia SFA): turn a face-down Prize card face up for more damage
+        (await this.yesNo(p, 'prompt.q.faceUpPrize', { c: atk.name, b: fx.faceUpPrizeBonus }, `Turn 1 of your face-down Prize cards face up for +${fx.faceUpPrizeBonus} damage?`, 1))) {
+        p.prizesUp = (p.prizesUp || 0) + 1;
+        this.plog(p, 'log.prizeFaceUp', { c: C(p.prizes[p.prizes.length - p.prizesUp]) });
+        bonus += fx.faceUpPrizeBonus;
+      }
       if (fx.revealHandNamed) { // reveal matching cards from the hand: more damage each (shuffle: they go into the deck)
         const sp = fx.revealHandNamed, got = p.hand.filter((y) => y.name === sp.name).slice(0, sp.max || 99);
         if (got.length) { this.plog(p, 'log.revealHand', { list: got.map((y) => y.name).join(', ') }); bonus += sp.n * got.length;
@@ -1671,6 +1677,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         if (x) { p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.tookCard', { c: atk.name, got: C(x) }); }
         this.shuffleDeck(p);
       }
+      if (fx.daydream && d && o.active === d && !this.effectsBlocked(d)) d.effects.daydream = { turn: this.turn + 1 }; // Daydream (Hypno SFA)
       if (fx.teamLockout) p.until.teamNoAttack = this.turn + 2; // Unleash Lightning: during your next turn, your Pokémon can't attack
       if (fx.confuseHeavy && d && o.active === d && !this.effectsBlocked(d)) { this.applyStatus(d, 'confused'); if (d.status.confused) d.status.confused = fx.confuseHeavy; } // Disorienting Flash: 8 counters instead of 3
       if (fx.statusIfPrizes && d && o.active === d && !this.effectsBlocked(d) && p.prizes.length === fx.statusIfPrizes.n) this.applyStatus(d, fx.statusIfPrizes.status); // Electrifying Chance (Togedemaru SCR)

@@ -1343,6 +1343,7 @@ export class Game {
         if (c.special === 'enriching') this.plog(p, 'log.t.drewN', { n: this.draw(p, 4) }); // Enriching Energy: attached from the hand, draw 4
         if (c.special === 'fullHeal' && m.conditions().length) { m.status = {}; this.log('log.cured', { m: m.name }, 'heal'); }
         if (this.modern && this.statusImmune(m) && m.conditions().length) { m.status = {}; this.log('log.cured', { m: m.name }, 'heal'); } // Bubbly Water Energy
+        if (this.modern && m.effects.daydream?.turn === this.turn) { this.plog(p, 'log.daydream', { m: m.name }); return true; } // Daydream: attaching from the hand to that Pokémon ends the turn
         if (c.special) this.learn('specialEnergy');
         else if (!m.card.attacks.some((x) => x.cost.includes(c.energyType))) this.learn('offType', { t: { $type: c.energyType }, m: m.name });
         break;
