@@ -237,7 +237,13 @@ export function installSwsh(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       if (fx.weaken && dActive) { d.effects.weaken = { n: fx.weaken, expires: this.turn + 1 }; this.log('log.weaken', { m: d.name, n: fx.weaken }, 'status'); }
       if (fx.statusIfPlayed && dActive && p.flags.played?.includes(fx.statusIfPlayed.name)) this.applyStatus(d, fx.statusIfPlayed.status);
       // Aqua Wash / Hydro Snipe: you may return Energy from the Defending Pokémon to its owner's hand.
-      if (fx.bounceDefEnergy && dActive && d.energy.length &&
+      // Cursed Edge: discard all Special Energy from all of the opponent's Pokémon.
+      if (fx.discardOppSpecialAll) for (const x of this.allMons(o)) {
+        if (x === d && !dActive) continue;
+        const sp = x.energy.filter((en) => en.special);
+        if (sp.length) { x.energy = x.energy.filter((en) => !sp.includes(en)); o.discard.push(...sp); this.log('log.discardedAll', { m: x.name, n: sp.length }, 'status'); }
+      }
+      if (fx.bounceDefEnergy && dActive && d.energy.length && (fx.bounceDefEnergy.stage == null || d.card.stage === fx.bounceDefEnergy.stage) &&
         (!fx.bounceDefEnergy.may || (await this.yesNo(p, 'prompt.q.bounceEnergy', { c: atk.name, m: d.name, n: fx.bounceDefEnergy.n }, `Put up to ${fx.bounceDefEnergy.n} Energy attached to ${d.name} into the opponent's hand?`, 1)))) {
         let n = 0;
         for (let k = 0; k < fx.bounceDefEnergy.n && d.energy.length; k++) {
