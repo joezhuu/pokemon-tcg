@@ -1796,6 +1796,13 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const n = fx.benchPerOppPrizes * this.prizesTaken(o);
         if (n) { await this.spread(a, o.bench.map((x) => [x, n])); this.log('log.benchSnipe', { n, list: o.bench.map((x) => x.name).join(', ') }, 'dmg'); }
       }
+      if (fx.bringDown) { // Inteleon (MEG): the Pok\u00e9mon in play with the least HP remaining (not this one) is Knocked Out
+        const pool = [...this.allMons(p), ...this.allMons(o)].filter((x) => x !== a && x.hpLeft > 0);
+        const low = pool.length ? Math.min(...pool.map((x) => x.hpLeft)) : 0;
+        const tied = pool.filter((x) => x.hpLeft === low);
+        const t = tied.length > 1 ? await this.pickMon(p, 'snipe', tied, 'prompt.q.bringDown', { c: atk.name }, 'Which Pok\u00e9mon with the least HP remaining is Knocked Out?', (x) => (this.allMons(o).includes(x) ? 10 + (x.card.prizes || 1) : -10)) : tied[0];
+        if (t && !(this.allMons(o).includes(t) && this.effectsBlocked(t))) { t.damage = Math.max(t.damage, t.maxHp); this.log('log.bringDown', { m: t.name }, 'dmg'); }
+      }
       if (fx.koIfDefBasic && d && o.active === d && d.card.stage === 0 && !this.effectsBlocked(d)) { d.damage = Math.max(d.damage, d.maxHp); this.log('log.axeBlast', { m: d.name }, 'dmg'); } // Axe Blast
       if (fx.koIfDefCondition && d && o.active === d && d.conditions().length && !this.effectsBlocked(d)) { d.damage = Math.max(d.damage, d.maxHp); this.log('log.abyssEye', { m: d.name }, 'dmg'); } // Abyss Eye
       if (fx.dittoTransform && this.allMons(p).includes(a) && p.deck.some((y) => y.kind === 'pokemon') &&
