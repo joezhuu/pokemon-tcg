@@ -2150,3 +2150,19 @@ body.es-dragging, body.es-dragging * { cursor: grabbing !important; user-select:
 .draw-slot { width: var(--dw); aspect-ratio: 1 / 1.396; visibility: hidden; }
 .draw-slot.shown { visibility: visible; }
 .draw-slot img { width: 100%; height: 100%; border-radius: 8px; box-shadow: 0 10px 28px rgba(0,0,0,.6); display: block; }
+
+/* Retreat: click the Energy to pay with */
+#you-active .en-row.pay-pick { z-index: 41; }
+#you-active .en-row.pay-pick > .ei, #you-active .en-row.pay-pick > .en-n { cursor: pointer; border-radius: 50%; box-shadow: 0 0 0 2px #fff, 0 0 10px 3px #3b82f6; animation: pay-pulse 1s ease-in-out infinite alternate; transition: opacity .2s, transform .2s; }
+@keyframes pay-pulse { to { box-shadow: 0 0 0 2px #fff, 0 0 16px 6px #3b82f6; } }
+#you-active .en-row.pay-full > .ei, #you-active .en-row.pay-full > .en-n { animation: none; box-shadow: none; cursor: default; }
+#tp-float .pay-slots { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+#tp-float .pay-slot { width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 2px dashed rgba(255,255,255,.55); background: transparent; display: grid; place-items: center; box-sizing: border-box; }
+#tp-float .pay-slot.full { border: 2px solid #fff; background: rgba(255,255,255,.1); }
+#tp-float button.pay-slot { cursor: pointer; }
+#tp-float button.pay-slot:hover { box-shadow: 0 0 0 2px #3b82f6; }
+#tp-float .pay-slot .ei { width: 28px; height: 28px; }
+#tp-float .pay-slot .ei i { width: 17px; height: 17px; }
+.pay-fly { position: fixed; z-index: 60; pointer-events: none; transform-origin: 0 0; }
+.pay-fly .ei { width: 100%; height: 100%; box-sizing: border-box; }
+.pay-fly .ei i { width: 62%; height: 62%; }

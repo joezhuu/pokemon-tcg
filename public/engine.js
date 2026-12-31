@@ -1292,9 +1292,14 @@ export class Game {
       case 'retreat': {
         const a = p.active;
         // Pay the retreat cost in Energy units (a Double Colorless Energy pays 2).
+        // act.pay: the Energy the player clicked on the board (uids). Without it (the AI), pick one at a time.
         const paid = [];
-        for (let units = 0, cost = this.retreatCost(p, a); units < cost && a.energy.length;) {
-          const en = a.energy.pop();
+        const cost = this.retreatCost(p, a);
+        const all = a.energy.reduce((s, en) => s + (en.provides || 1), 0) <= cost;
+        const pay = (act.pay || []).map((u) => a.energy.find((en) => en.uid === u)).filter(Boolean);
+        for (let units = 0; units < cost && a.energy.length;) {
+          const en = pay.length ? pay.shift() : all ? a.energy.at(-1) : await this.chooseEnergy(p, a, a.energy, 'prompt.q.retreatWhich', `Retreat ${a.name}: which Energy do you discard?`);
+          a.energy.splice(a.energy.indexOf(en), 1);
           paid.push(en);
           units += en.provides || 1;
         }

@@ -2328,11 +2328,144 @@ function pickRetreat() {
   if (!decision) return;
   const retreats = decision.actions.filter((x) => x.kind === 'retreat');
   const targets = retreats.map((x) => ({ id: String(x.target.id), mon: x.target }));
-  chooseOnTable({ title: 'ui.retreatTitle', text: 'ui.retreatText', params: {} }, { targets, max: 1, instant: true }).then((a) => {
+  chooseOnTable({ title: 'ui.retreatTitle', text: 'ui.retreatText', params: {} }, { targets, max: 1, instant: true }).then(async (a) => {
     const id = Array.isArray(a) ? a[0] : a;
     const act = retreats.find((x) => String(x.target.id) === String(id));
-    if (act) decision?.pick(act);
+    if (!act || !decision) return;
+    const mon = decision.p.active;
+    let cost = 0;
+    try { cost = game.retreatCost(decision.p, mon); } catch { /* pay nothing */ }
+    if (cost > 0 && mon.energy.length) {
+      const pay = await pickRetreatEnergy(mon, cost);
+      if (!pay || !decision) { if (decision) renderDecision(); return; } // cancelled
+      act.pay = pay;
+    }
+    await swapAnim(mon, act.target);
+    decision?.pick(act);
+    setTimeout(endSwapAnim, 60); // the engine redraws the board right after the pick
   });
+}
+// Retreat cost: the panel shows one empty circle per Energy to pay. Click an Energy on your Active Pokémon to move it
+// into a circle; click it in the circle to put it back. Confirm when full. Resolves with the uids, or null on Cancel.
+function pickRetreatEnergy(mon, cost) {
+  return new Promise((resolve) => {
+    const picked = [];
+    const paid = () => picked.reduce((s, c) => s + (c.provides || 1), 0);
+    const rest = () => mon.energy.filter((c) => !picked.includes(c));
+    document.getElementById('tp-float')?.remove();
+    const panel = document.createElement('div');
+    panel.id = 'tp-float';
+    panel.innerHTML = `<div class="tp-title">${esc(t('ui.retreatTitle'))}</div><p class="tp-text">${esc(t('ui.retreatPay', { m: mon.name }))}</p>
+      <div class="pay-slots"></div><p class="tp-count"></p>
+      <div class="tp-btns"><button data-tp-cancel>${esc(t('ui.cancel'))}</button><button class="primary" data-tp-ok disabled>${esc(t('ui.confirm'))}</button></div>`;
+    document.body.append(panel);
+    const slots = panel.querySelector('.pay-slots'), ok = panel.querySelector('[data-tp-ok]');
+    const row = () => document.querySelector('#you-active .en-row');
+    const place = () => {
+      const r = document.querySelector('#you-active .top-card')?.getBoundingClientRect();
+      const w = panel.offsetWidth, h = panel.offsetHeight;
+      let x = r ? r.right + 24 : (innerWidth - w) / 2;
+      const y = r ? r.top + r.height / 2 - h / 2 : (innerHeight - h) / 2;
+      if (x + w > innerWidth - 8) x = (innerWidth - w) / 2;
+      panel.style.left = `${Math.round(Math.max(8, x))}px`;
+      panel.style.top = `${Math.round(Math.min(Math.max(8, y), innerHeight - h - 8))}px`;
+    };
+    // An icon flies from one spot to another; the icon at the end shows when it lands.
+    const flyIcon = (type, from, toEl) => {
+      if (!from || !toEl) return;
+      const to = toEl.getBoundingClientRect();
+      const g = document.createElement('div');
+      g.className = 'pay-fly';
+      g.innerHTML = energyIcon(type);
+      Object.assign(g.style, { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px` });
+      document.body.append(g);
+      toEl.style.visibility = 'hidden';
+      g.animate([{ transform: 'none' }, { transform: `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width})` }],
+        { duration: 260, easing: 'ease-in-out', fill: 'forwards' }).finished.then(() => { toEl.style.visibility = ''; g.remove(); }).catch(() => g.remove());
+    };
+    const draw = () => {
+      // The Pokémon keeps only the Energy not yet moved to the circles.
+      const r = row();
+      if (r) {
+        r.innerHTML = enIcons(rest());
+        // No big-card preview while paying: it would cover this panel.
+        r.querySelectorAll('[data-hov]').forEach((x) => { x.dataset.pay = x.dataset.hov; x.removeAttribute('data-hov'); });
+        r.classList.add('pay-pick'); r.classList.toggle('pay-full', paid() >= cost);
+      }
+      inspect(null);
+      let html = '';
+      for (const c of picked) {
+        html += `<button class="pay-slot full" data-uid="${c.uid}" title="${esc(t('ui.retreatPutBack'))}">${energyIcon(c.energyType)}</button>`;
+        for (let k = 1; k < (c.provides || 1); k++) html += '<span class="pay-slot full"></span>'; // a Double Energy fills two
+      }
+      for (let k = paid(); k < cost; k++) html += '<span class="pay-slot"></span>';
+      slots.innerHTML = html;
+      ok.disabled = paid() < cost;
+      panel.querySelector('.tp-count').textContent = paid() < cost ? t('ui.retreatPayLeft', { n: cost - paid() }) : '';
+      place();
+    };
+    const done = (v) => {
+      window.removeEventListener('click', onClick, true);
+      window.removeEventListener('resize', place);
+      picked.length = 0;
+      const r = row();
+      if (r) { r.innerHTML = enIcons(v ? mon.energy.filter((c) => !v.includes(c.uid)) : mon.energy); r.classList.remove('pay-pick', 'pay-full'); }
+      panel.remove();
+      resolve(v);
+    };
+    const onClick = (e) => {
+      if (e.target.closest('[data-tp-cancel]')) { e.stopPropagation(); done(null); return; }
+      if (e.target.closest('[data-tp-ok]')) { e.stopPropagation(); if (paid() >= cost) done(picked.map((x) => x.uid)); return; }
+      const back = e.target.closest('#tp-float .pay-slot[data-uid]');
+      if (back) { // put it back on the Pokémon
+        e.stopPropagation();
+        const c = picked.find((x) => String(x.uid) === back.dataset.uid);
+        if (!c) return;
+        const from = back.querySelector('.ei')?.getBoundingClientRect();
+        picked.splice(picked.indexOf(c), 1);
+        draw();
+        const same = [...(row()?.children || [])].find((el) => mon.energy.find((x) => `u${x.uid}` === el.dataset.pay)?.energyType === c.energyType);
+        flyIcon(c.energyType, from, same);
+        return;
+      }
+      const el = e.target.closest('#you-active .en-row > .ei, #you-active .en-row > .en-n');
+      if (!el) return;
+      e.stopPropagation(); e.preventDefault();
+      if (paid() >= cost) return; // full: put one back first
+      const first = mon.energy.find((c) => `u${c.uid}` === el.dataset.pay);
+      if (!first) return;
+      // A count icon stands for every Energy of its type.
+      const c = el.classList.contains('en-n') ? rest().filter((x) => x.energyType === first.energyType).at(-1) : first;
+      if (!c || picked.includes(c)) return;
+      const from = (el.matches('.ei') ? el : el.querySelector('.ei'))?.getBoundingClientRect();
+      picked.push(c);
+      draw();
+      flyIcon(c.energyType, from, slots.querySelector(`[data-uid="${c.uid}"] .ei`));
+    };
+    window.addEventListener('click', onClick, true);
+    window.addEventListener('resize', place);
+    draw();
+  });
+}
+// Retreat: the Active and the new Active trade places (copies fly; the real board redraws under them).
+function swapAnim(from, to) {
+  const a = document.querySelector(`.mon[data-mon="${from.id}"] .top-card`), b = document.querySelector(`.mon[data-mon="${to.id}"] .top-card`);
+  if (!a || !b || matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+  const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+  const ga = a, gb = b;
+  [a, b].forEach((el) => { el.style.transformOrigin = '0 0'; el.style.zIndex = 40; });
+  const move = (g, r0, r1, dx) => swapAnims[swapAnims.push(g.animate([
+    { transform: 'none' },
+    { transform: `translate(${(r1.left - r0.left) / 2 + dx}px, ${(r1.top - r0.top) / 2}px) scale(${(1 + r1.width / r0.width) / 2})`, offset: 0.5 },
+    { transform: `translate(${r1.left - r0.left}px, ${r1.top - r0.top}px) scale(${r1.width / r0.width})` },
+  ], { duration: 420, easing: 'ease-in-out', fill: 'forwards' })) - 1].finished;
+  // They pass side by side, not through each other.
+  const side = Math.max(ra.width, rb.width) * 0.6;
+  return Promise.all([move(ga, ra, rb, -side), move(gb, rb, ra, side)]).catch(() => {});
+}
+const swapAnims = []; // held at the end spot until the board redraws, then let go
+function endSwapAnim() {
+  swapAnims.splice(0).forEach((x) => { const el = x.effect?.target; x.cancel(); if (el) { el.style.transformOrigin = ''; el.style.zIndex = ''; } });
 }
 document.addEventListener('click', (e) => {
   const el = e.target.closest('#you-active .mon[data-mon], #you-bench .mon[data-mon]');
