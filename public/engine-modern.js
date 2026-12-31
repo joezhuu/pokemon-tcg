@@ -674,6 +674,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'unitySquad': if (usable(mon) && p.active === mon && p.bench.some((x) => x.name.includes('Falinks')) && p.deck.some((x) => basicEnergy(x) && x.energyType === 'Fighting')) A('attach a Basic Fighting Energy from your deck to each of your Benched Falinks. Once per turn, only while Active.'); break; // Falinks (M7)
             case 'aerialDraw': if (usable(mon) && p.deck.length) A('draw a card. Once per turn.'); break; // Toucannon
             case 'buddyBoost': if (usable(mon) && p.hand.some((x) => basicEnergy(x) && (x.energyType === 'Fire' || x.energyType === 'Lightning'))) A('attach a Basic Fire and/or a Basic Lightning Energy from your hand to your Electivire and Magmortar. Once per turn.'); break; // Magmortar (DLR)
+            case 'torrentialWhirlpool': if (usable(mon) && p.bench.length) A("switch your Active Pok\u00e9mon with a Benched one; then the opponent's Active is switched out (they choose). Once per turn."); break; // Samurott (WHT)
             case 'slipperyOil': if (usable(mon) && o.active && o.bench.length) A("switch out the opponent's Active Pokémon to the Bench (they choose the new Active). Once per turn."); break; // Arboliva (DLR)
             case 'bigBonus': if (usable(mon) && p.deck.length && this.allMons(p).filter((x) => this.attacksOf(x).some((a) => a.name === 'Pay Day')).length >= 2) A('draw 2 cards (2 or more of your Pokémon have Pay Day). Once per turn.'); break; // Persian (M7)
         case 'waveSeeker': if (usable(mon) && p.active === mon && p.deck.some((x) => x.ttype === 'supporter')) A('take a Supporter card from your deck. Once per turn, only while Active.'); break; // Mega Lucario Z ex (M7)
@@ -1078,6 +1079,17 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           }
           break;
         }
+        case 'torrentialWhirlpool': { // Samurott (WHT): switch your Active, then the opponent switches theirs out
+          const mine = await this.pickMon(p, 'promote', p.bench, 'prompt.q.switchSelf', { c: power.name }, 'Switch your Active Pok\u00e9mon with which Benched Pok\u00e9mon?', (x) => x.energy.length * 10 + x.hpLeft / 10);
+          if (!mine) break;
+          this.swapActive(p, mine); this.plog(p, 'log.t.switched', { m: mine.name }); await this.becameActive(p);
+          const oo = this.opp(p), d = oo.active;
+          if (d && oo.bench.length) {
+            const t = await this.pickMon(oo, 'whirlwind', oo.bench, 'prompt.whirlwind.text', {}, 'Your Active Pok\u00e9mon is switched out: choose which Benched Pok\u00e9mon becomes Active.', (x) => x.hpLeft / 10);
+            if (t) { this.swapActive(oo, t); this.log('log.whirlwind', { m: d.name, to: t.name }); }
+          }
+          break;
+        }
         case 'slipperyOil': { // Arboliva: the opponent picks their new Active
           const oo = this.opp(p), d = oo.active;
           const t = await this.pickMon(oo, 'whirlwind', oo.bench, 'prompt.whirlwind.text', {}, 'Your Active Pokémon is switched out: choose which Benched Pokémon becomes Active.', (x) => x.hpLeft / 10);
@@ -1378,6 +1390,12 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           if (act) { this.plog(p, 'log.stunningLikeness', { c: C(top) }); await this.playTrainer(p, act); }
           p.flags.supporter = saved;
         }
+      }
+      if (fx.peekTopMayDiscard && p.deck.length) { // Brighten and Burn (Litwick, WHT)
+        const top = p.deck.at(-1);
+        this.plog(p, 'log.t.sawHand', { list: this.secret(p, top.name), c: atk.name });
+        const x = await this.pickCard(p, 'discard', [top], 'prompt.q.discardTop', { c: atk.name }, 'You may discard the top card of your deck.', { none: true, look: [top], ai: (y) => (y.kind === 'energy' ? 0 : -1) });
+        if (x) { p.discard.push(p.deck.pop()); this.plog(p, 'log.milledCard', { c: C(x) }); }
       }
       if (fx.cureSelf && a.conditions().length) { a.status = {}; this.log('log.cured', { m: a.name }, 'heal'); }
       if (fx.dmgEachOppEx) { // Severe Squall: damage to each of the opponent's Pokémon ex (no Weakness or Resistance)
@@ -1858,7 +1876,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         this.shuffleDeck(p);
       }
       if (fx.searchCombo) { // Traverse Time: up to N cards, any mix of PokAcmon of a type and Stadiums
-        const ok = (y) => (y.kind === 'pokemon' && y.type === fx.searchCombo.type) || (fx.searchCombo.stadium && y.ttype === 'stadium');
+        const ok = (y) => (y.kind === 'pokemon' && y.type === fx.searchCombo.type) || (fx.searchCombo.stadium && y.ttype === 'stadium') || (fx.searchCombo.energy && basicEnergy(y) && y.energyType === fx.searchCombo.type); // energy: Licking Catch (Heatmor, WHT)
         let n = 0;
         for (let k = 0; k < fx.searchCombo.n; k++) {
           const x = await this.pickCard(p, 'search', p.deck.filter(ok), 'prompt.q.searchAny', { c: atk.name }, 'Choose a card from your deck.', { of: fx.searchCombo.n, none: true, ai: (y) => (y.kind === 'pokemon' ? 2 + y.stage : 1) });

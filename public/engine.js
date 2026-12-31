@@ -960,7 +960,8 @@ export class Game {
       if (fx.fixedBase) base = fx.fixedBase;
       if (fx.timesPrizeTaken) base = fx.timesPrizeTaken * (foe ? this.prizesTaken(foe) : 0);
       if (fx.plusPrizeTaken) base += fx.plusPrizeTaken * (foe ? this.prizesTaken(foe) : 0);
-      if (fx.plusSelfEnergy) base += fx.plusSelfEnergy.n * a.energyTypes.filter((t) => isType(t, fx.plusSelfEnergy.type)).length;
+      if (fx.plusSelfEnergyAll) base += fx.plusSelfEnergyAll * a.energyTypes.length; // Energized Slash (Samurott, WHT)
+    if (fx.plusSelfEnergy) base += fx.plusSelfEnergy.n * a.energyTypes.filter((t) => isType(t, fx.plusSelfEnergy.type)).length;
       if (fx.timesNamedInPlay) base = fx.timesNamedInPlay.n * (me ? this.allMons(me).filter((x) => x.name.startsWith(fx.timesNamedInPlay.who)).length : 0);
       if (fx.bonusIfAttachedName && a.energy.some((en) => en.name === fx.bonusIfAttachedName.name)) base += fx.bonusIfAttachedName.n;
       if (fx.bonusIfDefEvolved && d.card.stage > 0) base += fx.bonusIfDefEvolved;
