@@ -2013,6 +2013,11 @@ export class Game {
     if (fx.cooldown) a.effects.cooldown = { atk: atk.name, expires: this.turn + 2 };
     if (fx.flipFail && !(await flip(atk.base ? O('plus', { n: atk.base }) : O('attackGoes'), O('miss')))) return fail();
 
+    if (fx.flipLure && o.bench.length && (await flip(O('lure'), O('nothing')))) { // Pull (Drifloon, MEP): heads, pull in a Benched Pok\u00e9mon
+      const t = await this.pickMon(p, 'lure', o.bench, 'prompt.lure.text', {}, "Choose one of the opponent's Benched Pok\u00e9mon to pull into the Active Spot.", (x) => -x.hpLeft);
+      this.swapActive(o, t);
+      this.log('log.lure', { m: t.name });
+    }
     if (fx.lure && o.bench.length) {
       const t = await this.pickMon(p, 'lure', o.bench, 'prompt.lure.text', {}, "Choose one of the opponent's Benched Pokémon to pull into the Active Spot.", (x) => -x.hpLeft);
       this.swapActive(o, t);
