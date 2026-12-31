@@ -802,6 +802,10 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
         this.shuffleDeck(p);
       }
       if (fx.shadowMist) { o.until.noSpecialStadium = this.turn + 1; this.plog(o, 'log.shadowMist', {}); }
+      if (fx.damagedBenchBoth) { // Super Sandstorm (Hippowdon, DRI): each Benched Pokémon with damage counters, both sides
+        const hits = [...p.bench, ...o.bench].filter((x) => x.damage > 0);
+        if (hits.length) { await this.spread(a, hits.map((x) => [x, fx.damagedBenchBoth])); this.log('log.benchSnipe', { n: fx.damagedBenchBoth, list: hits.map((x) => x.name).join(', ') }, 'dmg'); }
+      }
       if (fx.selfBenchAll && p.bench.length) {
         await this.spread(a, p.bench.map((x) => [x, fx.selfBenchAll]));
         this.log('log.benchSnipe', { n: fx.selfBenchAll, list: p.bench.map((x) => x.name).join(', ') }, 'dmg');
