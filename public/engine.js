@@ -239,6 +239,10 @@ export class Game {
       const q = this.ownerOf(m), n = q ? q.discard.filter((x) => x.name === 'Kofu').length : 0;
       if (n) own = own.map((a) => { const cost = [...a.cost]; for (let k = 0; k < n; k++) { const i = cost.lastIndexOf('Colorless'); if (i >= 0) cost.splice(i, 1); } return { ...a, cost }; });
     }
+    if (this.modern && own.some((a) => a.name === 'Gutsy Fight')) { // Overflowing Cheers (Hawlucha M7): Gutsy Fight costs 1 Colorless less (doesn't stack)
+      const q = this.ownerOf(m);
+      if (q && this.allMons(q).some((x) => x.card.powerKind === 'overflowingCheers' && this.powerOn(x))) own = own.map((a) => { if (a.name !== 'Gutsy Fight') return a; const cost = [...a.cost], i = cost.lastIndexOf('Colorless'); if (i >= 0) cost.splice(i, 1); return { ...a, cost }; });
+    }
     if (this.modern && m.card.tera && this.stadiumIs('nighttimeMine')) own = own.map((a) => ({ ...a, cost: [...a.cost, 'Colorless'] })); // Nighttime Mine
     if (this.modern && m.card.powerKind === 'hustlePlay' && this.powerOn(m)) { // Hustle Play (Incineroar ex): 1 Colorless less per opponent's Benched Pokémon
       const q = this.ownerOf(m), n = q ? this.opp(q).bench.length : 0;
@@ -1030,6 +1034,7 @@ export class Game {
       if (fx.timesToolsAll && me) base = fx.timesToolsAll * this.allMons(me).reduce((t, x) => t + x.tools.length, 0); // Gadget Show
       if (fx.bonusIfDiscardEnergyCount && me && me.discard.filter((x) => x.kind === 'energy' && !x.special && x.energyType === fx.bonusIfDiscardEnergyCount.type).length >= fx.bonusIfDiscardEnergyCount.min) base += fx.bonusIfDiscardEnergyCount.n; // Incendiary Pillar
       if (fx.failIfDefNotStatus && !d.status[fx.failIfDefNotStatus]) base = 0; // Roasting Burn: nothing unless the Active is Burned
+      if (fx.failIfNoStadium && !this.stadium) base = 0; // Big Sway
       if (fx.failIfDefUndamaged && !d.damage) base = 0; // Bared Fangs: nothing against an undamaged Active
       if (fx.bonusIfExtraEnergyN && a.energyTypes.length >= atk.cost.length + fx.bonusIfExtraEnergyN.extra) base += fx.bonusIfExtraEnergyN.n; // Power Press
       if (fx.timesBenchTypeCounters && me) base = fx.timesBenchTypeCounters.n * me.bench.filter((x) => x.card.type === fx.timesBenchTypeCounters.type).reduce((t, x) => t + x.counters, 0); // Vengeful Cannon

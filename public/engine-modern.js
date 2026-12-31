@@ -668,6 +668,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'runErrand': if (usable(mon) && !p.flags.runErrand && p.active === mon && p.deck.length) A('draw 2 cards. Once per turn, only while Active (only 1 Run Errand each turn).'); break;
             case 'deepSeaDraw': if (usable(mon) && p.deck.length) A('draw a card, then you may put a card from your hand on the bottom of your deck. Once per turn.'); break;
             case 'torrentialHeart': if (usable(mon) && p.active === mon && mon.hpLeft > 50 && !mon.effects.boost) A('put 5 damage counters on this Pokémon: its attacks do 120 more damage to the Active Pokémon this turn. Once per turn.'); break; // Feraligatr (offered only while Active)
+            case 'unitySquad': if (usable(mon) && p.active === mon && p.bench.some((x) => x.name.includes('Falinks')) && p.deck.some((x) => basicEnergy(x) && x.energyType === 'Fighting')) A('attach a Basic Fighting Energy from your deck to each of your Benched Falinks. Once per turn, only while Active.'); break; // Falinks (M7)
             case 'aerialDraw': if (usable(mon) && p.deck.length) A('draw a card. Once per turn.'); break; // Toucannon
             case 'callABuddy': if (usable(mon) && !p.hand.length && p.deck.some((x) => x.ttype === 'supporter')) A('take a Supporter card from your deck (your hand is empty). Once per turn.'); break; // Silvally
             case 'washOut': if (p.active && p.bench.some((x) => x.energy.some((en) => en.energyType === 'Water'))) A('move a Water Energy from one of your Benched Pokémon to your Active Pokémon. As often as you like.'); break; // Dewgong
@@ -1013,6 +1014,9 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           break;
         }
         case 'oceanicGain': await this.heal(m, 50); break;
+        case 'unitySquad': // Falinks: a Basic Fighting Energy from the deck onto each Benched Falinks
+          for (const t of p.bench.filter((x) => x.name.includes('Falinks'))) { const en = p.deck.find((x) => basicEnergy(x) && x.energyType === 'Fighting'); if (!en) break; await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: en }); t.energy.push(this.searchDeck(p, en)); this.plog(p, 'log.energy', { c: C(en), m: t.name }); }
+          shuffle(p.deck); break;
         case 'aerialDraw': this.plog(p, 'log.t.drewN', { n: this.draw(p, 1) }); break;
         case 'callABuddy': {
           const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.ttype === 'supporter'), 'prompt.q.searchAny', { c: power.name }, 'Choose a Supporter card from your deck.', { ai: () => 1 });
