@@ -372,6 +372,14 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         p.deck.unshift(...top);
         return true;
       }
+      if (k === 'obligingHeal') { // Indeedee (SSP): heal 30 from the Active and cure its Special Conditions
+        const a = p.active;
+        if (a && (a.damage || Object.keys(a.status || {}).length) && (await this.yesNo(p, 'prompt.q.obligingHeal', { c: m.card.power.name }, `${m.card.power.name}: heal 30 damage from your Active Pokémon and cure its Special Conditions?`, 1))) {
+          this.plog(p, 'log.ability', { m: m.name, pw: m.card.power.name });
+          a.status = {}; await this.heal(a, 30);
+        }
+        return true;
+      }
       if (k === 'flyingEntry') {
         const pool = [...o.bench], picked = [];
         for (let i = 0; i < 2 && pool.length; i++) {

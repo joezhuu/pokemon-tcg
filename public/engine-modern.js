@@ -661,7 +661,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'bondedJourney': if (usable(mon) && p.deck.some((x) => x.name === "Ethan's Adventure")) A("take an Ethan's Adventure card from your deck. Once per turn."); break;
             case 'lookForPrey': if (usable(mon) && o.hand.length && o.bench.length < this.benchMax(o)) A("look at the opponent's hand and put a Basic PokAcmon with 70 HP or less from it onto their Bench. Once per turn."); break;
             case 'distortedFuture': if (usable(mon) && p.active === mon) A('the opponent shuffles their hand into their deck and draws 3 cards. Once per turn, only while Active.'); break;
-            case 'ancientWing': if (usable(mon) && p.active === mon && this.allMons(o).some((x) => x.stack.length > 1 && !this.abilityImmune(x))) A("devolve one of the opponent's evolved PokAcmon: its top Evolution card goes to their hand. Once per turn, only while Active."); break;
+            case 'beckoningTail': if (usable(mon) && p.hand.some((x) => x.name === 'Chill Teaser Toy') && o.bench.some((b) => !this.poncho(b))) A("discard a Chill Teaser Toy from your hand to switch in one of the opponent's Benched Pokémon to the Active Spot. Once per turn."); break;
+        case 'ancientWing': if (usable(mon) && p.active === mon && this.allMons(o).some((x) => x.stack.length > 1 && !this.abilityImmune(x))) A("devolve one of the opponent's evolved PokAcmon: its top Evolution card goes to their hand. Once per turn, only while Active."); break;
             case 'healingLeaves': if (usable(mon) && p.active?.damage) A(`heal 20 damage from your Active ${p.active.name}. Once per turn.`); break;
             case 'mammothHauler': if (usable(mon) && p.deck.some((x) => x.kind === 'pokemon')) A('search your deck for a Pokémon and put it into your hand. Once per turn.'); break;
             case 'confectionaryGift': if (usable(mon) && this.allMons(p).some((x) => x.damage)) A('heal 30 damage from 1 of your Pokémon. Once per turn.'); break;
@@ -1031,6 +1032,13 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           break;
         }
         case 'distortedFuture': this.shuffleHandIn(o); this.plog(o, 'log.t.newHand', { n: this.draw(o, 3) }); break;
+        case 'beckoningTail': { // Meowstic (SSP): discard a Chill Teaser Toy, then gust
+          const toy = p.hand.find((x) => x.name === 'Chill Teaser Toy'); if (!toy) break;
+          p.discard.push(this.takeFromHand(p, toy));
+          const t = await this.pickMon(p, 'snipe', o.bench.filter((b) => !this.poncho(b)), 'prompt.q.beckoningTail', { c: power.name }, "Switch in which of the opponent's Benched Pokémon?", (x) => (x.hpLeft <= 100 ? 50 : 0) + (x.card.prizes || 1) * 10 - x.hpLeft / 10);
+          if (t) { this.swapActive(o, t); this.plog(o, 'log.t.switched', { m: o.active.name }); }
+          break;
+        }
         case 'ancientWing': {
           const t = await this.pickMon(p, 'snipe', this.allMons(o).filter((x) => x.stack.length > 1 && !this.abilityImmune(x)), 'prompt.q.devolveWhich', { c: power.name }, "Devolve which of the opponent's PokAcmon?", (x) => x.card.stage * 10 + (x.card.prizes || 1) * 5);
           if (t) { const top = t.stack.pop(); o.hand.push(top); t.status = {}; this.log('log.devolved', { m: top.name, to: t.name }, 'status'); }
@@ -2056,6 +2064,10 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.koOppHpLE) for (const x of this.allMons(o).filter((y) => y.hpLeft <= fx.koOppHpLE && !this.effectsBlocked(y))) { x.damage = Math.max(x.damage, x.maxHp); this.log('log.terminalPeriod', { m: x.name }, 'dmg'); } // Soul Destroyer
       if (fx.shuffleAllEnergySelf && this.allMons(p).includes(a) && a.energy.length) { const n = a.energy.length; p.deck.push(...a.energy.splice(0)); this.shuffleDeck(p); this.plog(p, 'log.t.shuffledBack', { c: atk.name, n }); } // Sonic Ripper
       if (fx.koExtraPrize && d && d.damage >= d.maxHp) d.extraPrize = fx.koExtraPrize; // Mysterious Signal: KO'd by this attack's damage
+      if (fx.devolveOppOne) { // Mystical Eyes (Espathra SSP): devolve 1 of the opponent's evolved Pokémon
+        const t = await this.pickMon(p, 'snipe', this.allMons(o).filter((y) => y.stack.length > 1 && !this.effectsBlocked(y)), 'prompt.q.devolveWhich', { c: atk.name }, "Devolve which of the opponent's Pokémon?", (x) => x.card.stage * 10 + (x.card.prizes || 1) * 5);
+        if (t) { const top = t.stack.pop(); o.hand.push(top); t.status = {}; this.log('log.devolved', { m: top.name, to: t.name }, 'status'); }
+      }
       if (fx.devolveOppAll) for (const x of this.allMons(o).filter((y) => y.stack.length > 1 && !this.effectsBlocked(y))) { // Miraculous Shine
         const top = x.stack.pop(); x.status = {};
         if (fx.devolveOppAll === 'deck') { o.deck.push(top); this.log('log.devolvedDeck', { m: top.name, to: x.name }, 'status'); } else { o.hand.push(top); this.log('log.devolved', { m: top.name, to: x.name }, 'status'); }
