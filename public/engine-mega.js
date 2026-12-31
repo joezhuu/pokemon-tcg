@@ -78,7 +78,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
     },
     statusImmune(m) {
       return this.modern && ((this.stadiumIs('festivalGrounds') && m.energy.length) || // Festival Grounds
-        m.card.fossil || (tool(m, 'ancientBooster') && tagged(m.card, 'Ancient')) || // Antique Fossils
+        m.card.fossil || (tool(m, 'ancientBooster') && tagged(m.card, 'Ancient')) || (m.card.powerKind === 'saltyBody' && this.powerOn(m)) || // Antique Fossils; Salty Body (Garganacl ex SCR)
         (m.card.type === 'Water' && m.energy.some((en) => en.special === 'bubblyWater'))); // Bubbly Water Energy
     },
 

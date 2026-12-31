@@ -2057,6 +2057,12 @@ export class Game {
       this.swapActive(o, t);
       this.log('log.lure', { m: t.name });
     }
+    if (fx.whirlwindFirst) { // Goad 'n' Grab (Grimmsnarl SCR): the opponent picks the new Active, which takes the damage; no Bench, no damage
+      if (!o.bench.length || this.effectsBlocked(o.active)) return fail();
+      const old = o.active, t = await this.pickMon(o, 'whirlwind', o.bench, 'prompt.whirlwind.text', {}, 'Your Active Pokémon is blown away: choose which Benched Pokémon becomes Active.', (x) => x.hpLeft / 10);
+      this.swapActive(o, t);
+      this.log('log.whirlwind', { m: old.name, to: t.name });
+    }
 
     const d = o.active;
     let base = this.baseRange(a, d, atk)[0];
