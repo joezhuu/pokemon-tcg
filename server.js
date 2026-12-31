@@ -322,7 +322,7 @@ const server = createServer(async (req, res) => {
         COALESCE(o.status, c.status) AS status, c.review_note,
         COALESCE(c.rules, o.rules) AS rules, COALESCE(c.code, o.code) AS code
       ${from}
-      ORDER BY c.lang, c.set_code, CAST(c.number AS INTEGER), c.id LIMIT ${PAGE} OFFSET ?`).all(q, set, set, offset);
+      ORDER BY c.lang, c.set_date IS NULL, c.set_date DESC, c.set_code, CAST(c.number AS INTEGER), c.id LIMIT ${PAGE} OFFSET ?`).all(q, set, set, offset);
     const total = db.prepare(`SELECT COUNT(*) AS n ${from}`).get(q, set, set).n;
     const cards = rows.map((r) => ({ ...r, pic: r.local_img || r.img, rules: isAdmin ? r.rules : undefined, code: isAdmin && r.code ? JSON.parse(r.code) : undefined }));
     return send(res, 200, { cards, total, offset, next: offset + rows.length < total ? offset + rows.length : null });

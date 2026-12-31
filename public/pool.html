@@ -132,6 +132,8 @@ const stdSel = document.getElementById('std');
     // Cards come in pages. The first page replaces the grid; when the end of the grid scrolls into view,
     // the next page is added. `run` drops a page that arrives after the search changed.
     let next = null, busy = false, run = 0, params = '';
+    // A reload starts at the top (the newest set), not where the last visit was scrolled to.
+    history.scrollRestoration = 'manual';
     async function load() {
       const q = document.getElementById('q').value.trim();
       params = 'q=' + encodeURIComponent(q) + '&set=' + encodeURIComponent(setSel.value)
