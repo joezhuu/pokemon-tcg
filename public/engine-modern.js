@@ -1582,6 +1582,20 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const t = await this.pickMon(p, 'snipe', o.bench, 'prompt.q.shuffleOpp', { c: atk.name }, "Shuffle which of the opponent's Benched Pokémon into their deck?", (x) => (x.card.prizes || 1) * 10 + x.energy.length * 5 + x.card.stage * 3);
         if (t) { o.deck.push(...this.removeFromPlay(o, t)); this.shuffleDeck(o); this.plog(o, 'log.shuffledIn', { m: t.name }); }
       }
+      if (fx.selfNamesDamage) { // Everyone Explode Now: damage to each of your Pokémon with these names
+        const hits = this.allMons(p).filter((x) => fx.selfNamesDamage.names.includes(x.name));
+        if (hits.length) { await this.spread(a, hits.map((x) => [x, fx.selfNamesDamage.n])); this.log('log.counters', { n: fx.selfNamesDamage.n / 10, list: names(hits) }, 'dmg'); }
+      }
+      if (fx.colorfulConfection) { // Colorful Confection (Alcremie SCR): Pokémon of the types of this Pokémon's Basic Energy
+        const types = new Set(a.energy.filter((en) => basicEnergy(en)).map((en) => en.energyType));
+        let n = 0;
+        for (let k = 0; k < fx.colorfulConfection && types.size; k++) {
+          const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'pokemon' && types.has(y.type)), 'prompt.q.searchPokemon', { c: atk.name }, 'Choose a Pokémon from your deck.', { of: fx.colorfulConfection, none: k > 0, unique: false, ai: (y) => y.stage + 1 });
+          if (!x) break;
+          p.hand.push(this.searchDeck(p, x)); n++;
+        }
+        this.shuffleDeck(p); this.plog(p, 'log.pokemonFound', { c: atk.name, n });
+      }
       if (fx.pokemonFromDiscard) { // Recovery Net: up to N Pokémon from the discard pile into the hand
         let n = 0;
         for (let k = 0; k < fx.pokemonFromDiscard; k++) {

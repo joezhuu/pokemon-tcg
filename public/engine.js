@@ -970,6 +970,7 @@ export class Game {
       if (fx.plusPrizeTaken) base += fx.plusPrizeTaken * (foe ? this.prizesTaken(foe) : 0);
       if (fx.plusSelfEnergyAll) base += fx.plusSelfEnergyAll * a.energyTypes.length; // Energized Slash (Samurott, WHT)
     if (fx.plusSelfEnergy) base += fx.plusSelfEnergy.n * a.energyTypes.filter((t) => isType(t, fx.plusSelfEnergy.type)).length;
+      if (fx.timesNamesInPlay) base = fx.timesNamesInPlay.n * (me ? this.allMons(me).filter((x) => fx.timesNamesInPlay.names.includes(x.name)).length : 0); // Everyone Explode Now (Drifblim SCR)
       if (fx.timesNamedInPlay) base = fx.timesNamedInPlay.n * (me ? this.allMons(me).filter((x) => x.name.startsWith(fx.timesNamedInPlay.who)).length : 0);
       if (fx.bonusIfAttachedName && a.energy.some((en) => en.name === fx.bonusIfAttachedName.name)) base += fx.bonusIfAttachedName.n;
       if (fx.bonusIfDefEvolved && d.card.stage > 0) base += fx.bonusIfDefEvolved;
@@ -2012,15 +2013,18 @@ export class Game {
     if (fx.flipMetronome && !(await flip(O('copy'), O('miss')))) return fail();
     // Metronome: copy one of the Defending Pokémon's attacks, without its Energy cost or other requirements.
     // Cross Fusion Strike: the same with the attacks of your own Benched Fusion Strike Pokémon.
-    if (fx.metronome || fx.flipMetronome || fx.copyBenchTag || fx.copyBenchPrefix || fx.copyLastAttack || fx.copyOppDeckTop) {
+    if (fx.metronome || fx.flipMetronome || fx.copyBenchTag || fx.copyBenchPrefix || fx.copyLastAttack || fx.copyOppDeckTop || fx.copyOwnTop) {
+      // Seek Inspiration (Slowking SCR): discard the top card of your deck; a Pokémon without a Rule Box lends one of its attacks.
+      const ownTop = fx.copyOwnTop ? p.deck.pop() : null;
+      if (ownTop) { p.discard.push(ownTop); this.plog(p, 'log.milledCard', { c: C(ownTop) }); }
       if (fx.metronomeMegaOnly && !o.active?.card.tags?.includes('Mega')) return fail(); // Skill Control: only against a Mega Evolution ex
       const last = o.until.lastAtk; // Copycat: the attack the opponent's Pokémon used during their last turn (not a GX attack)
       const copied = last && last.turn === this.turn - 1 && !last.gx ? (last.atk ? [last.atk] : CARDS[last.id]?.attacks.filter((x) => x.name === last.name) || []) : [];
       // Haughty Order: the attacks of the PokAcmon among the top 10 cards of the opponent's deck (then those cards are shuffled back).
       const topMons = fx.copyOppDeckTop ? o.deck.slice(-fx.copyOppDeckTop).filter((x) => x.kind === 'pokemon') : [];
       if (fx.copyOppDeckTop) { this.plog(o, 'log.t.sawHand', { list: o.deck.slice(-fx.copyOppDeckTop).map((x) => x.name).join(', '), c: atk.name }); this.shuffleDeck(o); }
-      const list = (fx.copyOppDeckTop ? topMons.flatMap((x) => x.attacks || []) : fx.copyLastAttack ? copied : fx.copyBenchTag ? p.bench.filter((x) => x.card.tags?.includes(fx.copyBenchTag)).flatMap((x) => this.attacksOf(x)) : fx.copyBenchPrefix ? p.bench.filter((x) => x.name.startsWith(fx.copyBenchPrefix)).flatMap((x) => this.attacksOf(x)) : this.attacksOf(o.active))
-        .filter((x) => !x.fx.metronome && !x.fx.flipMetronome && !x.fx.copyBenchTag && !x.fx.copyBenchPrefix && !x.fx.copyLastAttack && !x.fx.gx);
+      const list = (fx.copyOwnTop ? (ownTop?.kind === 'pokemon' && !ownTop.ruleBox ? ownTop.attacks || [] : []) : fx.copyOppDeckTop ? topMons.flatMap((x) => x.attacks || []) : fx.copyLastAttack ? copied : fx.copyBenchTag ? p.bench.filter((x) => x.card.tags?.includes(fx.copyBenchTag)).flatMap((x) => this.attacksOf(x)) : fx.copyBenchPrefix ? p.bench.filter((x) => x.name.startsWith(fx.copyBenchPrefix)).flatMap((x) => this.attacksOf(x)) : this.attacksOf(o.active))
+        .filter((x) => !x.fx.metronome && !x.fx.flipMetronome && !x.fx.copyOwnTop && !x.fx.copyBenchTag && !x.fx.copyBenchPrefix && !x.fx.copyLastAttack && !x.fx.gx);
       if (!list.length) return fail();
       const id = await this.pick(p, 'metronome', 'prompt.gen.title', 'prompt.q.metronome',
         list.map((x, k) => ({ id: String(k), label: { key: 'opt.attack', params: { name: x.name, d: x.damage || '—' } }, en: `${x.name}: ${x.damage || 'no'} damage. ${x.text}`, ai: x.base })),
