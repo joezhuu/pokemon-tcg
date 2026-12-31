@@ -21,6 +21,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       if (q) n += 20 * this.allMons(q).filter((x) => x.card.powerKind === 'regalCheer' && this.powerOn(x)).length; // Regal Cheer (Serperior ex)
       if (q && a.name.startsWith("Cynthia's")) n += 30 * this.allMons(q).filter((x) => x.card.powerKind === 'cheerOnToGlory' && this.powerOn(x)).length; // Cheer On to Glory
       if (a.card.type === 'Fighting' && q) n += 30 * this.allMons(q).filter((x) => x.card.powerKind === 'powerfulASalt' && this.powerOn(x)).length; // Powerful a-Salt
+      if (q && a.card.powerKind === 'synchroPulse' && this.powerOn(a) && q.hand.length === this.opp(q).hand.length) n += 80; // Synchro Pulse (Ampharos, MEP)
       if (a.name.startsWith("Hop's") && this.stadiumIs('postwick')) n += 30; // Postwick
       if (q && tagged(a.card, 'Future') && a.name !== 'Iron Crown ex') n += 20 * this.allMons(q).filter((x) => x.card.powerKind === 'cobaltCommand' && this.powerOn(x)).length; // Cobalt Command
       if (a.name.startsWith("Hop's") && tool(a, 'hopsChoiceBand')) n += 30; // Hop's Choice Band
