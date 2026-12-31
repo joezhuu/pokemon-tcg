@@ -1344,10 +1344,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         }
       }
       if (fx.discardHandEnergyBonus) { // Shooting Moons: up to N Energy cards from the hand, more damage each
-        const have = p.hand.filter((y) => y.kind === 'energy');
+        const eok = (y) => (fx.discardHandEnergyBonus.basic ? basicEnergy(y) : y.kind === 'energy'); // Make It Rain: Basic Energy only
+        const have = p.hand.filter(eok);
         const n = await this.pickNumber(p, 'drawN', Math.min(fx.discardHandEnergyBonus.max, have.length), 'prompt.q.discardHandEnergyHowMany', { c: atk.name, n: fx.discardHandEnergyBonus.n }, `How many Energy cards do you discard from your hand (+${fx.discardHandEnergyBonus.n} each)?`, (k) => k);
         for (let k = 0; k < n; k++) {
-          const y = await this.pickCard(p, 'discard', p.hand.filter((z) => z.kind === 'energy'), 'prompt.q.discard1', { c: atk.name }, 'Choose an Energy card to discard.', { unique: false, ai: () => 1 });
+          const y = await this.pickCard(p, 'discard', p.hand.filter(eok), 'prompt.q.discard1', { c: atk.name }, 'Choose an Energy card to discard.', { unique: false, ai: () => 1 });
           if (!y) break;
           p.discard.push(this.takeFromHand(p, y));
           bonus += fx.discardHandEnergyBonus.n;
@@ -1361,6 +1362,10 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           if (!h) continue;
           if (m === o.active) bonus += fx.flipEachOpp; else this.flipEachHits.push(m);
         }
+      }
+      if (fx.frenziedGouging) { // Frenzied Gouging: Knock Out the opponent's Active; if it is Knocked Out, 200 damage to itself
+        const d = this.opp(p).active;
+        if (d && !this.effectsBlocked(d)) { d.damage = Math.max(d.damage, d.maxHp); this.log('log.hydraBreath', { m: d.name }, 'dmg'); if (p.active) p.active.damage += fx.frenziedGouging; }
       }
       if (fx.discardHandEnergyOrFail) { // Infernal Slash: discard N basic Energy of the type from the hand, or the attack does nothing
         const { type, n } = fx.discardHandEnergyOrFail;

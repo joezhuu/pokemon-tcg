@@ -104,7 +104,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
         case 'illuminate': if (usable(mon) && deck((x) => x.kind === 'pokemon' && x.type === 'Grass')) A('take a Grass Pokémon from your deck. Once per turn.'); break;
         case 'magneticCircuit': if (hand((x) => x.kind === 'energy' && x.energyType === 'Lightning')) A('attach a Lightning Energy from your hand to one of your Pokémon. As often as you like.'); break;
         case 'roastReveal': if (usable(mon) && hand((x) => x.kind === 'energy' && x.energyType === 'Fire') && p.deck.length) A('discard a Fire Energy from your hand to draw 3 cards. Once per turn.'); break;
-        case 'slushRush': if (usable(mon) && p.deck.length) A('draw a card. Once per turn.'); break;
+        case 'slushRush': if (usable(mon) && p.deck.length) A(mon.card.power?.coinBonus && mon === p.active ? 'draw 2 cards (it is Active). Once per turn.' : 'draw a card. Once per turn.'); break;
         case 'weedOut': if (usable(mon) && p.bench.length > 3) A(`keep 3 of your Benched Pokémon and discard the other ${p.bench.length - 3}. Once per turn.`); break;
         case 'precognitiveAura': if (usable(mon) && p.deck.length && this.allMons(p).some((x) => x.name === 'Garchomp')) A('take any card from your deck (you have Garchomp in play). Once per turn.'); break;
         case 'darkInvitation': if (usable(mon) && o.bench.length < this.benchMax(o) && o.hand.length) A("look at the opponent's hand: put a Basic Pokémon from it onto their Bench with 3 damage counters. Once per turn."); break;
@@ -142,7 +142,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
           if (d) { p.discard.push(this.takeFromHand(p, d)); this.plog(p, 'log.t.drewN', { n: this.draw(p, 3) }); }
           break;
         }
-        case 'slushRush': this.plog(p, 'log.t.drewN', { n: this.draw(p, 1) }); break;
+        case 'slushRush': this.plog(p, 'log.t.drewN', { n: this.draw(p, m.card.power?.coinBonus && m === p.active ? 2 : 1) }); break; // Coin Bonus: 1 more while Active
         case 'weedOut': {
           const keep = [];
           for (let k = 0; k < 3; k++) {
