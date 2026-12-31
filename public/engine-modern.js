@@ -86,6 +86,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (this.stadiumIs('neutralizationZone') && !d.card.ruleBox && (a?.card.tags?.includes('ex') || a?.card.tags?.includes('V'))) { dmg = 0; notes.push('shield'); } // Neutralization Zone
       { const cq = this.ownerOf(d); const cp = cq?.codeProtect; // C.O.D.E.: Protect (Miraidon SSP): no damage to Future Pokémon from Pokémon ex while that Miraidon stays Active
         if (cp && cp.turn === this.turn && cq.active === cp.mon && d.card.tags?.includes('Future') && a?.card.tags?.includes('ex') && this.ownerOf(a) !== cq) { dmg = 0; notes.push('shield'); } }
+      { const cq = this.ownerOf(d), mons = cq ? this.allMons(cq) : []; // Curly Wall (Bouffalant SCR): with another Bouffalant in play, Basic Colorless Pokémon take 60 less (doesn't stack)
+        if (d.card.stage === 0 && d.card.type === 'Colorless' && a && this.ownerOf(a) !== cq && mons.some((x) => x.card.powerKind === 'curlyWall' && this.powerOn(x) && mons.some((y) => y !== x && y.name === 'Bouffalant'))) { dmg -= 60; notes.push('reduce'); } }
       if (d.card.powerKind === 'imperviousShell' && this.powerOn(d) && dmg >= 200 && a && this.ownerOf(a) !== this.ownerOf(d)) { dmg = 0; notes.push('shield'); } // Impervious Shell (Drednaw SCR)
       if (d.card.powerKind === 'safeguard' && this.powerOn(d) && a?.card.tags?.includes('ex')) { dmg = 0; notes.push('shield'); } // Safeguard (Sylveon PRE)
       if (d.card.powerKind === 'megaProtector' && this.powerOn(d) && a?.card.tags?.includes('Mega') && this.ownerOf(a) !== this.ownerOf(d)) { dmg = 0; notes.push('shield'); } // Mega Protector (Sigilyph ex)
