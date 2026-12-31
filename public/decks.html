@@ -151,6 +151,12 @@
     body > header, header { position: static; top: auto; left: auto; right: auto; z-index: auto; height: auto; min-height: 0; padding: 14px 20px; display: flex; align-items: center; gap: 20px; }
     .ftabs .dtab { font-size: 15px; letter-spacing: 0; padding: 9px 16px; line-height: 1.2; height: auto; min-height: 0; width: auto; border-radius: 10px; }
     .ftabs { margin: 6px 0 14px; }
+    /* Export notice: middle of the screen, fades out by itself. */
+    #toast { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.96); z-index: 60; max-width: min(560px, 90vw);
+      padding: 16px 24px; border-radius: 14px; background: #2f6fe0; color: #fff; font-weight: 800; font-size: 17px; text-align: center;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, .5); opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease; }
+    #toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    #toast.bad { background: #c41e28; }
   </style>
 </head>
 <body>
@@ -325,23 +331,31 @@
       deckView.open(key, { builtin, name: builtin ? (builtins.find((b) => b.key === key) || {}).name : '' });
     }
     // ---------------- export: the 60 cards as text for Limitless TCG or Pokémon TCG Live
+    // Export copies the list straight to the clipboard and says so in the middle of the screen (no window).
     async function openExport(key) {
-      const r = await fetch('/api/decks/export/' + key);
-      if (!r.ok) return openModal('<h2>Export</h2><p>Could not read this deck.</p><div class="row"><button id="x-close">Close</button></div>', () => { document.getElementById('x-close').onclick = closeModal; });
+      const r = await fetch('/api/decks/export/' + key).catch(() => null);
+      if (!r?.ok) return toast('Could not read this deck.', true);
       const d = await r.json();
-      openModal(`<h2>Export: ${esc(d.name)}</h2>
-        <p>Copy this list into Limitless TCG or Pokémon TCG Live (Import).</p>
-        <textarea id="x-text" rows="22" readonly>${esc(d.text)}</textarea>
-        <div class="row"><button id="x-close">Close</button><button class="primary" id="x-copy">Copy</button></div>`, () => {
-        const ta = document.getElementById('x-text'), copy = document.getElementById('x-copy');
-        ta.focus(); ta.select();
-        document.getElementById('x-close').onclick = closeModal;
-        copy.onclick = async () => {
-          try { await navigator.clipboard.writeText(d.text); } catch { ta.select(); document.execCommand('copy'); }
-          copy.textContent = 'Copied';
-          setTimeout(() => { copy.textContent = 'Copy'; }, 1500);
-        };
-      });
+      let ok = true;
+      try { await navigator.clipboard.writeText(d.text); } catch {
+        // Older browsers, or the page not focused: copy from a hidden text box.
+        const ta = Object.assign(document.createElement('textarea'), { value: d.text });
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0';
+        document.body.appendChild(ta); ta.select();
+        try { ok = document.execCommand('copy'); } catch { ok = false; }
+        ta.remove();
+      }
+      toast(ok ? `${d.name} copied. Paste it into Limitless TCG or Pokémon TCG Live.` : 'Could not copy to the clipboard.', !ok);
+    }
+    let toastTimer = 0;
+    function toast(text, bad = false) {
+      let el = document.getElementById('toast');
+      if (!el) { el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+      el.textContent = text;
+      el.classList.toggle('bad', bad);
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
     }
 
     // ---------------- right-click menu: Edit, Delete
