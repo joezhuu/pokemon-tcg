@@ -81,6 +81,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (this.stadiumIs('fullMetalLab') && d.card.type === 'Metal' && a && this.ownerOf(a) !== this.ownerOf(d)) { dmg -= 30; notes.push('reduce'); } // Full Metal Lab
       if (d.effects.screech?.turn === this.turn && dmg > 0) dmg += d.effects.screech.n; // Screech: 50 more damage this turn
       if (this.stadiumIs('neutralizationZone') && !d.card.ruleBox && (a?.card.tags?.includes('ex') || a?.card.tags?.includes('V'))) { dmg = 0; notes.push('shield'); } // Neutralization Zone
+      { const cq = this.ownerOf(d); const cp = cq?.codeProtect; // C.O.D.E.: Protect (Miraidon SSP): no damage to Future Pokémon from Pokémon ex while that Miraidon stays Active
+        if (cp && cp.turn === this.turn && cq.active === cp.mon && d.card.tags?.includes('Future') && a?.card.tags?.includes('ex') && this.ownerOf(a) !== cq) { dmg = 0; notes.push('shield'); } }
       if (d.card.powerKind === 'safeguard' && this.powerOn(d) && a?.card.tags?.includes('ex')) { dmg = 0; notes.push('shield'); } // Safeguard (Sylveon PRE)
       if (d.card.powerKind === 'megaProtector' && this.powerOn(d) && a?.card.tags?.includes('Mega') && this.ownerOf(a) !== this.ownerOf(d)) { dmg = 0; notes.push('shield'); } // Mega Protector (Sigilyph ex)
       if (d.card.powerKind === 'armorTail' && this.powerOn(d) && a?.card.tags?.includes('ex') && a.card.stage === 0) { dmg = 0; notes.push('shield'); } // Armor Tail (Farigiraf ex): Basic Pokémon ex
@@ -1619,6 +1621,10 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.dmgEachOppExV) { // Sonic Peridot: each of the opponent's Pokémon ex and Pokémon V (no Weakness or Resistance)
         const hits = this.allMons(o).filter((x) => x.card.tags?.includes('ex') || x.card.tags?.includes('V'));
         if (hits.length) { await this.spread(a, hits.map((x) => [x, fx.dmgEachOppExV])); this.log('log.benchSnipe', { n: fx.dmgEachOppExV, list: names(hits) }, 'dmg'); }
+      }
+      if (fx.countersEachAbility) { // Law of the Underworld: damage counters on each Pokémon with an Ability (both sides)
+        const hits = [...this.allMons(p), ...this.allMons(o).filter((x) => !this.effectsBlocked(x))].filter((x) => x.card.power?.ability);
+        if (hits.length) { await this.spread(a, hits.map((x) => [x, fx.countersEachAbility * 10]), { counters: true }); this.log('log.counters', { n: fx.countersEachAbility, list: names(hits) }, 'dmg'); }
       }
       if (fx.countersEachOpp) { // Painful Memories: damage counters on each of the opponent's Pokémon
         const hits = this.allMons(o).filter((x) => !this.effectsBlocked(x));

@@ -237,6 +237,7 @@ export function installSwsh(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       if (fx.weaken && dActive) { d.effects.weaken = { n: fx.weaken, expires: this.turn + 1 }; this.log('log.weaken', { m: d.name, n: fx.weaken }, 'status'); }
       if (fx.statusIfPlayed && dActive && p.flags.played?.includes(fx.statusIfPlayed.name)) this.applyStatus(d, fx.statusIfPlayed.status);
       // Aqua Wash / Hydro Snipe: you may return Energy from the Defending Pokémon to its owner's hand.
+      if (fx.codeProtect) p.codeProtect = { turn: this.turn + 1, mon: a };
       // Crushing Pulse: the opponent reveals their hand; discard every Item and Pokémon Tool in it.
       if (fx.discardOppHandItems) {
         this.plog(o, 'log.revealHand', { list: o.hand.map((x) => x.name).join(', ') || '-' });

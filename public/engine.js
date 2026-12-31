@@ -238,6 +238,10 @@ export class Game {
       const q = this.ownerOf(m);
       if (q && this.opp(q).discard.some((x) => x.name.includes('Colress'))) own = own.map((a) => (a.name === 'Trifrost' ? { ...a, cost: ['Colorless'] } : a));
     }
+    if (this.modern && m.card.powerKind === 'glisteningBubbles' && this.powerOn(m)) { // Glistening Bubbles (Azumarill SSP): Double-Edge for 1 Psychic with a Tera Pokémon in play
+      const q = this.ownerOf(m);
+      if (q && this.allMons(q).some((x) => x.card.tera)) own = own.map((a) => (a.name === 'Double-Edge' ? { ...a, cost: ['Psychic'] } : a));
+    }
     if (this.modern && m.card.powerKind === 'foodPrep' && this.powerOn(m)) { // Food Prep (Crabominable): 1 Colorless less per Kofu in the discard pile
       const q = this.ownerOf(m), n = q ? q.discard.filter((x) => x.name === 'Kofu').length : 0;
       if (n) own = own.map((a) => { const cost = [...a.cost]; for (let k = 0; k < n; k++) { const i = cost.lastIndexOf('Colorless'); if (i >= 0) cost.splice(i, 1); } return { ...a, cost }; });
