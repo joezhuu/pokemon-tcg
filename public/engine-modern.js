@@ -670,6 +670,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'torrentialHeart': if (usable(mon) && p.active === mon && mon.hpLeft > 50 && !mon.effects.boost) A('put 5 damage counters on this Pokémon: its attacks do 120 more damage to the Active Pokémon this turn. Once per turn.'); break; // Feraligatr (offered only while Active)
             case 'unitySquad': if (usable(mon) && p.active === mon && p.bench.some((x) => x.name.includes('Falinks')) && p.deck.some((x) => basicEnergy(x) && x.energyType === 'Fighting')) A('attach a Basic Fighting Energy from your deck to each of your Benched Falinks. Once per turn, only while Active.'); break; // Falinks (M7)
             case 'aerialDraw': if (usable(mon) && p.deck.length) A('draw a card. Once per turn.'); break; // Toucannon
+            case 'waveSeeker': if (usable(mon) && p.active === mon && p.deck.some((x) => x.ttype === 'supporter')) A('take a Supporter card from your deck. Once per turn, only while Active.'); break; // Mega Lucario Z ex (M7)
             case 'callABuddy': if (usable(mon) && !p.hand.length && p.deck.some((x) => x.ttype === 'supporter')) A('take a Supporter card from your deck (your hand is empty). Once per turn.'); break; // Silvally
             case 'washOut': if (p.active && p.bench.some((x) => x.energy.some((en) => en.energyType === 'Water'))) A('move a Water Energy from one of your Benched Pokémon to your Active Pokémon. As often as you like.'); break; // Dewgong
             case 'bubbleGathering': if (this.allMons(p).some((x) => x !== mon && x.energy.length)) A('move an Energy from one of your other Pokémon to this Pokémon. As often as you like.'); break; // Azumarill ex
@@ -1018,6 +1019,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           for (const t of p.bench.filter((x) => x.name.includes('Falinks'))) { const en = p.deck.find((x) => basicEnergy(x) && x.energyType === 'Fighting'); if (!en) break; await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: en }); t.energy.push(this.searchDeck(p, en)); this.plog(p, 'log.energy', { c: C(en), m: t.name }); }
           shuffle(p.deck); break;
         case 'aerialDraw': this.plog(p, 'log.t.drewN', { n: this.draw(p, 1) }); break;
+        case 'waveSeeker':
         case 'callABuddy': {
           const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.ttype === 'supporter'), 'prompt.q.searchAny', { c: power.name }, 'Choose a Supporter card from your deck.', { ai: () => 1 });
           if (x) { p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.t.got', { c: power.name, got: C(x) }); }
@@ -1329,7 +1331,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.returnCharge && p.active === a && p.bench.length) { // Return Charge: switch, then up to 2 Basic Energy from the hand onto this Pokémon
         const t = await this.pickMon(p, 'promote', p.bench, 'prompt.q.switchSelf', { c: atk.name }, 'Choose which Benched Pokémon switches in.', (x) => x.hpLeft / 10 + x.energy.length * 5);
         this.swapActive(p, t); this.plog(p, 'log.t.switched', { m: p.active.name }); await this.becameActive(p);
-        for (let k = 0; k < fx.returnCharge.n; k++) {
+        if (fx.returnCharge.fromDiscard) await this.attachFromDiscard(p, [a], fx.returnCharge.n, (x) => basicEnergy(x) && x.energyType === fx.returnCharge.type, atk.name); // Dive and Resupply
+        else for (let k = 0; k < fx.returnCharge.n; k++) {
           const en = await this.pickCard(p, 'discard', p.hand.filter((x) => basicEnergy(x) && x.energyType === fx.returnCharge.type), 'prompt.q.energyFromHand', { c: atk.name }, `You may attach a Basic ${fx.returnCharge.type} Energy from your hand to ${a.name}.`, { of: fx.returnCharge.n, none: true, unique: false, ai: () => 1 });
           if (!en) break;
           await this.attachHandCard(p, en, a);
@@ -1847,6 +1850,10 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           if (!t) break; pool.splice(pool.indexOf(t), 1);
           const n = t.hpLeft - fx.twoToHp; await this.spread(a, [[t, n]], { counters: true }); this.log('log.counters', { n: n / 10, list: t.name }, 'dmg');
         }
+      }
+      if (fx.shuffleDefEnergyMay && d && o.active === d && d.energy.length && !this.effectsBlocked(d) && (await this.yesNo(p, 'prompt.q.optDiscardStatus', { c: atk.name, n: fx.shuffleDefEnergyMay }, "Shuffle Energy from the opponent's Active Pokémon into their deck?", 1))) { // Desert Wind
+        for (let k = 0; k < fx.shuffleDefEnergyMay && d.energy.length; k++) { const en = await this.chooseEnergy(p, d, d.energy, 'prompt.q.moveFrom', `Shuffle which Energy from ${d.name}?`); if (!en) break; o.deck.push(...d.energy.splice(d.energy.indexOf(en), 1)); }
+        shuffle(o.deck); this.log('log.energyRemoved', { m: d.name, c: C(o.deck[o.deck.length - 1]) });
       }
       if (fx.koOppHpLE) for (const x of this.allMons(o).filter((y) => y.hpLeft <= fx.koOppHpLE && !this.effectsBlocked(y))) { x.damage = Math.max(x.damage, x.maxHp); this.log('log.terminalPeriod', { m: x.name }, 'dmg'); } // Soul Destroyer
       if (fx.shuffleAllEnergySelf && this.allMons(p).includes(a) && a.energy.length) { const n = a.energy.length; p.deck.push(...a.energy.splice(0)); this.shuffleDeck(p); this.plog(p, 'log.t.shuffledBack', { c: atk.name, n }); } // Sonic Ripper

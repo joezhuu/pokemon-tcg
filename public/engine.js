@@ -1023,6 +1023,7 @@ export class Game {
       if (fx.timesDiscardSupporterHas && me) base = fx.timesDiscardSupporterHas.n * me.discard.filter((x) => x.ttype === 'supporter' && x.name.includes(fx.timesDiscardSupporterHas.has)).length; // R Command
       if (fx.timesBenchPrefixCounters && me) base = fx.timesBenchPrefixCounters.n * me.bench.filter((x) => x.name.startsWith(fx.timesBenchPrefixCounters.prefix)).reduce((t, x) => t + x.counters, 0); // Raging Curse
       if (fx.bonusIfSelfUndamaged && !a.damage) base += fx.bonusIfSelfUndamaged; // Vigorous Tackle
+      if (fx.timesOppBasic && foe) base = fx.timesOppBasic * this.allMons(foe).filter((x) => x.card.stage === 0).length; // Cavalry Thrust
       if (fx.timesOppEvolved && foe) base = fx.timesOppEvolved * this.allMons(foe).filter((x) => x.card.stage > 0).length; // Shinobi Slash
       if (fx.timesDefConditions) base = fx.timesDefConditions * d.conditions().length; // Hazardous Venom
       if (fx.plusDefConditions) base += fx.plusDefConditions * d.conditions().length; // Assassin Blade
