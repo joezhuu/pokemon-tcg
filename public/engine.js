@@ -1355,7 +1355,7 @@ export class Game {
         const a0 = p.active, d0 = this.opp(p).active;
         await this.attack(p, act.index);
         // Festival Lead (Seaking): with Festival Grounds in play, a Knock Out lets it attack once more.
-        if (this.modern && !this.winner && a0 && p.active === a0 && a0.card.powerKind === 'festivalLead' && this.powerOn(a0) && this.stadiumIs('festivalGrounds') && d0 && !this.allMons(this.opp(p)).includes(d0) && this.opp(p).active) {
+        if (this.modern && !this.winner && a0 && p.active === a0 && ((a0.card.powerKind === 'festivalLead' && this.stadiumIs('festivalGrounds')) || a0.card.powerKind === 'dualBlow') && this.powerOn(a0) && d0 && !this.allMons(this.opp(p)).includes(d0) && this.opp(p).active) {
           const again = this.legalActions(p).filter((x) => x.kind === 'attack');
           if (again.length && (await this.yesNo(p, 'prompt.q.festivalLead', { c: a0.card.power.name }, 'Attack again with Festival Lead?', 1))) {
             const pick = again.length === 1 ? again[0] : again[Number(await this.pick(p, 'attack', 'prompt.gen.title', 'prompt.q.festivalLead', again.map((x, k) => ({ id: String(k), label: x.label, en: x.label?.params?.name || '', ai: x.preview?.[0] ?? 0 })), { params: { c: a0.card.power.name } })) || 0];

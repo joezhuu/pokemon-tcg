@@ -81,6 +81,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (d.effects.screech?.turn === this.turn && dmg > 0) dmg += d.effects.screech.n; // Screech: 50 more damage this turn
       if (this.stadiumIs('neutralizationZone') && !d.card.ruleBox && (a?.card.tags?.includes('ex') || a?.card.tags?.includes('V'))) { dmg = 0; notes.push('shield'); } // Neutralization Zone
       if (d.card.powerKind === 'safeguard' && this.powerOn(d) && a?.card.tags?.includes('ex')) { dmg = 0; notes.push('shield'); } // Safeguard (Sylveon PRE)
+      if (d.card.powerKind === 'megaProtector' && this.powerOn(d) && a?.card.tags?.includes('Mega') && this.ownerOf(a) !== this.ownerOf(d)) { dmg = 0; notes.push('shield'); } // Mega Protector (Sigilyph ex)
       if (d.card.powerKind === 'armorTail' && this.powerOn(d) && a?.card.tags?.includes('ex') && a.card.stage === 0) { dmg = 0; notes.push('shield'); } // Armor Tail (Farigiraf ex): Basic Pokémon ex
       if (d.card.powerKind === 'cornerstoneStance' && this.powerOn(d) && a?.card.power?.ability) { dmg = 0; notes.push('shield'); } // Cornerstone Stance
       if (d.card.powerKind === 'rockArmor' && this.powerOn(d) && d.energy.length) { dmg -= 30; notes.push('reduce'); } // Regirock (JTG): only with Energy attached

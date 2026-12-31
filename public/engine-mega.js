@@ -279,6 +279,15 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         if (got.length) { for (const y of got) p.hand.push(this.pullFromDiscard(p, y)); say(); }
         return true;
       }
+      if (k === 'energyLeap') { // Xatu (M7): an Energy card from the opponent's hand onto one of their Pokémon
+        const ens = o.hand.filter((y) => y.kind === 'energy');
+        if (!ens.length || !(await this.yesNo(p, 'prompt.q.wickedTail', { c: m.card.power.name }, 'Use Energy Leap?', 1))) return true;
+        say(); this.plog(p, 'log.t.sawHand', { list: o.hand.map((y) => y.name).join(', ') || '-', c: m.card.power.name });
+        const en = await this.pickCard(p, 'search', ens, 'prompt.q.searchEnergy', { c: m.card.power.name }, "Choose an Energy card from the opponent's hand.", { look: o.hand, ai: () => 1 });
+        const t = en && (await this.pickMon(p, 'attachTo', this.allMons(o), 'prompt.q.attachTo', { c: m.card.power.name }, `Attach ${en.name} to which of the opponent's Pokémon?`, (x) => (x === o.active ? 3 : 0)));
+        if (t) { t.energy.push(...o.hand.splice(o.hand.indexOf(en), 1)); this.plog(o, 'log.energy', { c: C(en), m: t.name }); }
+        return true;
+      }
       if (k === 'castOffShell' || k === 'multiplyingCocoon') { // Ninjask: a Shedinja from the deck onto the Bench; Silcoon: a Silcoon or Cascoon
         const names = k === 'castOffShell' ? ['Shedinja'] : ['Silcoon', 'Cascoon'];
         const pool = p.deck.filter((y) => y.kind === 'pokemon' && names.includes(y.name));
