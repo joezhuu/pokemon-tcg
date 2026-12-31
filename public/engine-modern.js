@@ -687,6 +687,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'lovelyFragrance': if (usable(mon) && this.allMons(p).some((x) => x.damage)) A('heal 30 damage from each of your Pokémon. Once per turn.'); break;
             case 'oceanicGain': if (usable(mon) && p.active === mon && mon.damage) A('heal 50 damage from this PokAcmon. Once per turn, only while Active.'); break;
             case 'happySwitch': if (usable(mon) && this.allMons(p).length > 1 && this.allMons(p).some((x) => x.energy.some(basicEnergy))) A('move a Basic Energy from one of your Pokémon to another. Once per turn.', { pkind: 'weedOut', happySwitch: true }); break; // bot: weedOut's low score
+            case 'energizingPresent': if (usable(mon) && p.active === mon && p.deck.length) A('look at the top 6 cards of your deck and put an Energy card from them into your hand. Once per turn.'); break;
+            case 'fermentedJuice': if (usable(mon) && this.countType(mon, 'Grass') > 0 && this.allMons(p).some((x) => x.damage)) A('heal 30 damage from 1 of your Pok\u00e9mon. Once per turn.'); break;
             case 'beatScales': if (usable(mon) && p.deck.length && this.allMons(p).some((x) => x.card.type === 'Dragon')) A('look at the top 6 cards of your deck and attach Basic Energy from them to your Dragon Pok\u00e9mon. Once per turn.'); break;
             case 'maternalCall': if (usable(mon) && o.bench.length) A("flip a coin; if heads, switch in one of the opponent's Benched Pok\u00e9mon. Once per turn."); break;
             case 'captivatingInvitation': if (usable(mon) && o.bench.length) A("flip a coin; if heads, switch in one of the opponent's Benched Pokémon, and it becomes Confused. Once per turn."); break;
@@ -825,6 +827,18 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'infernoFandango': await attachFromHand('Fire', this.allMons(p)); p.flags.powers[m.id] = false; break;
         case 'electricStreamer': await attachFromHand('Lightning', this.allMons(p).filter((x) => x.name.startsWith("Iono's"))); p.flags.powers[m.id] = false; break;
         case 'flashingDraw': { const en = m.energy.find((y) => basicEnergy(y) && y.energyType === 'Lightning'); p.discard.push(...m.energy.splice(m.energy.indexOf(en), 1)); this.plog(p, 'log.t.drewN', { n: this.draw(p, Math.max(0, 6 - p.hand.length)) }); break; }
+        case 'energizingPresent': { // Delibird (DLR): an Energy from the top 6 into the hand, the rest to the bottom
+          const top = p.deck.splice(-6).reverse();
+          const x = await this.pickCard(p, 'search', top.filter((y) => y.kind === 'energy'), 'prompt.q.searchEnergy', { c: power.name }, 'Choose an Energy card to put into your hand.', { of: 1, look: top, none: true, unique: false, ai: () => 1 });
+          if (x) { top.splice(top.indexOf(x), 1); p.hand.push(x); this.plog(p, 'log.t.got', { c: power.name, got: C(x) }); }
+          shuffle(top); p.deck.unshift(...top);
+          break;
+        }
+        case 'fermentedJuice': { // Shuckle (MEG): heal 30 damage from 1 of your Pok\u00e9mon
+          const t = await this.pickMon(p, 'heal', this.allMons(p).filter((x) => x.damage), 'prompt.q.healWhich', { c: power.name, n: 30 }, 'Heal 30 damage from which Pok\u00e9mon?', (x) => x.damage);
+          if (t) await this.heal(t, 30);
+          break;
+        }
         case 'beatScales': { // Kommo-o (DLR): Basic Energy from the top 6 onto your Dragon Pok\u00e9mon
           const top = p.deck.splice(-6);
           const dragons = this.allMons(p).filter((x) => x.card.type === 'Dragon');
