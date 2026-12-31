@@ -1559,7 +1559,8 @@ aside[data-tab="move"] #log-panel, aside[data-tab="log"] #actions-panel { displa
 
 /* Hand: copies share one card with a count badge (top corner, since only the top half shows). */
 #hand .hcard { position: relative; }
-#hand .hcard .dup-n { position: absolute; right: 4px; top: 4px; bottom: auto; min-width: 24px; padding: 1px 6px; border-radius: 999px; background: #ffcb05; color: #1d2b53; font-weight: 800; font-size: 13px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,.5); pointer-events: none; }
+/* Copies in hand: a plain number in a white circle, centred on the card. */
+#hand .hcard .dup-n { position: absolute; left: 50%; top: 8px; bottom: auto; right: auto; transform: translateX(-50%); width: 34px; height: 34px; border-radius: 50%; background: #fff; color: #1d2b53; font-weight: 800; font-size: 18px; line-height: 34px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,.5); pointer-events: none; }
 
 /* Hand size: a yellow badge like the Deck and Discard counts, bottom right of the hand area. */
 #hand-count { position: absolute; right: 10px; bottom: 6px; z-index: 7; background: var(--yellow); color: #1d2a5a; border-radius: 99px; min-width: 26px; padding: 2px 8px; font-size: 13px; font-weight: 800; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.4); pointer-events: none; }

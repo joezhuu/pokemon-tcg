@@ -1550,18 +1550,17 @@ function layoutHand() {
   // every card from 0 into place on each re-render. Lay out instantly; re-enable transitions next frame.
   hand.classList.add('instant');
   requestAnimationFrame(() => requestAnimationFrame(() => hand.classList.remove('instant')));
-  const w = cards[0].getBoundingClientRect().width;
-  const avail = hand.clientWidth;
+  // Lay the cards flat in one straight row. A big hand overlaps more, so every card stays inside the hand area.
+  const w = cards[0].offsetWidth;
+  const cs = getComputedStyle(hand);
+  const avail = hand.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   const gap = 8;
-  const step = cards.length > 1 ? Math.min(w + gap, (avail - w) / (cards.length - 1)) : 0;
-  // Hold the cards in a gentle arc, like a real hand: each card rotates a little and the outer ones sit lower.
-  const n = cards.length, mid = (n - 1) / 2, spread = Math.min(3.2, 26 / Math.max(n, 1));
+  const step = cards.length > 1 ? Math.max(4, Math.min(w + gap, (avail - w) / (cards.length - 1))) : 0;
   cards.forEach((el, i) => {
     el.style.marginLeft = i ? `${step - w}px` : '0';
     el.style.zIndex = i;
-    const off = i - mid;
-    el.style.setProperty('--rot', `${(off * spread).toFixed(2)}deg`);
-    el.style.setProperty('--lift', `${(off * off * 0.9).toFixed(1)}px`);
+    el.style.removeProperty('--rot');
+    el.style.removeProperty('--lift');
   });
 }
 window.addEventListener('resize', layoutHand);
@@ -1795,7 +1794,7 @@ function render() {
   $('#hand').innerHTML = handGroups.map((g) => {
     const c = g[0];
     const arriving = g.some((x) => arrivingCards.has(x.uid) || (animateDraws && newCards.includes(x))) ? 'arriving' : '';
-    return `<div class="hcard ${arriving}" data-inspect="c${c.uid}" data-card="${c.uid}" data-uids="${g.map((x) => x.uid).join(' ')}"><img src="${c.img}" alt="${esc(cardName(c))}" draggable="false">${g.length > 1 ? `<span class="dup-n">×${g.length}</span>` : ''}</div>`;
+    return `<div class="hcard ${arriving}" data-inspect="c${c.uid}" data-card="${c.uid}" data-uids="${g.map((x) => x.uid).join(' ')}"><img src="${c.img}" alt="${esc(cardName(c))}" draggable="false">${g.length > 1 ? `<span class="dup-n">${g.length}</span>` : ''}</div>`;
   }).join('');
   $('#hand-count').textContent = handNow.length;
   // New cards stay hidden until they land, so the draw animation must run even if a step before it fails.
