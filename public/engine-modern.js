@@ -674,7 +674,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'ancientWing': if (usable(mon) && p.active === mon && this.allMons(o).some((x) => x.stack.length > 1 && !this.abilityImmune(x))) A("devolve one of the opponent's evolved PokAcmon: its top Evolution card goes to their hand. Once per turn, only while Active."); break;
             case 'healingLeaves': if (usable(mon) && p.active?.damage) A(`heal 20 damage from your Active ${p.active.name}. Once per turn.`); break;
             case 'mammothHauler': if (usable(mon) && p.deck.some((x) => x.kind === 'pokemon')) A('search your deck for a Pokémon and put it into your hand. Once per turn.'); break;
-            case 'snackSeek': if (usable(mon) && p.deck.length) A('look at the top card of your deck; you may discard it. Once per turn.'); break;
+            case 'teleporter': if (usable(mon) && p.active === mon && p.bench.length) A('shuffle this Pokémon and all attached cards into your deck (only while Active). Once per turn.'); break;
+        case 'snackSeek': if (usable(mon) && p.deck.length) A('look at the top card of your deck; you may discard it. Once per turn.'); break;
         case 'alluringLight': if (usable(mon) && (p.deck.length || o.deck.length)) A('each player draws a card. Once per turn.'); break;
         case 'boomBoomGroove': if (usable(mon) && p.active?.card.power?.name === 'Festival Lead' && p.deck.length) A('take any card from your deck (your Active has Festival Lead). Once per turn.'); break;
         case 'shadowyEnvoy': if (usable(mon) && p.flags.played?.includes("Janine's Secret Art") && p.hand.length < 8 && p.deck.length) A('draw until you have 8 cards in your hand (you played Janine\'s Secret Art this turn). Once per turn.'); break;
@@ -1075,6 +1076,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'pokemon'), 'prompt.q.searchPokemon', { c: power.name }, 'Choose a Pokémon from your deck.', { ai: (y) => (y.stage > 0 ? 5 : 0) + (y.prizes ? 4 : 0) });
           if (x) { p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.t.got', { c: power.name, got: C(x) }); }
           this.shuffleDeck(p);
+          break;
+        }
+        case 'teleporter': { // Abra (TWM): from the Active Spot into the deck; then a new Active
+          p.deck.push(...this.removeFromPlay(p, m)); this.shuffleDeck(p); this.plog(p, 'log.shuffledSelf', { m: m.name });
+          await this.refillActive();
           break;
         }
         case 'snackSeek': { // Morpeko (TWM): look at the top card; you may discard it
@@ -1729,6 +1735,15 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       }
       if (fx.doomDef && d && o.active === d && !this.effectsBlocked(d)) { d.effects.doom = { expires: this.turn + 1 }; this.log('log.doomSet', { m: d.name }, 'status'); } // Slow Crunch (Pinsir TWM)
       if (fx.koIfDefSpecial && d && o.active === d && !this.effectsBlocked(d) && d.energy.some((en) => en.special)) { d.damage = Math.max(d.damage, d.maxHp); this.log('log.hydraBreath', { m: d.name }, 'dmg'); } // Bring Down the Axe (Haxorus SFA)
+      if (fx.moveOppCounters && this.allMons(o).length > 1) { // Strange Hacking (Alakazam TWM): move damage counters among the opponent's Pokémon (the bot skips it)
+        for (let k = 0; k < 40 && this.allMons(o).some((x) => x.damage); k++) {
+          if (!(await this.yesNo(p, 'prompt.q.moveOppCounter', { c: atk.name }, "Move a damage counter between the opponent's Pokémon?", -1))) break;
+          const from = await this.pickMon(p, 'snipe', this.allMons(o).filter((x) => x.damage), 'prompt.q.moveCountersFrom', { c: atk.name }, 'Move a damage counter from which Pokémon?', (x) => x.damage);
+          const to = from && (await this.pickMon(p, 'snipe', this.allMons(o).filter((x) => x !== from), 'prompt.q.moveCountersTo', { c: atk.name }, 'Put it on which Pokémon?', (x) => -x.hpLeft));
+          if (!from || !to) break;
+          from.damage -= 10; to.damage += 10; this.log('log.counterMoved', { a: from.name, b: to.name }, 'dmg');
+        }
+      }
       if (fx.countersOnDamaged) { // Corrosive Winds (Yveltal SFA): damage counters on each of the opponent's damaged Pokémon
         const hits = this.allMons(o).filter((x) => x.damage && !this.effectsBlocked(x));
         if (hits.length) { await this.spread(a, hits.map((x) => [x, fx.countersOnDamaged * 10]), { counters: true }); this.log('log.counters', { n: fx.countersOnDamaged, list: names(hits) }, 'dmg'); }
