@@ -1396,6 +1396,7 @@ let seenOppHandUids = new Set();   // Gary's hand card uids at the last render
 let animateDraws = false;          // off while restoring a saved game
 const discardFlying = new Set();   // uids flying from a hand to the discard pile, not shown on the pile yet
 const ownFlight = new Set();       // Trainer cards whose own animation takes them to the discard pile
+let discardChain = Promise.resolve(); // settles when every hand-to-discard flight has landed
 
 // Cards discarded from a hand (Ultra Ball's cost, Professor's Research, Gary's discards) fly from the hand
 // to the discard pile. Read before the hand is redrawn, while the old hand cards are still on screen.
@@ -1429,7 +1430,9 @@ function flyDiscards(list) {
     }));
   // Cards drawn right after (Professor's Research) wait until the discards have landed.
   const all = track(Promise.all(flights));
-  drawChain = drawChain.then(() => Promise.race([all, sleep(2500)]));
+  const landed = Promise.race([all, sleep(2500)]);
+  drawChain = drawChain.then(() => landed);
+  discardChain = Promise.all([discardChain, landed]);
   setTimeout(() => list.forEach(({ c }) => discardFlying.delete(c.uid)), 4000); // never hide a card on the pile for good
 }
 const arrivingCards = new Set();   // uids still flying into your hand
@@ -3185,6 +3188,13 @@ class HumanController {
     if (this.myGame !== gameId) return stale();
     // Draw the board before asking: what just happened (Risky Ruins' 2 damage counters) shows behind the question.
     try { render(); } catch { /* drawn again later */ }
+    // Cards just discarded from your hand (Ultra Ball) land on the pile before the next window opens.
+    // The next pick of a series is answered at once, so both discards fly together.
+    const sKey = seriesKey(prompt);
+    if (!(series && sKey && series.key === sKey)) {
+      await discardChain;
+      if (this.myGame !== gameId) return stale();
+    }
     return this.choose2(g, p, prompt);
   }
 
@@ -3900,6 +3910,7 @@ function resetTable() {
   seenOppHandUids = new Set();
   discardFlying.clear();
   ownFlight.clear();
+  discardChain = Promise.resolve();
   decision = null;
   winState = null;
   $('#win-meter').hidden = true;
