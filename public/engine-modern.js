@@ -186,6 +186,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         p.flags.supporter = true;
         this.learn('supporter');
         if (c.name.includes('Team Rocket')) p.flags.trSupporter = true;
+        if (c.tags?.includes('Ancient') || ["Professor Sada's Vitality", "Explorer's Guidance"].includes(c.name)) p.flags.ancientSupporter = true; // Land Collapse (Great Tusk, PRE)
       }
       switch (c.tkind) {
         case 'tool':

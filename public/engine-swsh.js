@@ -254,7 +254,7 @@ export function installSwsh(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         if (n) { await this.spread(a, [[t, n]]); this.log('log.benchSnipe', { n, list: t.name }, 'dmg'); }
       }
       if (fx.millSelf && p.deck.length) { const out = p.deck.splice(-fx.millSelf); p.discard.push(...out); this.plog(p, 'log.milled', { n: out.length }); }
-      if (fx.millOpp && o.deck.length) for (const x of o.deck.splice(-fx.millOpp)) { o.discard.push(x); this.plog(o, 'log.milledCard', { c: C(x) }); }
+      if (fx.millOpp && o.deck.length) for (const x of o.deck.splice(-(fx.millOpp + (fx.millOppAncient && p.flags.ancientSupporter ? fx.millOppAncient : 0)))) { o.discard.push(x); this.plog(o, 'log.milledCard', { c: C(x) }); }
       if (fx.discardRandomOppHand && o.hand.length) {
         const x = o.hand.splice(Math.floor(Math.random() * o.hand.length), 1)[0];
         o.discard.push(x);
