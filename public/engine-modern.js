@@ -1364,6 +1364,10 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         this.players[this.stadium.owner].discard.push(this.stadium.card); this.log('log.stadiumOff', { c: C(this.stadium.card) }); this.stadium = null; // Crushing Press
         bonus += fx.optionalDiscardStadiumBonus;
       }
+      if (fx.mayBoostLockout && (await this.yesNo(p, 'prompt.q.mayBoostLockout', { c: atk.name, b: fx.mayBoostLockout }, `Do ${fx.mayBoostLockout} more damage? This Pokémon can't attack during your next turn.`, 1))) { // Nasal Lariat (Copperajah SFA)
+        bonus += fx.mayBoostLockout;
+        a.effects.cooldownAll = { expires: this.turn + 2 }; this.log('log.cooldownAll', { m: a.name }, 'status');
+      }
       if (fx.faceUpPrizeBonus && p.prizes.length > (p.prizesUp || 0) && // Crescent Purge (Cresselia SFA): turn a face-down Prize card face up for more damage
         (await this.yesNo(p, 'prompt.q.faceUpPrize', { c: atk.name, b: fx.faceUpPrizeBonus }, `Turn 1 of your face-down Prize cards face up for +${fx.faceUpPrizeBonus} damage?`, 1))) {
         p.prizesUp = (p.prizesUp || 0) + 1;
@@ -1696,6 +1700,10 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.bothKO) { // Destined Fight (Annihilape SSP): both Active Pokémon are Knocked Out
         if (o.active && !this.effectsBlocked(o.active)) o.active.damage = Math.max(o.active.damage, o.active.maxHp);
         a.damage = Math.max(a.damage, a.maxHp);
+      }
+      if (fx.countersOnDamaged) { // Corrosive Winds (Yveltal SFA): damage counters on each of the opponent's damaged Pokémon
+        const hits = this.allMons(o).filter((x) => x.damage && !this.effectsBlocked(x));
+        if (hits.length) { await this.spread(a, hits.map((x) => [x, fx.countersOnDamaged * 10]), { counters: true }); this.log('log.counters', { n: fx.countersOnDamaged, list: names(hits) }, 'dmg'); }
       }
       if (fx.countersEachAbility) { // Law of the Underworld: damage counters on each Pokémon with an Ability (both sides)
         const hits = [...this.allMons(p), ...this.allMons(o).filter((x) => !this.effectsBlocked(x))].filter((x) => x.card.power?.ability);

@@ -660,6 +660,7 @@ export class Game {
       } else if (c.kind === 'trainer') {
         if (p.until.noTrainers === this.turn) continue; // Headache
         if (c.ttype === 'stadium' && p.until.noStadium === this.turn) continue; // Scorching Earth (Chi-Yu)
+        if (c.ttype === 'stadium' && this.modern && this.opp(p).active?.card.powerKind === 'massiveBody' && this.powerOn(this.opp(p).active)) continue; // Massive Body (Copperajah SFA, the opponent's Active)
         if (this.modern) {
           const T = (key, params, detail, extra = {}) => add('trainer', lbl('t.' + key, { c: C(c), ...params }), `${TTYPE_EN[c.ttype] || 'Trainer'} ${c.name}: ${detail}`, { card: c, tkind: c.tkind, ...extra });
           this.modernTrainerActions(p, o, c, once, T, monEn);
@@ -2054,6 +2055,8 @@ export class Game {
       this.swapActive(o, t);
       this.log('log.lure', { m: t.name });
     }
+    if (fx.needsPlayed && !p.flags.played?.includes(fx.needsPlayed)) return fail(); // Colluding Tentacles (Malamar SFA): Xerosic's Machinations this turn
+    if (fx.lureMust && !o.bench.length) return fail(); // "If you do": no Bench, no damage
     if (fx.lure && o.bench.length) {
       const t = await this.pickMon(p, 'lure', o.bench, 'prompt.lure.text', {}, "Choose one of the opponent's Benched Pokémon to pull into the Active Spot.", (x) => -x.hpLeft);
       this.swapActive(o, t);
