@@ -2311,6 +2311,7 @@ function calcDamage(p, i, atk) {
     const [lo, hi] = game.baseRange(a, d, atk);
     const opts = { noWR: fx.noWR, noWROnly: fx.noWROnly, noRes: fx.noRes, ignoreDef: fx.ignoreDefEffects, noWeakness: fx.noWeakness };
     const L = game.finalDamage(a, d, lo, opts).dmg, H = game.finalDamage(a, d, hi, opts).dmg;
+    if (fx.flipUntilTailsBonus || fx.flipUntilTails) return `${L}+`; // no top: heads can keep coming
     return L === H ? String(L) : `${L}-${H}`;
   } catch { return atk.damage || ''; }
 }
