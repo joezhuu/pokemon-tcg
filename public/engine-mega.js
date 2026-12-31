@@ -723,6 +723,9 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
           if (once('kieranBoost')) T('kieranBoost', {}, "your Pokémon do 30 more damage to the opponent's Active Pokémon ex and V this turn.", { mode: 'boost' });
           for (const b of p.bench) if (once('kieran' + b.id)) T('kieranSwitch', { m: b.name }, `switch your Active ${p.active.name} with ${monEn(b)}.`, { target: b, mode: 'switch' });
           break;
+        case 'atticus': if (o.active && o.active.status.poisoned && once('atticus')) T('atticus', {}, 'shuffle your hand into your deck and draw 7 cards.'); break;
+        case 'brassius': if (once('brassius')) T('brassius', {}, `shuffle your hand (${p.hand.length - 1} other cards) into your deck and draw that many plus 1.`); break;
+        case 'giacomo': if (this.allMons(o).some((x) => x.energy.some((en) => en.special)) && once('giacomo')) T('giacomo', {}, "discard a Special Energy from each of the opponent's Pokémon."); break;
         case 'lacey': if (once('lacey')) T('lacey', {}, `shuffle your hand into your deck and draw ${o.prizes.length <= 3 ? 8 : 4} cards.`); break;
         case 'larrysSkill': if (once('larry')) T('larrysSkill', {}, 'discard your hand and take a Pokémon, a Supporter and a Basic Energy from your deck.'); break;
         case 'maxRod': if (p.discard.some((x) => x.kind === 'pokemon' || basicEnergy(x)) && once('maxrod')) T('maxRod', {}, 'put up to 5 Pokémon and Basic Energy cards from your discard pile into your hand.'); break;
@@ -1206,6 +1209,16 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
           if (act.mode === 'switch') { this.swapActive(p, m); L('switch', { m: p.active.name }); await this.becameActive(p); }
           else { p.flags.kieran = true; this.plog(p, 'log.boostEx', { n: 30 }); }
           break;
+        case 'atticus': this.shuffleHandIn(p); L('drew', { n: this.draw(p, 7) }); break;
+        case 'brassius': { const n = p.hand.length + 1; this.shuffleHandIn(p); L('drew', { n: this.draw(p, n) }); break; }
+        case 'giacomo': {
+          for (const x of this.allMons(o)) {
+            const sp = x.energy.filter((en) => en.special); if (!sp.length) continue;
+            const en = sp.length > 1 ? await this.chooseEnergy(p, x, sp, 'prompt.q.removeWhichEnergy', "Which of the opponent's Special Energy do you discard?") : sp[0];
+            if (!en) continue; x.energy.splice(x.energy.indexOf(en), 1); o.discard.push(en); this.log('log.discardedAll', { m: x.name, n: 1 }, 'status');
+          }
+          break;
+        }
         case 'lacey': { const n = o.prizes.length <= 3 ? 8 : 4; this.shuffleHandIn(p); L('drew', { n: this.draw(p, n) }); break; }
         case 'larrysSkill': {
           p.discard.push(...p.hand.splice(0));

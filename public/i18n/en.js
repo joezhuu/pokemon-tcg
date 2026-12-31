@@ -309,7 +309,7 @@ export const STRINGS = {
   'log.shuffledFromHand': '{P}: shuffled {n} cards from the hand into the deck.',
   // Trainer action labels that were missing (shown on the action buttons).
   'act.t.janinesSecretArt': "Play Janine's Secret Art", 'act.t.kieranBoost': 'Kieran: +30 against ex and V this turn', 'act.t.kieranSwitch': 'Kieran: switch in {m}',
-  'act.t.lacey': 'Play Lacey', 'act.t.larrysSkill': "Play Larry's Skill", 'act.t.maxRod': 'Play Max Rod', 'act.t.ogresMask': "Play Ogre's Mask",
+  'act.t.lacey': 'Play Lacey', 'act.t.atticus': 'Play Atticus', 'act.t.brassius': 'Play Brassius', 'act.t.giacomo': 'Play Giacomo', 'act.t.larrysSkill': "Play Larry's Skill", 'act.t.maxRod': 'Play Max Rod', 'act.t.ogresMask': "Play Ogre's Mask",
   'act.t.briar': 'Play Briar', 'act.t.bugCatchingSet': 'Play Bug Catching Set', 'act.t.carmine': 'Play Carmine', 'act.t.crispin': 'Play Crispin',
   'act.t.friendsInPaldea': 'Play Friends in Paldea', 'act.t.glassTrumpet': 'Play Glass Trumpet', 'act.t.amarys': 'Play Amarys', 'act.t.nsPPUp': "Play N's PP Up",
   'act.t.redeemableTicket': 'Play Redeemable Ticket', 'act.t.ruffian': 'Play Ruffian', 'act.t.billyONare': "Play Billy & O'Nare",
