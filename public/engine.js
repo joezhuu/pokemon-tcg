@@ -1102,6 +1102,8 @@ export class Game {
       if (fx.timesOppHand) base = fx.timesOppHand * (foe ? foe.hand.length : 0);
       if (fx.timesTagInPlay) base = fx.timesTagInPlay.n * (me ? this.allMons(me).filter((x) => x.card.tags?.includes(fx.timesTagInPlay.tag)).length : 0);
       if (fx.bonusIfOwnPrizes && me && me.prizes.length === fx.bonusIfOwnPrizes.n) base += fx.bonusIfOwnPrizes.bonus; // Welcoming Tail (Steelix, MEG)
+    if (fx.bonusIfHandEmpty && me && !me.hand.length) base += fx.bonusIfHandEmpty; // All Out (Slowbro, MEP)
+    if (fx.bonusIfDiscardPower && me && me.discard.filter((x) => x.power?.name === fx.bonusIfDiscardPower.name).length >= fx.bonusIfDiscardPower.min) base += fx.bonusIfDiscardPower.n; // Vengeful Anchor (Dhelmise, MEP)
     if (fx.bonusIfOppPrizesLE && foe && foe.prizes.length <= fx.bonusIfOppPrizesLE.max) base += fx.bonusIfOppPrizesLE.n;
       if (fx.bonusIfBenchStage2Type && me?.bench.some((x) => x.card.stage === 2 && (!fx.bonusIfBenchStage2Type.type || x.card.type === fx.bonusIfBenchStage2Type.type))) base += fx.bonusIfBenchStage2Type.n;
       if (fx.bonusIfDefEx && d.card.tags?.includes('ex')) base += fx.bonusIfDefEx;

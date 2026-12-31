@@ -687,6 +687,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'lovelyFragrance': if (usable(mon) && this.allMons(p).some((x) => x.damage)) A('heal 30 damage from each of your Pokémon. Once per turn.'); break;
             case 'oceanicGain': if (usable(mon) && p.active === mon && mon.damage) A('heal 50 damage from this PokAcmon. Once per turn, only while Active.'); break;
             case 'happySwitch': if (usable(mon) && this.allMons(p).length > 1 && this.allMons(p).some((x) => x.energy.some(basicEnergy))) A('move a Basic Energy from one of your Pokémon to another. Once per turn.', { pkind: 'weedOut', happySwitch: true }); break; // bot: weedOut's low score
+            case 'nighttimeManeuvers': if (usable(mon) && p.active === mon && p.deck.length) A('search your deck for a card and put it on top of your deck. Once per turn.'); break;
             case 'energizingPresent': if (usable(mon) && p.active === mon && p.deck.length) A('look at the top 6 cards of your deck and put an Energy card from them into your hand. Once per turn.'); break;
             case 'fermentedJuice': if (usable(mon) && this.countType(mon, 'Grass') > 0 && this.allMons(p).some((x) => x.damage)) A('heal 30 damage from 1 of your Pok\u00e9mon. Once per turn.'); break;
             case 'beatScales': if (usable(mon) && p.deck.length && this.allMons(p).some((x) => x.card.type === 'Dragon')) A('look at the top 6 cards of your deck and attach Basic Energy from them to your Dragon Pok\u00e9mon. Once per turn.'); break;
@@ -827,6 +828,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'infernoFandango': await attachFromHand('Fire', this.allMons(p)); p.flags.powers[m.id] = false; break;
         case 'electricStreamer': await attachFromHand('Lightning', this.allMons(p).filter((x) => x.name.startsWith("Iono's"))); p.flags.powers[m.id] = false; break;
         case 'flashingDraw': { const en = m.energy.find((y) => basicEnergy(y) && y.energyType === 'Lightning'); p.discard.push(...m.energy.splice(m.energy.indexOf(en), 1)); this.plog(p, 'log.t.drewN', { n: this.draw(p, Math.max(0, 6 - p.hand.length)) }); break; }
+        case 'nighttimeManeuvers': { // Crobat (MEP): a card from the deck goes on top after the shuffle
+          const x = await this.pickCard(p, 'search', p.deck, 'prompt.q.searchAny', { c: power.name }, 'Choose a card to put on top of your deck.', { ai: (y) => (y.ttype === 'supporter' ? 4 : y.kind === 'pokemon' && y.stage > 0 ? 3 : 1) });
+          if (x) { p.deck.splice(p.deck.indexOf(x), 1); this.shuffleDeck(p); p.deck.push(x); this.plog(p, 'log.smoothOver', { c: power.name }); }
+          break;
+        }
         case 'energizingPresent': { // Delibird (DLR): an Energy from the top 6 into the hand, the rest to the bottom
           const top = p.deck.splice(-6).reverse();
           const x = await this.pickCard(p, 'search', top.filter((y) => y.kind === 'energy'), 'prompt.q.searchEnergy', { c: power.name }, 'Choose an Energy card to put into your hand.', { of: 1, look: top, none: true, unique: false, ai: () => 1 });
@@ -2149,6 +2155,13 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         for (const en of m.energy.filter(basicEnergy).slice(0, 3)) {
           const t = await this.pickMonOrNone(q, 'attachTo', q.bench, 'prompt.q.attachTo', { c: 'Heavy Baton' }, `Move ${en.name} to which Benched Pokémon?`, (x) => 5 - x.energy.length, -1, { may: true }); // Heavy Baton: "you may"
           if (!t) break;
+          t.energy.push(...m.energy.splice(m.energy.indexOf(en), 1));
+          this.log('log.energyMoved', { a: m.name, b: t.name, t: { $type: en.energyType } });
+        }
+      }
+      if (this.koBy && this.ownerOf(this.koBy) !== q && q.active === m && m.card.powerKind === 'photonCord' && this.powerOn(m) && q.bench.length && m.energy.some((en) => basicEnergy(en) && en.energyType === 'Lightning')) { // Photon Cord (Miraidon, MEP): up to 2 Basic Lightning Energy to 1 Benched Pokémon
+        const t = await this.pickMonOrNone(q, 'attachTo', q.bench, 'prompt.q.attachTo', { c: m.card.power.name }, 'Move up to 2 Basic Lightning Energy to which Benched Pokémon?', (x) => 5 - x.energy.length, -1, { may: true });
+        if (t) for (const en of m.energy.filter((y) => basicEnergy(y) && y.energyType === 'Lightning').slice(0, 2)) {
           t.energy.push(...m.energy.splice(m.energy.indexOf(en), 1));
           this.log('log.energyMoved', { a: m.name, b: t.name, t: { $type: en.energyType } });
         }
