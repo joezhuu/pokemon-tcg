@@ -1,8 +1,8 @@
 # Feedback job (AI job)
 
 Goal: the computer player learns from the owner's comments. When a game ends, the game saves the comments
-written during it to `feedback/<time>-<deck>-vs-<deck>.json` (`POST /api/feedback` in `server.js`). A cron wakes
-you when a new file is there; you handle the oldest one. No owner step: you fix, test and commit yourself.
+written during it to `feedback/<time>-<deck>-vs-<deck>.json` (`POST /api/feedback` in `server.js`). There is no cron. The owner says "process comments" in Discord, which opens a session here; you then handle the oldest file.
+The owner approves the rules first (see Approval), then you fix, test and commit.
 
 Repo: `C:\Users\joezh\Documents\Projects\pokemon-tcg`. `feedback/` is not in git.
 
@@ -21,6 +21,9 @@ Repo: `C:\Users\joezh\Documents\Projects\pokemon-tcg`. `feedback/` is not in git
 2. Take the oldest `feedback/*.json`. If it has no comments, move it to `feedback/done/` and stop (step 8).
 3. For each comment, find in the log what the computer did and what the owner says it should have done.
    Write down the general lesson (e.g. "keep one Supporter in hand", "attach to the Pokemon that attacks next turn").
+   **Approval (required): STOP here.** Reply to the owner with, per comment, your understanding of what happened and the rule
+   you will put in the AI (plain words, general, with where it goes). Make NO code change until the owner approves.
+   If the owner corrects you, update the rule and ask again. Only after approval do steps 4 onward.
 4. Find why the computer chose that move: `cpuScore` / `cpuPick` in `public/ai.js` (the CPU player and the search
    player's guide) and `public/search-ai.js` (the search player). Fix the cause with a general rule that helps
    every deck, not a patch for this one card or game. Keep the code style of the file.
