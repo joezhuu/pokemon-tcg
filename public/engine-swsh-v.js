@@ -4,7 +4,7 @@
 
 export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH }) {
   const basicEnergy = (x) => x.kind === 'energy' && !x.special;
-  const ofType = (type) => (x) => basicEnergy(x) && x.energyType === type;
+  const ofType = (type) => (x) => basicEnergy(x) && (!type || x.energyType === type); // no type: any Basic Energy (Empower, Mewtwo MEP)
   const tag = (c, t) => !!c?.tags?.includes(t);
   const isV = (c) => tag(c, 'V') || tag(c, 'VMAX') || tag(c, 'VSTAR');
   const counterLog = (g, t, n) => g.log('log.counters', { n: n / 10, list: t.name }, 'dmg');
