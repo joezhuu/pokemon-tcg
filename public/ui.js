@@ -4757,7 +4757,9 @@ function deckTile(k, d) {
   const [c1, c2 = c1] = d.types;
   const chips = d.types.map((x) => `<span class="chip">${energyIcon(x)}${esc(t('type.' + x))}</span>`).join('');
   const on = k === (pickFor === 'opp' ? (oppMode === 'choose' ? oppChoice : null) : selectedDeck);
-  return `<button class="deck ${on ? 'sel' : ''}" data-deck="${k}" aria-pressed="${on}" style="--c1:var(--${c1});--c2:var(--${c2})">
+  // A div, not a button, so it can hold the Decks page's View button; Enter or Space picks it like a click.
+  return `<div class="deck ${on ? 'sel' : ''}" data-deck="${k}" role="button" tabindex="0" aria-pressed="${on}" style="--c1:var(--${c1});--c2:var(--${c2})">
+    <div class="actions"><div class="act-row"><button class="act-btn" data-label="View" aria-label="View" data-act="view">${window.deckView.EYE}</button></div></div>
     <div class="deck-art"><div class="fan">${deckArt(d).map((src) => `<img src="${src}" alt="" loading="lazy">`).join('')}</div></div>
     <div class="deck-body">
       <div class="d-name">${esc(d.name)}</div>
@@ -4765,7 +4767,7 @@ function deckTile(k, d) {
       <div class="d-types">${chips}</div>
       <div class="d-stats"><span><b>${s.pokemon}</b> Pokémon</span><span><b>${s.trainer}</b> ${esc(t('ui.trainers'))}</span><span><b>${s.energy}</b> ${esc(t('ui.energies'))}</span></div>
     </div>
-  </button>`;
+  </div>`;
 }
 
 // Classic (1999–2000 rules) or Modern (Scarlet & Violet rules) decks; the choice is remembered.
@@ -4794,18 +4796,21 @@ function eraCards(f) {
 // The deck picker has the Decks page's tabs: My Deck, Standard, Battle And Theme (no "Create a Deck" tile here).
 const PICK_TABS = [['mine', 'My Deck'], ['standard', 'Standard'], ['battle', 'Battle And Theme']];
 let pickTab = (() => { try { const v = localStorage.getItem('tcg-picktab'); return PICK_TABS.some(([k]) => k === v) ? v : 'mine'; } catch { return 'mine'; } })();
+// Same as the Decks page: Standard has no decks yet ("Coming later"); every built-in deck is in Battle And Theme.
 const inPickTab = (k, tab) => (tab === 'mine' ? DECKS[k].group === 'mine'
-  : DECKS[k].group !== 'mine' && (tab === 'standard' ? inFormat(k, 'standard') : formatOf(k) === 'modern'));
+  : tab === 'battle' && DECKS[k].group !== 'mine' && formatOf(k) === 'modern');
 
 function renderDeckChoices() {
   const tabs = `<div class="ftabs" role="tablist">${PICK_TABS.map(([k, label]) =>
     `<button class="dtab ${k === pickTab ? 'on' : ''}" data-tab="${k}" role="tab" aria-selected="${k === pickTab}">${esc(label)}</button>`).join('')}</div>`;
   const list = Object.entries(DECKS).filter(([k]) => inPickTab(k, pickTab));
   const title = PICK_TABS.find(([k]) => k === pickTab)[1].replace('My Deck', 'My decks');
-  const body = list.length
+  const body = pickTab === 'standard' ? ''
+    : list.length
     ? `<div class="deck-grid">${list.map(([k, d]) => deckTile(k, d)).join('')}</div>`
     : `<p class="pick-empty">${pickTab === 'mine' ? 'No decks yet. Make one on the <a href="/decks.html">Decks page</a>.' : 'No decks here yet.'}</p>`;
-  $('#deck-choices').innerHTML = tabs + `<div class="pick-scroll"><div class="deck-group"><span>${esc(title)}</span></div>${body}</div>`;
+  const later = pickTab === 'standard' ? '<small>Coming later</small>' : '';
+  $('#deck-choices').innerHTML = tabs + `<div class="pick-scroll"><div class="deck-group"><span>${esc(title)}</span>${later}</div>${body}</div>`;
   document.querySelectorAll('#deck-choices .dtab').forEach((b) => (b.onclick = () => {
     if (b.dataset.tab === pickTab) return;
     pickTab = b.dataset.tab;
@@ -4813,8 +4818,12 @@ function renderDeckChoices() {
     renderDeckChoices();
     document.querySelector(`#deck-choices .dtab[data-tab="${pickTab}"]`)?.focus(); // the buttons were rebuilt
   }));
-  document.querySelectorAll('#deck-choices .deck').forEach((b) => (b.onclick = async () => {
+  document.querySelectorAll('#deck-choices .deck').forEach((b) => (b.onkeydown = (e) => {
+    if (e.target === b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); b.click(); }
+  }));
+  document.querySelectorAll('#deck-choices .deck').forEach((b) => (b.onclick = async (e) => {
     const key = b.dataset.deck;
+    if (e.target.closest('[data-act="view"]')) { window.deckView.open(key, { builtin: !DECKS[key].user, name: DECKS[key].name }); return; } // deck-view.js, shared with the Decks page
     document.querySelectorAll('.deck').forEach((x) => { x.classList.toggle('sel', x === b); x.setAttribute('aria-pressed', String(x === b)); });
     const forOpp = pickFor === 'opp';
     closeDeckPicker();

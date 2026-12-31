@@ -2270,3 +2270,35 @@ body.moving-energy #you-active .en-row [data-hov], body.moving-energy #you-bench
 #room-away { position: fixed; right: 16px; bottom: 120px; max-width: 260px; z-index: 40; display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 10px; background: #2a75bb; color: #fff; font-weight: 700; font-size: 14px; box-shadow: 0 6px 18px rgba(0,0,0,.4); }
 #room-away .ic { background: currentColor; width: 16px; height: 16px; }
 .pp-room #room-rejoin { margin: 10px 8px 0 0; }
+
+/* Deck tile buttons, shared by the Decks page and the Play page's deck picker. They show on hover, all one size: 46px circles, 14px from the edges. */
+.deck .actions { display: none; position: absolute; inset: 0; border-radius: 18px; background: rgba(9, 18, 44, .78); z-index: 4; }
+.deck:hover .actions, .deck:focus-within .actions { display: block; }
+.deck .actions .act-row { position: absolute; inset: 0; display: block; pointer-events: none; }
+.deck .actions .act-row .act-btn { pointer-events: auto; }
+.deck .actions .act-btn, .deck .actions .act-dup, .deck .actions .act-del { position: absolute; width: 46px; height: 46px; padding: 0; border-radius: 50%; border: 0;
+  background: #fff; color: #1d2a4d; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.deck .actions .act-btn:hover, .deck .actions .act-dup:hover, .deck .actions .act-del:hover { filter: brightness(1.1); }
+.deck .actions .act-dup { top: 14px; left: 14px; }
+.deck .actions .act-del { top: 14px; right: 14px; background: none; }
+.deck .actions .act-del svg { width: 46px; height: 46px; display: block; }
+.deck .actions .act-btn[data-act="edit"] { left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.deck .actions .act-btn[data-act="view"] { left: 14px; bottom: 14px; }
+.deck .actions .act-btn[data-act="export"] { right: 14px; bottom: 14px; }
+/* Deck view: every card of a deck as a wall of pictures with a red count badge (Decks page and the deck picker). */
+.view .view-head { display: flex; justify-content: space-between; align-items: baseline; }
+.view .view-head span { color: #b9bfd3; font-weight: 700; }
+.view-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 10px; margin-top: 8px; width: min(94vw, calc(8 * (90vh - 120px) / 4 / 1.375 + 70px)); }
+@media (max-width: 1000px) { .view-grid { grid-template-columns: repeat(5, 1fr); } }
+@media (max-width: 640px) { .view-grid { grid-template-columns: repeat(3, 1fr); } }
+.view-card { position: relative; }
+.view-card img { width: 100%; display: block; border-radius: 6px; aspect-ratio: 240 / 330; object-fit: cover; background: #2a2e3d; }
+.view-card .nimg { display: flex; align-items: center; justify-content: center; aspect-ratio: 240 / 330; background: #2a2e3d; border-radius: 6px; padding: 6px; text-align: center; font-size: 12px; }
+.view-card .cnt { position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%); width: 38px; height: 42px; display: flex; align-items: center; justify-content: center; background: #c8102e; color: #fff; font-weight: 800; font-size: 20px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); filter: none; }
+/* The deck view window (deck-view.js): a dark backdrop, no panel. */
+#deck-view { z-index: 29; background: rgba(6, 10, 24, .96); }
+#deck-view .view-win { position: relative; width: fit-content; max-width: 100%; max-height: 90vh; overflow: auto; padding: 8px 16px; color: #fff; }
+#deck-view .view-head h2 { margin: 0 0 10px; font-size: 20px; color: #fff; }
+/* The large picture of a card (right-click in the deck view or the deck builder). */
+.big-preview { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 40; }
+.big-preview img { height: 90vh; max-width: 92vw; object-fit: contain; border-radius: 14px; }

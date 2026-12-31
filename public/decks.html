@@ -80,8 +80,6 @@
     .modal:has(.builder) { width: 100vw; max-width: none; height: 100vh; max-height: none; padding: 0; border-radius: 0; overflow: hidden; }
     .builder { height: 100vh; }
     .builder { display: grid; grid-template-columns: 1fr 1fr; width: 100%; background: #fff; color: #1d2a4d; }
-    .big-preview { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 40; }
-    .big-preview img { height: 90vh; max-width: 92vw; object-fit: contain; border-radius: 14px; }
     .deck-imgs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; overflow: auto; min-height: 0; flex: 1; align-content: start; }
     .deck-imgs .pc img { border-radius: 3px; }
     .deck-imgs .pc { cursor: pointer; padding: 1px; border-radius: 4px; }
@@ -130,18 +128,6 @@
     .act-row { position: absolute; left: 0; right: 0; bottom: 14px; display: flex; justify-content: center; gap: 14px; }
     .act-btn { width: 46px; height: 46px; border-radius: 50%; border: 0; background: #fff; color: #1d2a4d; cursor: pointer; display: flex; align-items: center; justify-content: center; }
     .act-btn:hover, .act-del:hover { filter: brightness(1.1); }
-    .view .view-head { display: flex; justify-content: space-between; align-items: baseline; }
-    .modal-bg:has(.view) { background: rgba(6, 10, 24, .96); }
-    .modal:has(.view) { width: fit-content; max-width: 100%; background: transparent; box-shadow: none; padding: 8px 16px; color: #fff; --vh: 90vh; }
-    .modal:has(.view) .view-head h2 { color: #fff; }
-    .view .view-head span { color: #b9bfd3; font-weight: 700; }
-    .view-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 10px; margin-top: 8px; width: min(94vw, calc(8 * (90vh - 120px) / 4 / 1.375 + 70px)); }
-    @media (max-width: 1000px) { .view-grid { grid-template-columns: repeat(5, 1fr); } }
-    @media (max-width: 640px) { .view-grid { grid-template-columns: repeat(3, 1fr); } }
-    .view-card { position: relative; }
-    .view-card img { width: 100%; display: block; border-radius: 6px; aspect-ratio: 240 / 330; object-fit: cover; background: #2a2e3d; }
-    .view-card .nimg { display: flex; align-items: center; justify-content: center; aspect-ratio: 240 / 330; background: #2a2e3d; border-radius: 6px; padding: 6px; text-align: center; font-size: 12px; }
-    .view-card .cnt { position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%); width: 38px; height: 42px; display: flex; align-items: center; justify-content: center; background: #c8102e; color: #fff; font-weight: 800; font-size: 20px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); filter: none; }
     .grid-wrap { margin-top: 12px; }
     .grid-wrap .deck-group { display: flex; align-items: baseline; gap: 10px; color: #fff; margin: 0 2px 10px; border-bottom: 1px solid rgba(255,255,255,.14); padding-bottom: 6px; }
     .grid-wrap .deck-group span { font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 19px; }
@@ -153,19 +139,6 @@
     .create-tile .plus { font-size: 56px; line-height: 1; }
     .create-tile .label { margin-top: 10px; background: #fff; color: #3d4b6b; border-radius: 6px; padding: 4px 10px; font-weight: 700; font-size: 13px; }
     .deck .warn { position: absolute; top: 8px; left: 8px; z-index: 3; color: #d7262e; font-size: 22px; line-height: 1; text-shadow: 0 0 3px #fff; }
-    .deck .actions { display: none; position: absolute; inset: 0; border-radius: 18px; background: rgba(9, 18, 44, .78); z-index: 4; }
-    .deck:hover .actions, .deck:focus-within .actions { display: block; }
-    .deck .actions .act-del { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: #d7262e; cursor: pointer; display: flex; align-items: center; justify-content: center; }
-    .deck .actions .act-del { width: 34px; height: 34px; background: none; padding: 0; }
-    .deck .actions .act-del svg { width: 34px; height: 34px; display: block; }
-    .deck .actions .act-row { position: absolute; inset: 0; display: block; pointer-events: none; }
-    .deck .actions .act-row .act-btn { pointer-events: auto; }
-    .deck .actions [data-label] { position: absolute; }
-    .deck .actions .act-dup { top: 8px; left: 8px; width: 34px; height: 34px; border-radius: 50%; border: 0; background: #fff; color: #1d2a4d; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
-    .deck .actions .act-btn[data-act="edit"] { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
-    .deck .actions .act-btn[data-act="view"] { position: absolute; left: 14px; bottom: 14px; }
-    .deck .actions .act-btn[data-act="export"] { position: absolute; right: 14px; bottom: 14px; }
-    .deck .actions .act-btn { width: 46px; height: 46px; border-radius: 50%; border: 0; background: #fff; color: #1d2a4d; cursor: pointer; display: flex; align-items: center; justify-content: center; }
     .ftabs { display: flex; gap: 10px; margin: 6px 0 4px; flex-wrap: wrap; }
     .ftabs .dtab { font-family: Nunito, ui-sans-serif, system-ui, "Segoe UI", sans-serif; font-weight: 800; padding: 12px 18px; border-radius: 12px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); color: #fff; cursor: pointer; }
     .ftabs .dtab b { font: inherit; font-weight: 800; color: inherit; letter-spacing: 0; }
@@ -183,6 +156,7 @@
 <body>
   <header class="site-bar" data-page="decks"></header>
   <script src="/topbar.js"></script>
+  <script src="/deck-view.js"></script>
   <main>
 
     <div id="tabs" class="ftabs"></div>
@@ -205,7 +179,7 @@
       render();
     }
 
-    const EYE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const EYE = deckView.EYE; // deck-view.js
     const EXPORT = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l5-2v13l-5-2z"/><path d="M8 5h6a1 1 0 0 1 1 1v3"/><path d="M8 18h6a1 1 0 0 0 1-1v-1"/><path d="M13 12h8"/><path d="M18 9l3 3-3 3"/></svg>';
     const PENCIL = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
     const fmtDate = (iso) => (iso ? new Date(iso).toLocaleString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
@@ -307,33 +281,10 @@
     }
 
     // ---------------- view: a read-only deck list with card pictures, grouped like Limitless
-    async function openView(key, builtin) {
-      let info;
-      if (builtin) {
-        const d = await (await fetch('/data/decks/' + key + '/cards.json')).json();
-        info = { name: (builtins.find((b) => b.key === key) || {}).name || d.name || key, list: d.cards.map((c) => `${c.count} ${c.name} ${c.set} ${String(c.id).split('-').pop()}`).join('\n') };
-      } else info = await (await fetch('/api/decks/' + key + '/info')).json();
-      const r = await (await fetch('/api/decks/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: info.list || '' }) })).json();
-      // Like Limitless: one wall of big cards, Pokémon then Trainers then Energy, a red badge with the count.
-      const order = { pokemon: 0, trainer: 1, energy: 2 };
-      const list = r.found.slice().sort((a, b) => (order[a.kind] ?? 1) - (order[b.kind] ?? 1) || b.count - a.count || a.name.localeCompare(b.name));
-      const total = r.found.reduce((a, f) => a + f.count, 0);
-      openModal(`<div class="view"><div class="view-head"><h2>${esc(info.name)}</h2></div>
-        <div class="view-grid">${list.map((f) => `<div class="view-card" data-id="${esc(f.id)}">
-          ${f.img ? `<img src="${esc(f.img)}" alt="${esc(f.name)}" loading="lazy">` : `<span class="nimg">${esc(f.name)}</span>`}
-          <span class="cnt">${f.count}</span></div>`).join('')}</div></div>`, () => {
-        // Right-click a card for a large picture.
-        document.querySelector('.view-grid').addEventListener('contextmenu', async (e) => {
-          const tile = e.target.closest('.view-card');
-          const img = tile?.querySelector('img');
-          if (!img) return;
-          e.preventDefault();
-          if (!pool) pool = await (await fetch('/api/decks/pool')).json();
-          showBig(pool.find((c) => c.id === tile.dataset.id)?.imgLarge || img.src);
-        });
-      });
+    // deck-view.js draws it; the Play page's deck picker uses the same code.
+    function openView(key, builtin) {
+      deckView.open(key, { builtin, name: builtin ? (builtins.find((b) => b.key === key) || {}).name : '' });
     }
-
     // ---------------- export: the 60 cards as text for Limitless TCG or Pokémon TCG Live
     async function openExport(key) {
       const r = await fetch('/api/decks/export/' + key);
@@ -472,13 +423,7 @@
     const KIND_LABEL = { pokemon: 'Pokémon', trainer: 'Trainers', energy: 'Energy' };
     let pool = null;
 
-    function showBig(src) {
-      const bg = document.createElement('div');
-      bg.className = 'big-preview';
-      bg.innerHTML = `<img src="${esc(src)}" alt="">`;
-      bg.onclick = () => bg.remove();
-      document.body.appendChild(bg);
-    }
+    const showBig = (src) => deckView.showBig(src); // the same large picture as the deck view (deck-view.js)
 
     async function openBuilder(deck) {
       if (!pool) pool = await (await fetch('/api/decks/pool')).json();
