@@ -157,6 +157,8 @@
       box-shadow: 0 16px 40px rgba(0, 0, 0, .5); opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease; }
     #toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
     #toast.bad { background: #c41e28; }
+    #toast.above { transform: translate(-50%, -100%) translateY(6px); white-space: nowrap; font-size: 15px; padding: 10px 16px; }
+    #toast.above.show { transform: translate(-50%, -100%); }
   </style>
 </head>
 <body>
@@ -308,7 +310,7 @@
           if (act === 'delete') confirmDelete(key);
           if (act === 'edit') openEdit(key);
           if (act === 'duplicate') openDuplicate(key, builtin);
-          if (act === 'export') openExport(key);
+          if (act === 'export') openExport(key, e.target.closest('[data-act]'));
           if (act === 'fav') toggleFavourite(key);
           if (act === 'active') { try { localStorage.setItem('tcg-mydeck', key); } catch { /* storage unavailable */ } render(); }
         };
@@ -332,9 +334,10 @@
     }
     // ---------------- export: the 60 cards as text for Limitless TCG or Pokémon TCG Live
     // Export copies the list straight to the clipboard and says so in the middle of the screen (no window).
-    async function openExport(key) {
+    async function openExport(key, from) {
+      const at = from?.getBoundingClientRect(); // the notice shows just above the button that was clicked
       const r = await fetch('/api/decks/export/' + key).catch(() => null);
-      if (!r?.ok) return toast('Could not read this deck.', true);
+      if (!r?.ok) return toast('Could not read this deck.', true, at);
       const d = await r.json();
       let ok = true;
       try { await navigator.clipboard.writeText(d.text); } catch {
@@ -345,14 +348,21 @@
         try { ok = document.execCommand('copy'); } catch { ok = false; }
         ta.remove();
       }
-      toast(ok ? `${d.name} copied. Paste it into Limitless TCG or Pokémon TCG Live.` : 'Could not copy to the clipboard.', !ok);
+      toast(ok ? 'Deck list exported to the clipboard' : 'Could not copy to the clipboard.', !ok, at);
     }
     let toastTimer = 0;
-    function toast(text, bad = false) {
+    // A short notice above `at` (a button's box), kept on screen; without `at`, in the middle of the screen.
+    function toast(text, bad = false, at = null) {
       let el = document.getElementById('toast');
       if (!el) { el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
       el.textContent = text;
       el.classList.toggle('bad', bad);
+      el.classList.toggle('above', !!at);
+      if (at) {
+        const half = el.offsetWidth / 2 + 8;
+        el.style.left = Math.min(Math.max(at.left + at.width / 2, half), innerWidth - half) + 'px';
+        el.style.top = Math.max(at.top - 12, el.offsetHeight + 8) + 'px';
+      } else { el.style.left = ''; el.style.top = ''; }
       el.classList.add('show');
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
