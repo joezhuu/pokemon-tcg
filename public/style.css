@@ -2042,10 +2042,8 @@ body.log-open .undo-split { visibility: hidden; }
 .mon .hpbar { display: none !important; }
 /* Energy symbols: a row along the bottom edge from the left, hanging a little out of the card, sized for 4 per card
    (like the big card). Past 4 Energy, one symbol per type with its count. */
-.mon .top-card .en-row { left: 0; right: 8%; bottom: 0; max-width: none; translate: 0 45%; justify-content: flex-start; flex-wrap: wrap-reverse; align-items: flex-start; gap: 2%; row-gap: 3px; z-index: 25; } /* 4 per row; a 5th type starts a row above */
-.mon .top-card .en-row > .ei, .mon .top-card .en-row > .en-n, .mon.active .top-card .en-row > .ei { flex: 0 0 23%; width: auto; height: auto; aspect-ratio: 1; }
-.mon .top-card .en-row:has(.en-n) { column-gap: 5%; }
-.mon .top-card .en-row:has(.en-n) > *, .mon.active .top-card .en-row:has(.en-n) > .ei { flex-basis: 21%; } /* room for the count badges */
+.mon .top-card .en-row { left: 0; right: 0; bottom: 0; max-width: none; translate: 0 45%; justify-content: flex-start; flex-wrap: wrap-reverse; align-items: flex-start; gap: 0; row-gap: 3px; z-index: 25; } /* 5 per row, no gaps; a 6th starts a row above */
+.mon .top-card .en-row > .ei, .mon .top-card .en-row > .en-n, .mon.active .top-card .en-row > .ei { flex: 0 0 20%; width: auto; height: auto; aspect-ratio: 1; }
 .mon .top-card .en-row .ei { box-sizing: border-box; border-width: 1.5px; box-shadow: 0 1px 3px rgba(0,0,0,.6); }
 .mon .top-card .en-row .ei i, .mon.active .top-card .en-row .ei i { width: 62%; height: 62%; }
 .mon .top-card .en-row .en-n { position: relative; display: block; }
@@ -2114,8 +2112,8 @@ body.log-open .undo-split { visibility: hidden; }
 #mon-zoom .mz-retreat { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 8px 22px; border-radius: 8px; background: var(--tint); color: #fff; font-size: 16px; font-weight: 800; }
 #mon-zoom .mz-retreat:hover, #mon-zoom .mz-retreat:focus-visible { outline: 3px solid #ffcb05; outline-offset: -3px; }
 /* Energy: big enough that 4 fill the card's width, from the left; their centres sit on the card's bottom edge. */
-#mon-zoom .en-row.big { top: auto; bottom: 0; left: 0; right: 8%; transform: translateY(50%); gap: 2%; row-gap: 6px; flex-wrap: wrap-reverse; align-items: flex-start; justify-content: flex-start; }
-#mon-zoom .en-row.big > * { flex: 0 0 23%; }
+#mon-zoom .en-row.big { top: auto; bottom: 0; left: 0; right: 0; transform: translateY(50%); gap: 0; row-gap: 6px; flex-wrap: wrap-reverse; align-items: flex-start; justify-content: flex-start; }
+#mon-zoom .en-row.big > * { flex: 0 0 20%; }
 #mon-zoom .en-row.big .ei { width: 100%; height: auto; aspect-ratio: 1; border-width: 3px; }
 #mon-zoom .en-row.big .ei i { width: 62%; height: 62%; }
 #mon-zoom .en-row.big .en-n b { min-width: 30px; font-size: 18px; line-height: 30px; right: -4px; bottom: -2px; }

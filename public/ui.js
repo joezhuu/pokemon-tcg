@@ -48,13 +48,13 @@ const icon = (name) => `<i class="ic ic-${name}"></i>`;
 const energyIcon = (type) => (type?.includes('|') ? type.split('|').map((x) => energyIcon(x)).join('')
   : `<span class="ei ei-${type}" style="--c:var(--${type})" title="${esc(t('type.' + type))}"><i></i></span>`);
 // Energy symbols along the bottom of a Pokémon card, same types side by side: one per Energy up to 4;
-// past 4, one per type with the count on it (no count on a type with just 1).
+// past 5, one per type with the count on it (no count on a type with just 1).
 const enIcons = (cards) => {
   // Grouped by type. Each symbol carries its card (data-hov) so hovering it shows that Energy card big.
   const groups = new Map();
   cards.forEach((c) => groups.set(c.energyType, [...(groups.get(c.energyType) || []), c]));
   const tagged = (k, c) => energyIcon(k).replace('<span ', `<span data-hov="u${c.uid}" `);
-  if (cards.length <= 4) return [...groups].map(([k, cs]) => cs.map((c) => tagged(k, c)).join('')).join('');
+  if (cards.length <= 5) return [...groups].map(([k, cs]) => cs.map((c) => tagged(k, c)).join('')).join('');
   return [...groups].map(([k, cs]) => (cs.length === 1 ? tagged(k, cs[0])
     : `<span class="en-n" data-hov="u${cs[0].uid}">${energyIcon(k)}<b>${cs.length}</b></span>`)).join('');
 };
