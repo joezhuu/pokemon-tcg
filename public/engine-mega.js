@@ -95,6 +95,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       if (m.effects.pollen && this.turn === m.effects.pollen.turn + 2 && this.current !== q) n += m.effects.pollen.n; // Plentiful Pollen (Ribombee): KO'd during the attacker's next turn
       if (by && n > 0 && !q.legacyUsed && m.energy.some((en) => en.special === 'legacy') && this.ownerOf(by) !== q) { n -= 1; q.legacyUsed = true; } // Legacy Energy: once per game
       if (by && isEx(by.card) && m.card.powerKind === 'fragileHusk' && this.powerOn(m)) return 0; // Fragile Husk
+      if (by && this.koAtkFx?.extraPrizeOnKO && this.ownerOf(by) !== q) n += 1; // Amp You Very Much (Iron Hands ex, PRE)
       if (by && by.card.powerKind === 'greedyEater' && this.powerOn(by) && m.card.stage === 0 && this.ownerOf(by) !== q) n += 1; // Greedy Eater
       return n + this.swshPrizeBonus(q, m);
     },

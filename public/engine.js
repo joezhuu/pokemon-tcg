@@ -1915,9 +1915,9 @@ export class Game {
     if (this.allMons(p).includes(a)) a.effects.lastAtk = { atk: atk.name, expires: this.turn + 2 };
     if (this.modern) this.checkEnergyRules();
     this.update();
-    this.koBy = a;
+    this.koBy = a; this.koAtkFx = atk.fx; // koAtkFx: Amp You Very Much (Iron Hands ex) takes 1 more Prize
     await this.handleKOs(p);
-    this.koBy = null;
+    this.koBy = null; this.koAtkFx = null;
     // Shadowy Side Kick: if the Defending PokAcmon was Knocked Out, no damage or effects of attacks on this one next turn.
     if (this.modern && atk.fx.shieldIfKO && d && !this.allMons(this.opp(p)).includes(d) && this.allMons(p).includes(a)) {
       a.effects.shield = { kind: 'all', expires: this.turn + 1 };
