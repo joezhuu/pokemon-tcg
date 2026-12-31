@@ -2846,7 +2846,7 @@ let hovEl = null;
 function hovHide() { hovEl = null; hovCard.hidden = true; }
 function hovTarget(t) {
   if (!t?.closest || t.closest('#preview, #modal, #mon-zoom, .setup-ov, .prize-ov')) return null;
-  const el = t.closest('[data-hov]') || t.closest('#hand .hcard[data-inspect]') || t.closest('.mon[data-inspect] .top-card')?.closest('.mon');
+  const el = t.closest('[data-hov]') || t.closest('#hand .hcard[data-inspect]') || t.closest('#stadium img[data-inspect]') || t.closest('.mon[data-inspect] .top-card')?.closest('.mon');
   if (!el) return null;
   const key = el.dataset.hov || el.dataset.inspect;
   const card = inspectables.get(key);
