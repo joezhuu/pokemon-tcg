@@ -713,7 +713,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
       if (fx.benchFromDiscard && p.bench.length < this.benchMax(p)) { // a number: 1 Basic; { n, type }: King's Order (up to 3 Basic Water)
         const bfd = typeof fx.benchFromDiscard === 'object' ? fx.benchFromDiscard : { n: 1 };
         for (let k = 0; k < bfd.n && p.bench.length < this.benchMax(p); k++) {
-          const x = await this.pickCard(p, 'search', p.discard.filter((y) => isBasic(y) && (!bfd.type || y.type === bfd.type)), 'prompt.q.fromDiscard', { c: atk.name }, 'Choose a Basic Pokémon from your discard pile to put onto your Bench.', { of: bfd.n, none: k > 0 || bfd.n > 1, unique: false, ai: (y) => y.hp });
+          const x = await this.pickCard(p, 'search', p.discard.filter((y) => isBasic(y) && (!bfd.type || y.type === bfd.type) && (!bfd.name || y.name === bfd.name)), 'prompt.q.fromDiscard', { c: atk.name }, 'Choose a Basic Pokémon from your discard pile to put onto your Bench.', { of: bfd.n, none: k > 0 || bfd.n > 1, unique: false, ai: (y) => y.hp });
           if (!x) break;
           const nm = new Mon(this.pullFromDiscard(p, x), this.turn); p.bench.push(nm); this.plog(p, 'log.bench', { c: C(x) });
         }

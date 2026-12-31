@@ -720,6 +720,9 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       }
       // Rocket Brain (Team Rocket's Orbeetle): move 1 damage counter from a Team Rocket's PokAcmon to another of yours, as often as you like.
       // (pkind weedOut only borrows the bot's "rarely worth it" score, so a bot can't loop; useAbility checks rocketBrain first.)
+      // Cursed Blast (Dusclops, Dusknoir PRE): pkind weedOut borrows the bot's low score, so the bot rarely Knocks Out its own Pokémon.
+      for (const m of this.allMons(p)) if (m.card.powerKind === 'cursedBlast' && this.powerOn(m) && !p.flags.powers?.[m.id] && this.allMons(this.opp(p)).some((x) => !this.abilityImmune(x)))
+        add('power', lbl('ability', { m: m.name, pw: m.card.power.name }), `Ability ${m.card.power.name} of ${m.name}: put ${m.card.power.counters} damage counters on 1 of the opponent's Pokémon; then ${m.name} is Knocked Out.`, { target: m, pkind: 'weedOut', cursedBlast: true });
       for (const m of this.allMons(p)) if (m.card.powerKind === 'rocketBrain' && this.powerOn(m) && this.allMons(p).some((x) => x.damage && x.name.startsWith("Team Rocket's")) && this.allMons(p).length > 1) {
         add('power', lbl('ability', { m: m.name, pw: m.card.power.name }), `Ability ${m.card.power.name} of ${m.name}: move 1 damage counter from one of your Team Rocket's PokAcmon to another of your PokAcmon. As often as you like.`, { target: m, pkind: 'weedOut', rocketBrain: true });
         break;
@@ -774,6 +777,17 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         this.plog(p, 'log.ability', { m: m.name, pw: m.card.power.name });
         for (let k = 0; k < 2; k++) { const y = await this.pickCard(p, 'discard', p.hand, 'prompt.q.discard1', { c: m.card.power.name }, 'Choose a card from your hand to discard.', { unique: false, ai: (z) => (z.kind === 'energy' ? 1 : 0) }); if (y) p.discard.push(this.takeFromHand(p, y)); }
         this.plog(p, 'log.t.drewN', { n: this.draw(p, 1) });
+        return;
+      }
+      if (act.cursedBlast) {
+        const m = act.target, o = this.opp(p), power = m.card.power;
+        p.flags.powers[m.id] = true;
+        this.plog(p, 'log.ability', { m: m.name, pw: power.name });
+        const n = 10 * (power.counters || 5);
+        const t = await this.pickMon(p, 'snipe', this.allMons(o).filter((x) => !this.abilityImmune(x)), 'prompt.q.counters', { c: power.name, n: n / 10 }, "Put damage counters on which of the opponent's Pokémon?", (x) => (x.hpLeft <= n ? 80 + (x.card.prizes || 1) * 10 : 0) - x.hpLeft / 10);
+        if (t) { await this.spread(m, [[t, n]], { counters: true }); this.log('log.counters', { n: n / 10, list: t.name }, 'dmg'); }
+        m.damage = Math.max(m.damage, m.maxHp);
+        await this.handleKOs(p);
         return;
       }
       if (act.rocketBrain) {
@@ -1093,6 +1107,14 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           }
           break;
         }
+        case 'cursedBlast': { // Dusclops / Dusknoir (PRE): damage counters on 1 of the opponent's Pokémon, then this Pokémon is Knocked Out
+          const n = 10 * (m.card.power.counters || 5);
+          const t = await this.pickMon(p, 'snipe', this.allMons(o).filter((x) => !this.abilityImmune(x)), 'prompt.q.counters', { c: power.name, n: n / 10 }, "Put damage counters on which of the opponent's Pokémon?", (x) => (x.hpLeft <= n ? 80 + (x.card.prizes || 1) * 10 : 0) - x.hpLeft / 10);
+          if (t) { await this.spread(m, [[t, n]], { counters: true }); this.log('log.counters', { n: n / 10, list: t.name }, 'dmg'); }
+          m.damage = Math.max(m.damage, m.maxHp);
+          await this.handleKOs(p);
+          break;
+        }
         case 'flusteredLeap': { // Misty's Psyduck (DRI): bottom card discarded, this Pokémon goes on top of the deck
           const bottom = p.deck.shift(); if (!bottom) break;
           p.discard.push(bottom); this.plog(p, 'log.milledCard', { c: C(bottom) });
@@ -1405,6 +1427,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           p.flags.supporter = saved;
         }
       }
+      if (fx.snipeAnySelfCounters && this.allMons(p).includes(a) && a.counters) { // Roaring Scream (Scream Tail, PRE): per damage counter on this Pokémon
+        const n0 = fx.snipeAnySelfCounters * a.counters;
+        const t = await this.pickMon(p, 'snipe', this.allMons(o), 'prompt.q.snipeAny', { c: atk.name, n: n0 }, `Choose any of the opponent's Pokémon to take ${n0} damage.`, (x) => (x.hpLeft <= n0 ? 50 : 0) - x.hpLeft / 10);
+        if (t) { const n = t === o.active ? this.finalDamage(a, t, n0).dmg : n0; await this.spread(a, [[t, n]]); this.log('log.benchSnipe', { n, list: t.name }, 'dmg'); }
+      }
       if (fx.peekTopMayDiscard && p.deck.length) { // Brighten and Burn (Litwick, WHT)
         const top = p.deck.at(-1);
         this.plog(p, 'log.t.sawHand', { list: this.secret(p, top.name), c: atk.name });
@@ -1503,7 +1530,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           this.shuffleDeck(p);
         }
       }
-      if (fx.shuffleOppBench && o.bench.length) { // Slowing Perfume: 1 of the opponent's Benched Pokémon and its cards into their deck
+      if (fx.angelite) p.angeliteTurn = this.turn;
+      for (let k = 0; fx.shuffleOppBench && o.bench.length && k < (typeof fx.shuffleOppBench === 'number' ? fx.shuffleOppBench : 1); k++) { // Slowing Perfume: 1 of the opponent's Benched Pokémon and its cards into their deck; a number: Angelite (2)
         const t = await this.pickMon(p, 'snipe', o.bench, 'prompt.q.shuffleOpp', { c: atk.name }, "Shuffle which of the opponent's Benched Pokémon into their deck?", (x) => (x.card.prizes || 1) * 10 + x.energy.length * 5 + x.card.stage * 3);
         if (t) { o.deck.push(...this.removeFromPlay(o, t)); this.shuffleDeck(o); this.plog(o, 'log.shuffledIn', { m: t.name }); }
       }
@@ -1994,9 +2022,10 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.shuffleAllEnergySelf && this.allMons(p).includes(a) && a.energy.length) { const n = a.energy.length; p.deck.push(...a.energy.splice(0)); this.shuffleDeck(p); this.plog(p, 'log.t.shuffledBack', { c: atk.name, n }); } // Sonic Ripper
       if (fx.koExtraPrize && d && d.damage >= d.maxHp) d.extraPrize = fx.koExtraPrize; // Mysterious Signal: KO'd by this attack's damage
       if (fx.devolveOppAll) for (const x of this.allMons(o).filter((y) => y.stack.length > 1 && !this.effectsBlocked(y))) { // Miraculous Shine
-        const top = x.stack.pop(); o.hand.push(top); x.status = {};
-        this.log('log.devolved', { m: top.name, to: x.name }, 'status');
+        const top = x.stack.pop(); x.status = {};
+        if (fx.devolveOppAll === 'deck') { o.deck.push(top); this.log('log.devolvedDeck', { m: top.name, to: x.name }, 'status'); } else { o.hand.push(top); this.log('log.devolved', { m: top.name, to: x.name }, 'status'); }
       }
+      if (fx.devolveOppAll === 'deck') this.shuffleDeck(o); // Amazez (Espeon ex, PRE)
       if (fx.healAllBoth) for (const x of this.players.flatMap((q) => this.allMons(q))) if (x.damage) await this.heal(x, fx.healAllBoth); // Gentle Light
       if (fx.healBenchTag) { // Supportive Singing: heal 1 of your Benched Pokémon with the tag (Ancient)
         const hurt = p.bench.filter((x) => x.damage && x.card.tags?.includes(fx.healBenchTag.tag));

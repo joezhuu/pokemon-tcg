@@ -710,6 +710,7 @@ export class Game {
         if (fx.copyBenchTag && !p.bench.some((x) => x.card.tags?.includes(fx.copyBenchTag) && x.card.attacks.length)) return;
         if (fx.notFirstTurnSecond && this.turn === 2) return;
         if (fx.onlyTurn2 && this.turn !== 2) return; // Slowing Perfume: going second, first turn only
+        if (fx.angelite && p.angeliteTurn === this.turn - 2) return; // Angelite (Sylveon ex, PRE): not two turns in a row
         if (fx.onlyTurn2 && fx.shuffleOppBench && !this.opp(p).bench.length) return; // Unified Beatdown: not on the second player's first turn
         if (fx.copyBenchPrefix && !p.bench.some((x) => x.name.startsWith(fx.copyBenchPrefix) && x.card.attacks.length)) return; // Night Joker (N's)
         if (fx.flipMetronome && !d?.card.attacks.length) return;
