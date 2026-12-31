@@ -1019,6 +1019,7 @@ export class Game {
       if (fx.timesBenchPrefixCounters && me) base = fx.timesBenchPrefixCounters.n * me.bench.filter((x) => x.name.startsWith(fx.timesBenchPrefixCounters.prefix)).reduce((t, x) => t + x.counters, 0); // Raging Curse
       if (fx.bonusIfSelfUndamaged && !a.damage) base += fx.bonusIfSelfUndamaged; // Vigorous Tackle
       if (fx.timesDefConditions) base = fx.timesDefConditions * d.conditions().length; // Hazardous Venom
+      if (fx.plusDefConditions) base += fx.plusDefConditions * d.conditions().length; // Assassin Blade
       if (fx.timesNameHasInPlayBoth) base = fx.timesNameHasInPlayBoth.n * this.players.reduce((t, q) => t + this.allMons(q).filter((x) => fx.timesNameHasInPlayBoth.names.some((s) => x.name.includes(s))).length, 0); // Explode Together Now
       if (fx.bonusIfBenchNameHas && me?.bench.some((x) => x.name.includes(fx.bonusIfBenchNameHas.name))) base += fx.bonusIfBenchNameHas.n; // Love Impact ("Nidoking" in its name)
       if (fx.bonusIfDefStage && d.card.stage === fx.bonusIfDefStage.stage) base += fx.bonusIfDefStage.n; // Giant Rock (Stage 2)
