@@ -100,6 +100,7 @@ export class Mon {
       if (q) hp += 50 * Math.max(0, PRIZES - liveGame.opp(q).prizes.length);
     }
     if (this.card.powerKind === 'craftsmanship' && liveGame?.powerOn(this)) hp += 40 * this.energyTypes.filter((t) => isType(t, 'Fighting')).length; // Craftsmanship
+    if (this.card.powerKind === 'scaleUp' && this.energyTypes.filter((t) => isType(t, 'Grass')).length >= 6 && liveGame?.powerOn(this)) hp += 250; // Scale Up (Alolan Exeggutor, MEP)
     if (this.card.powerKind === 'tyranicallyGutsy' && this.energy.some((en) => en.special) && liveGame?.powerOn(this)) hp += 150; // Tyrannically Gutsy
     if (this.card.powerKind === 'adrenaPower' && this.energyTypes.some((t) => isType(t, 'Darkness')) && liveGame?.powerOn(this)) hp += 100; // Adrena-Power (Okidogi)
     return hp;
@@ -1102,6 +1103,7 @@ export class Game {
       if (fx.timesOppHand) base = fx.timesOppHand * (foe ? foe.hand.length : 0);
       if (fx.timesTagInPlay) base = fx.timesTagInPlay.n * (me ? this.allMons(me).filter((x) => x.card.tags?.includes(fx.timesTagInPlay.tag)).length : 0);
       if (fx.bonusIfOwnPrizes && me && me.prizes.length === fx.bonusIfOwnPrizes.n) base += fx.bonusIfOwnPrizes.bonus; // Welcoming Tail (Steelix, MEG)
+    if (fx.bonusIfBenchShadowy && me && me.bench.some((x) => x.energy.some((en) => en.special === 'shadowyDarkness'))) base += fx.bonusIfBenchShadowy; // Shadowy Whip (Zarude, MEP)
     if (fx.bonusIfHandEmpty && me && !me.hand.length) base += fx.bonusIfHandEmpty; // All Out (Slowbro, MEP)
     if (fx.bonusIfDiscardPower && me && me.discard.filter((x) => x.power?.name === fx.bonusIfDiscardPower.name).length >= fx.bonusIfDiscardPower.min) base += fx.bonusIfDiscardPower.n; // Vengeful Anchor (Dhelmise, MEP)
     if (fx.bonusIfOppPrizesLE && foe && foe.prizes.length <= fx.bonusIfOppPrizesLE.max) base += fx.bonusIfOppPrizesLE.n;
@@ -1815,6 +1817,7 @@ export class Game {
 
   applyStatus(m, s) {
     if (this.modern && this.statusImmune(m)) { this.log('log.immune', { m: m.name }, 'status'); return; }
+    if (this.modern && s === 'confused' && m.card.powerKind === 'dopeyFace' && this.powerOn(m)) { this.log('log.immune', { m: m.name }, 'status'); return; } // Dopey Face (Slowpoke, MEP)
     if (this.modern && s === 'asleep' && m.card.powerKind === 'insomnia' && this.powerOn(m)) { this.log('log.immune', { m: m.name }, 'status'); return; } // Insomnia (Hoothoot)
     if (s === 'asleep' || s === 'paralyzed' || s === 'confused') { delete m.status.asleep; delete m.status.paralyzed; delete m.status.confused; }
     m.status[s] = s === 'poisoned' && typeof m.status.poisoned === 'number' ? m.status.poisoned : true; // Toxic / Severe Poison keep their counters
@@ -2284,6 +2287,15 @@ export class Game {
         await this.spread(a, [[t, n]]);
         this.log('log.benchSnipe', { n, list: t.name }, 'dmg');
         if (fx.snipeAny.noPower && t.card.powerKind) { t.effects.noPower = { expires: this.turn + 1 }; this.log('log.noPower', { m: t.name }, 'status'); }
+      }
+    }
+    if (fx.snipeAnyByCounters) { // Stealthy Slash (Greninja ex, MEP): 30 per damage counter on the chosen Pokémon (W/R only on the Active)
+      const per = fx.snipeAnyByCounters;
+      const t = await this.pickMon(p, 'snipe', this.allMons(o).filter((x) => x.damage > 0), 'prompt.q.snipeByCounters', { c: atk.name, n: per }, `Which of the opponent's Pokémon takes ${per} damage for each damage counter on it?`, (x) => (x.hpLeft <= per * x.counters ? 50 : 0) + x.counters);
+      if (t) {
+        const raw = per * t.counters, n = this.modern && t === o.active ? this.finalDamage(a, t, raw).dmg : raw;
+        await this.spread(a, [[t, n]]);
+        this.log('log.benchSnipe', { n, list: t.name }, 'dmg');
       }
     }
     if (fx.spreadOppEx) { // Photon Bullets: damage to each of the opponent's Pokémon ex (W/R only on the Active)

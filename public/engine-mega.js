@@ -399,6 +399,9 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'frostyFlapping':
           if (usable(mon) && handEnergy('Water') && ['Moltres', 'Zapdos'].every((n) => this.allMons(p).some((x) => x.name === n))) A('attach a basic Water Energy from your hand to this PokAcmon (you have Moltres and Zapdos in play). Once per turn.');
           break;
+        case 'flashPopFlapping':
+          if (usable(mon) && handEnergy('Lightning') && ['Moltres', 'Articuno'].every((n) => this.allMons(p).some((x) => x.name === n))) A('attach a basic Lightning Energy from your hand to this Pokémon (you have Moltres and Articuno in play). Once per turn.');
+          break;
         case 'fieryFlapping':
           if (usable(mon) && handEnergy('Fire') && ['Articuno', 'Zapdos'].every((n) => this.allMons(p).some((x) => x.name === n))) A('attach a basic Fire Energy from your hand to this Pokémon (you have Articuno and Zapdos in play). Once per turn.');
           break;
@@ -462,6 +465,12 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'flaringMagic': await discardFromHand('Fire'); this.plog(p, 'log.t.drewN', { n: this.draw(p, Math.max(0, 7 - p.hand.length)) }); break;
         case 'frostyFlapping': {
           const en = await pickHand('prompt.q.energyFromHand', ofType('Water'), () => 1);
+          if (!en) break;
+          await this.attachHandCard(p, en, m);
+          break;
+        }
+        case 'flashPopFlapping': {
+          const en = await pickHand('prompt.q.energyFromHand', ofType('Lightning'), () => 1);
           if (!en) break;
           await this.attachHandCard(p, en, m);
           break;
