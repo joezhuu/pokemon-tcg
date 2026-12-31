@@ -210,11 +210,17 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           break;
         }
         case 'energySwitch': {
-          const from = await this.pickMon(p, 'chargeFrom', this.allMons(p).filter((x) => x.energy.some(basicEnergy)), 'prompt.q.moveFrom', { c: C(c) }, 'Move a basic Energy away from which Pokémon?', (x) => (x === p.active ? -1 : 1));
-          const to = await this.pickMon(p, 'sabrinaTo', this.allMons(p).filter((x) => x !== from), 'prompt.q.moveTo', { c: C(c) }, 'Move it onto which Pokémon?', (x) => (x === p.active ? 5 : 0));
-          const i = from.energy.findIndex(basicEnergy);
-          to.energy.push(...from.energy.splice(i, 1));
-          this.log('log.energyMoved', { a: from.name, b: to.name, t: { $type: typeOf(to.energy.at(-1)) } });
+          // One step: which basic Energy goes from which Pokémon onto which (dragged there on the board).
+          const mons = this.allMons(p);
+          const opts = mons.flatMap((from) => from.energy.filter(basicEnergy).flatMap((e) => mons.filter((to) => to !== from).map((to) => ({
+            id: `${e.uid}:${to.id}`, card: e, from, mon: to,
+            ai: (to === p.active ? 5 : 0) - (from === p.active ? 1 : 0) + (to.card.attacks?.some((a) => a.cost.includes(e.energyType)) ? 2 : 0),
+          }))));
+          if (!opts.length) break;
+          const id = await this.pick(p, 'moveEnergy', 'prompt.gen.title', 'prompt.q.energySwitch', opts, { params: { c: C(c) }, en: 'Drag 1 basic Energy from one of your Pokémon onto another of your Pokémon.' });
+          const o = opts.find((x) => x.id === id) || [...opts].sort((a, b) => b.ai - a.ai)[0];
+          o.mon.energy.push(...o.from.energy.splice(o.from.energy.indexOf(o.card), 1));
+          this.log('log.energyMoved', { a: o.from.name, b: o.mon.name, t: { $type: typeOf(o.card) } });
           break;
         }
         case 'nestBall': {

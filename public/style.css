@@ -2175,3 +2175,8 @@ body.es-dragging, body.es-dragging * { cursor: grabbing !important; user-select:
 .pay-fly.as-card .ei { display: none; }
 .pay-fly.as-card .drag-card { display: block; animation: drag-card-in .12s ease-out; }
 @keyframes drag-card-in { from { transform: scale(.4); opacity: .4; } }
+/* Energy Switch: your Energy symbols on the board can be grabbed and dragged to another Pokémon. */
+body.moving-energy #you-active .en-row [data-hov], body.moving-energy #you-bench .en-row [data-hov] { cursor: grab; touch-action: none; }
+.en-row .tp-movable { box-shadow: 0 0 0 2px #3b82f6; border-radius: 50%; }
+.en-row .tp-picked { box-shadow: 0 0 0 3px #fff, 0 0 10px #3b82f6; border-radius: 50%; }
+.en-row .tp-dragging { opacity: .25; }
