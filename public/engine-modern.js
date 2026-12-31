@@ -1701,6 +1701,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         if (o.active && !this.effectsBlocked(o.active)) o.active.damage = Math.max(o.active.damage, o.active.maxHp);
         a.damage = Math.max(a.damage, a.maxHp);
       }
+      if (fx.koIfDefSpecial && d && o.active === d && !this.effectsBlocked(d) && d.energy.some((en) => en.special)) { d.damage = Math.max(d.damage, d.maxHp); this.log('log.hydraBreath', { m: d.name }, 'dmg'); } // Bring Down the Axe (Haxorus SFA)
       if (fx.countersOnDamaged) { // Corrosive Winds (Yveltal SFA): damage counters on each of the opponent's damaged Pokémon
         const hits = this.allMons(o).filter((x) => x.damage && !this.effectsBlocked(x));
         if (hits.length) { await this.spread(a, hits.map((x) => [x, fx.countersOnDamaged * 10]), { counters: true }); this.log('log.counters', { n: fx.countersOnDamaged, list: names(hits) }, 'dmg'); }
@@ -2165,10 +2166,13 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.attachDiscardBench && p.bench.length) await this.attachFromDiscard(p, fx.attachDiscardBench.one && p.bench.length > 1 && p.discard.some((x) => basicEnergy(x)) ? [await this.pickMon(p, 'attachTo', p.bench, 'prompt.q.attachTo', { c: atk.name }, 'Attach them to which Benched Pokémon?', (x) => x.card.hp)].filter(Boolean) : p.bench, fx.attachDiscardBench.n || 1, (x) => basicEnergy(x) && (!fx.attachDiscardBench.type || x.energyType === fx.attachDiscardBench.type), atk.name, { upTo: !!fx.attachDiscardBench.n, instant: true });
       if (fx.searchBasicEnergy) {
         let n = 0;
+        const taken = new Set(); // distinct: Colorful Catch (Eevee SFA), different types
         for (let k = 0; k < fx.searchBasicEnergy.n; k++) {
-          const ok = fx.searchBasicEnergy.any ? (x) => x.kind === 'energy' : fx.searchBasicEnergy.type ? (x) => x.kind === 'energy' && x.energyType === fx.searchBasicEnergy.type : basicEnergy; // any: Parabolic Charge (Heliolisk SSP), Special Energy too // Water Reserve: "Water Energy cards"
+          const ok0 = fx.searchBasicEnergy.any ? (x) => x.kind === 'energy' : fx.searchBasicEnergy.type ? (x) => x.kind === 'energy' && x.energyType === fx.searchBasicEnergy.type : basicEnergy; // any: Parabolic Charge (Heliolisk SSP), Special Energy too
+          const ok = (x) => ok0(x) && !(fx.searchBasicEnergy.distinct && taken.has(x.energyType)); // Water Reserve: "Water Energy cards"
           const en = await this.pickCard(p, 'search', p.deck.filter(ok), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose a basic Energy from your deck.', { of: fx.searchBasicEnergy.n, none: true, ai: () => 1 });
           if (!en) break;
+          taken.add(en.energyType);
           p.hand.push(p.deck.splice(p.deck.indexOf(en), 1)[0]); n++;
         }
         this.shuffleDeck(p);
@@ -2177,7 +2181,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.searchAttach && typeof fx.searchAttach === 'object') {
         let n = 0;
         for (let k = 0; k < fx.searchAttach.n; k++) {
-          const ok = fx.searchAttach.any ? (x) => x.kind === 'energy' : (x) => basicEnergy(x) && x.energyType === fx.searchAttach.type; // any: "an Energy card"
+          const ok = fx.searchAttach.any ? (x) => x.kind === 'energy' : fx.searchAttach.basic ? basicEnergy : (x) => basicEnergy(x) && x.energyType === fx.searchAttach.type; // any: "an Energy card"
           const en = await this.pickCard(p, 'search', p.deck.filter(ok), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose an Energy to attach.', { of: fx.searchAttach.n, none: true, ai: (x) => (x.special ? 2 : 1) });
           if (!en) break;
           await this.hooks.onAttach?.({ p: p.idx, mon: a.id, card: en });
