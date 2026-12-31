@@ -956,6 +956,7 @@ export class Game {
       if (fx.timesOwnInPlay) base = fx.timesOwnInPlay * (me ? this.allMons(me).length : 0);
       if (fx.timesAllEnergy) base = fx.timesAllEnergy * this.players.reduce((s, q) => s + this.allMons(q).reduce((t, x) => t + x.energyTypes.length, 0), 0);
       if (fx.bonusIfTool && a.tools.length) base += fx.bonusIfTool;
+      if (fx.bonusIfDefTool && d.tools.length) base += fx.bonusIfDefTool; // Assault Bolt
       if (fx.plusLastHit && a.effects.lastHit) base += a.effects.lastHit.dmg || 0; // Juggernaut Horn: damage taken during the opponent's last turn
       if (fx.timesBenchMaxHp && me) base = fx.timesBenchMaxHp.n * me.bench.filter((x) => x.maxHp === fx.timesBenchMaxHp.hp).length; // Bouncy Circle
       if (fx.plusBenchDamaged && me) base += fx.plusBenchDamaged * me.bench.filter((x) => x.damage).length; // Horrifying Rondo
@@ -1104,6 +1105,7 @@ export class Game {
       if (fx.discardBenchNamedTimes) return [0, fx.discardBenchNamedTimes.n * (me ? me.bench.filter((x) => x.name === fx.discardBenchNamedTimes.name).length : 0)];
       if (fx.flipEachOpp) return [0, fx.flipEachOpp];
       if (fx.discardHandEnergyBonus) return [base, base + fx.discardHandEnergyBonus.n * Math.min(fx.discardHandEnergyBonus.max, me ? me.hand.filter((x) => x.kind === 'energy').length : 0)];
+      if (fx.revealHandNamed) { const k = Math.min(fx.revealHandNamed.max || 99, me ? me.hand.filter((x) => x.name === fx.revealHandNamed.name).length : 0); return [base, base + fx.revealHandNamed.n * k]; } // Hot-Blooded Head, Hustle Screw
       if (fx.optionalDiscardAllBonus) return [base, base + (a.energy.length ? fx.optionalDiscardAllBonus : 0)];
     if (fx.optionalDiscardTypeAll) return [base, base + (a.energyTypes.includes(fx.optionalDiscardTypeAll.type) ? fx.optionalDiscardTypeAll.bonus : 0)];
       if (fx.flipMultiBonus) return [base, base + fx.flipMultiBonus.bonus * fx.flipMultiBonus.n];

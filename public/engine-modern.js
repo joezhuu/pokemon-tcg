@@ -1198,6 +1198,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         this.players[this.stadium.owner].discard.push(this.stadium.card); this.log('log.stadiumOff', { c: C(this.stadium.card) }); this.stadium = null; // Crushing Press
         bonus += fx.optionalDiscardStadiumBonus;
       }
+      if (fx.revealHandNamed) { // reveal matching cards from the hand: more damage each (shuffle: they go into the deck)
+        const sp = fx.revealHandNamed, got = p.hand.filter((y) => y.name === sp.name).slice(0, sp.max || 99);
+        if (got.length) { this.plog(p, 'log.revealHand', { list: got.map((y) => y.name).join(', ') }); bonus += sp.n * got.length;
+          if (sp.shuffle) { for (const y of got) p.deck.push(this.takeFromHand(p, y)); shuffle(p.deck); } }
+      }
       if (fx.stadiumBonusDiscard && this.stadium) { // Somersault Dive: more damage if a Stadium is in play, then it is discarded
         bonus += fx.stadiumBonusDiscard;
         this.players[this.stadium.owner].discard.push(this.stadium.card); this.log('log.stadiumOff', { c: C(this.stadium.card) }); this.stadium = null;
@@ -1808,6 +1813,14 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           await this.benchFromDeck(p, x);
         }
         this.shuffleDeck(p);
+      }
+      if (fx.oppHandBasicsToBench && o.hand.length) { // Welcome Dance: up to N Basic Pokémon from the opponent's hand onto their Bench
+        this.plog(p, 'log.t.sawHand', { list: o.hand.map((x) => x.name).join(', ') || '-', c: atk.name });
+        for (let k = 0; k < fx.oppHandBasicsToBench && o.bench.length < MAX_BENCH; k++) {
+          const x = await this.pickCard(p, 'search', o.hand.filter((y) => isBasic(y)), 'prompt.q.darkInvitation', { c: atk.name }, "Put a Basic Pokémon from the opponent's hand onto their Bench?", { none: true, look: o.hand, ai: (y) => -y.hp });
+          if (!x) break;
+          o.hand.splice(o.hand.indexOf(x), 1); const nm = new Mon(x, this.turn); o.bench.push(nm); this.plog(o, 'log.bench', { c: C(x) }); await this.modernBenched(o, nm);
+        }
       }
       if (fx.koOppHpLE) for (const x of this.allMons(o).filter((y) => y.hpLeft <= fx.koOppHpLE && !this.effectsBlocked(y))) { x.damage = Math.max(x.damage, x.maxHp); this.log('log.terminalPeriod', { m: x.name }, 'dmg'); } // Soul Destroyer
       if (fx.shuffleAllEnergySelf && this.allMons(p).includes(a) && a.energy.length) { const n = a.energy.length; p.deck.push(...a.energy.splice(0)); this.shuffleDeck(p); this.plog(p, 'log.t.shuffledBack', { c: atk.name, n }); } // Sonic Ripper
