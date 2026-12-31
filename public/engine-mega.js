@@ -21,6 +21,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       if (a.card.powerKind === 'excitedPower' && q && this.allMons(q).some((x) => isMega(x.card) && x.card.type === 'Darkness')) n += 120;
       if (q && (a.card.type === 'Grass' || a.card.type === 'Fire')) n += 20 * this.allMons(q).filter((x) => x.card.powerKind === 'sunnyDay' && this.powerOn(x)).length; // Sunny Day (Lilligant, JTG)
       if (q) n += 20 * this.allMons(q).filter((x) => x.card.powerKind === 'regalCheer' && this.powerOn(x)).length; // Regal Cheer (Serperior ex)
+      if (q && a.card.type === 'Fire' && a.card.stage > 0) n += 10 * this.allMons(q).filter((x) => x.card.powerKind === 'victoryCheer' && this.powerOn(x)).length; // Victory Cheer (Victini, SSP)
       if (q && a.name.startsWith("Cynthia's")) n += 30 * this.allMons(q).filter((x) => x.card.powerKind === 'cheerOnToGlory' && this.powerOn(x)).length; // Cheer On to Glory
       if (a.card.type === 'Fighting' && q) n += 30 * this.allMons(q).filter((x) => x.card.powerKind === 'powerfulASalt' && this.powerOn(x)).length; // Powerful a-Salt
       if (q && a.card.powerKind === 'synchroPulse' && this.powerOn(a) && q.hand.length === this.opp(q).hand.length) n += 80; // Synchro Pulse (Ampharos, MEP)

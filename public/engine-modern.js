@@ -2050,7 +2050,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.repulsorAxe && this.allMons(p).includes(a)) a.effects.repulsor = { expires: this.turn + 2, n: fx.repulsorAxe === true ? 80 : fx.repulsorAxe }; // Repulsor Axe: during the opponent's next turn
       if (fx.pollenPrizes && d && o.active === d && this.allMons(o).includes(d)) d.effects.pollen = { turn: this.turn, n: fx.pollenPrizes, expires: this.turn + 3 }; // Plentiful Pollen
       if (fx.attachDiscardAny) await this.attachFromDiscard(p, this.allMons(p), fx.attachDiscardAny.n, (x) => basicEnergy(x) && (!fx.attachDiscardAny.type || x.energyType === fx.attachDiscardAny.type), atk.name, { upTo: /up to/i.test(atk.text || '') });
-      if (fx.attachDiscardBench && p.bench.length) await this.attachFromDiscard(p, p.bench, fx.attachDiscardBench.n || 1, (x) => basicEnergy(x) && (!fx.attachDiscardBench.type || x.energyType === fx.attachDiscardBench.type), atk.name, { upTo: !!fx.attachDiscardBench.n, instant: true });
+      if (fx.attachDiscardBench && p.bench.length) await this.attachFromDiscard(p, fx.attachDiscardBench.one && p.bench.length > 1 && p.discard.some((x) => basicEnergy(x)) ? [await this.pickMon(p, 'attachTo', p.bench, 'prompt.q.attachTo', { c: atk.name }, 'Attach them to which Benched Pokémon?', (x) => x.card.hp)].filter(Boolean) : p.bench, fx.attachDiscardBench.n || 1, (x) => basicEnergy(x) && (!fx.attachDiscardBench.type || x.energyType === fx.attachDiscardBench.type), atk.name, { upTo: !!fx.attachDiscardBench.n, instant: true });
       if (fx.searchBasicEnergy) {
         let n = 0;
         for (let k = 0; k < fx.searchBasicEnergy.n; k++) {
