@@ -227,6 +227,7 @@ export class Game {
       if (i >= 0) cost.splice(i, 1);
       return { ...a, cost };
     });
+    if (this.modern && m.effects.drumBeat?.turn === this.turn) own = own.map((a) => ({ ...a, cost: [...a.cost, 'Colorless'] })); // Drum Beating (Rillaboom TWM): 1 Colorless more
     if (this.modern && m.effTools.some((t) => t.card.tool === 'counterGain')) { // Counter Gain: 1 Colorless less while you have more Prize cards left
       const q = this.ownerOf(m);
       if (q && q.prizes.length > this.opp(q).prizes.length) own = own.map((a) => { const cost = [...a.cost], i = cost.lastIndexOf('Colorless'); if (i >= 0) cost.splice(i, 1); return { ...a, cost }; });

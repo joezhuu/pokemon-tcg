@@ -48,6 +48,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (m.card.powerKind === 'hungryHurry' && !m.energy.length) c = 0;
       if (m.card.type === 'Metal' && m.energy.some((en) => en.special === 'magneticMetal')) c = 0; // Magnetic Metal Energy
       if (p.active === m) c += this.allMons(this.opp(p)).filter((x) => x.card.powerKind === 'bindingFlame' && this.powerOn(x)).length; // Binding Flame (Mega Chandelure ex)
+      if (p.active === m && m.card.stage > 0) c += this.allMons(this.opp(p)).filter((x) => x.card.powerKind === 'bigNet' && this.powerOn(x)).length; // Big Net (Ariados TWM): Evolution Pokémon
+      if (m.effects.drumBeat?.turn === this.turn) c += 1; // Drum Beating (Rillaboom TWM)
       if (m.card.stage === 0 && this.allMons(p).some((x) => x.card.powerKind === 'cottonyCarrier' && this.powerOn(x))) c = 0; // Cottony Carrier
       if (m.card.powerKind === 'punkOut' && this.powerOn(m) && this.allMons(this.opp(p)).some((x) => x.card.tags?.includes('ex'))) c = 0;
       return this.megaRetreat(p, m, c);
@@ -672,7 +674,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'ancientWing': if (usable(mon) && p.active === mon && this.allMons(o).some((x) => x.stack.length > 1 && !this.abilityImmune(x))) A("devolve one of the opponent's evolved PokAcmon: its top Evolution card goes to their hand. Once per turn, only while Active."); break;
             case 'healingLeaves': if (usable(mon) && p.active?.damage) A(`heal 20 damage from your Active ${p.active.name}. Once per turn.`); break;
             case 'mammothHauler': if (usable(mon) && p.deck.some((x) => x.kind === 'pokemon')) A('search your deck for a Pokémon and put it into your hand. Once per turn.'); break;
-            case 'shadowyEnvoy': if (usable(mon) && p.flags.played?.includes("Janine's Secret Art") && p.hand.length < 8 && p.deck.length) A('draw until you have 8 cards in your hand (you played Janine\'s Secret Art this turn). Once per turn.'); break;
+            case 'boomBoomGroove': if (usable(mon) && p.active?.card.power?.name === 'Festival Lead' && p.deck.length) A('take any card from your deck (your Active has Festival Lead). Once per turn.'); break;
+        case 'shadowyEnvoy': if (usable(mon) && p.flags.played?.includes("Janine's Secret Art") && p.hand.length < 8 && p.deck.length) A('draw until you have 8 cards in your hand (you played Janine\'s Secret Art this turn). Once per turn.'); break;
         case 'tranquilFlower': if (usable(mon) && p.active === mon && this.allMons(p).some((x) => x.damage)) A('heal 60 damage from 1 of your Pokémon. Once per turn, only while Active.'); break;
         case 'confectionaryGift': if (usable(mon) && this.allMons(p).some((x) => x.damage)) A('heal 30 damage from 1 of your Pokémon. Once per turn.'); break;
             case 'metallicSignal': if (usable(mon) && p.deck.some((x) => x.kind === 'pokemon' && x.stage > 0 && x.type === 'Metal')) A('take up to 2 Evolution Metal PokAcmon from your deck. Once per turn.'); break;
@@ -1071,6 +1074,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           if (x) { p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.t.got', { c: power.name, got: C(x) }); }
           this.shuffleDeck(p);
           break;
+        }
+        case 'boomBoomGroove': { // Thwackey (TWM): any card from the deck
+          const x = await this.pickCard(p, 'search', p.deck, 'prompt.q.searchAny', { c: power.name }, 'Choose a card from your deck.', { ai: (y) => (y.ttype === 'supporter' ? 3 : y.kind === 'pokemon' && y.stage > 0 ? 2 : 1) });
+          if (x) { p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.tookCard', { c: power.name, got: this.secret(p, C(x)) }); }
+          this.shuffleDeck(p); break;
         }
         case 'shadowyEnvoy': this.plog(p, 'log.t.drewN', { n: this.draw(p, Math.max(0, 8 - p.hand.length)) }); break; // Crobat (SFA)
         case 'tranquilFlower': { // Venusaur ex (SCR): heal 60 damage from 1 of your Pokémon
@@ -1700,6 +1708,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.bothKO) { // Destined Fight (Annihilape SSP): both Active Pokémon are Knocked Out
         if (o.active && !this.effectsBlocked(o.active)) o.active.damage = Math.max(o.active.damage, o.active.maxHp);
         a.damage = Math.max(a.damage, a.maxHp);
+      }
+      if (fx.drumBeat && d && o.active === d && !this.effectsBlocked(d)) d.effects.drumBeat = { turn: this.turn + 1 }; // Drum Beating
+      if (fx.energyDiscardToHand && p.discard.some((x) => basicEnergy(x) && (!fx.energyDiscardToHand.type || x.energyType === fx.energyDiscardToHand.type))) { // Tea Server (Poltchageist TWM)
+        const x = await this.pickCard(p, 'search', p.discard.filter((y) => basicEnergy(y) && (!fx.energyDiscardToHand.type || y.energyType === fx.energyDiscardToHand.type)), 'prompt.q.fromDiscard', { c: atk.name }, 'Choose a Basic Energy from your discard pile.', { ai: () => 1 });
+        if (x) { p.hand.push(this.pullFromDiscard(p, x)); this.plog(p, 'log.t.retrievedN', { c: atk.name, n: 1 }); }
       }
       if (fx.doomDef && d && o.active === d && !this.effectsBlocked(d)) { d.effects.doom = { expires: this.turn + 1 }; this.log('log.doomSet', { m: d.name }, 'status'); } // Slow Crunch (Pinsir TWM)
       if (fx.koIfDefSpecial && d && o.active === d && !this.effectsBlocked(d) && d.energy.some((en) => en.special)) { d.damage = Math.max(d.damage, d.maxHp); this.log('log.hydraBreath', { m: d.name }, 'dmg'); } // Bring Down the Axe (Haxorus SFA)
