@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="vendor/fonts.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="rps.css">
+  <link rel="stylesheet" href="topbar.css">
   <link rel="icon" href="img/set-symbol.png">
 </head>
 <body class="no-side">
@@ -145,35 +146,50 @@
 
   <div id="start" class="overlay start-screen">
     <div class="app-drag" data-tauri-drag-region></div>
-    <div class="home-tools">
-      <button id="btn-home-settings" class="icon-btn" data-i18n-title="ui.menu" data-i18n-aria="ui.menu" title="Settings" aria-label="Settings"><i class="ic ic-menu"></i></button>
-      <button id="btn-home-full" class="icon-btn" title="Full screen" aria-label="Full screen"><i class="ic ic-maximize"></i></button>
-    </div>
+    <header class="site-bar" data-page="play"></header>
+    <script src="topbar.js"></script>
     <div class="start-wrap">
-      <nav class="home-nav">
-        <b class="home-brand">Ninja Drake Academy</b>
-        <div class="home-tabs"><a href="/" class="on">Play</a><a href="/decks.html">Decks</a><a href="/pool.html">Cards</a></div>
-        <div class="home-account" id="account"><button class="pp-link" id="btn-login">Log in</button></div>
-      </nav>
-      <header class="start-hero">
-        <img class="set-logo" src="img/set-logo.png" alt="Pokémon Trading Card Game">
-        <div class="hero-text">
-          <h2 data-i18n="ui.welcome"></h2>
-          <p data-i18n-html="ui.welcomeText"></p>
-        </div>
-      </header>
       <section id="play-panel" class="play-panel">
         <div class="pp-deck" id="pp-deck"></div>
         <div class="pp-modes">
-          <button class="pp-mode main" id="btn-vs-ai"><b>vs Gary</b><small>Play the AI</small></button>
-          <button class="pp-mode" id="btn-vs-self"><b>vs Myself</b><small>Play both sides</small></button>
-          <button class="pp-mode" id="btn-host"><b>Host room</b><small>Get a code for a friend</small></button>
-          <button class="pp-mode" id="btn-join"><b>Join with code</b><small>Play a friend's room</small></button>
-          <p class="pp-room" id="pp-room" hidden></p>
+          <div class="pp-seg pp-where" role="tablist" aria-label="Game mode">
+            <button type="button" role="tab" data-where="online">Online</button>
+            <button type="button" role="tab" data-where="local">Local</button>
+          </div>
+          <div class="pp-pane" data-pane="online">
+            <h3>Play a friend</h3>
+            <p class="pp-help">Host a room to get a code for your friend, or join a friend's room with their code.</p>
+            <button class="pp-go" id="btn-host">Host room</button>
+            <button class="pp-alt" id="btn-join">Join with code</button>
+            <p class="pp-room" id="pp-room" hidden></p>
+          </div>
+          <div class="pp-pane" data-pane="local">
+            <div class="pp-field"><span>Opponent</span>
+              <div class="pp-seg" id="pp-who" role="radiogroup" aria-label="Opponent">
+                <button type="button" role="radio" data-v="cpu">CPU (Gary)</button>
+                <button type="button" role="radio" data-v="me">Myself</button>
+              </div>
+            </div>
+            <div class="pp-field"><span>Opponent's deck</span>
+              <div class="pp-seg" id="pp-oppdeck" role="radiogroup" aria-label="Opponent's deck">
+                <button type="button" role="radio" data-v="random">Random</button>
+                <button type="button" role="radio" data-v="choose">Choose</button>
+                <button type="button" role="radio" data-v="mirror">Mirror</button>
+              </div>
+            </div>
+            <p class="pp-help" id="pp-oppnote"></p>
+            <button class="pp-go" id="btn-play-local">Start game</button>
+          </div>
         </div>
       </section>
-      <div id="deck-choices"></div>
       <p class="legal" data-i18n="ui.footer"></p>
+    </div>
+    <div id="deck-picker" class="overlay" hidden>
+      <div class="dialog wide picker" role="dialog" aria-modal="true" aria-labelledby="picker-title">
+        <button class="close" id="picker-close" aria-label="Close"><i class="ic ic-x"></i></button>
+        <h2 id="picker-title">Choose your deck</h2>
+        <div id="deck-choices"></div>
+      </div>
     </div>
     <div class="start-bar">
       <div class="matchup">

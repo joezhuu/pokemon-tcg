@@ -3,10 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="/vendor/fonts.css">
+  <link rel="stylesheet" href="/topbar.css">
   <title>Cards · Ninja Drake Academy</title>
   <style>
     body { margin: 0; font-family: system-ui, sans-serif; background: #09122c; color: #fff; }
-    header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 14px 20px; background: rgba(255,255,255,.05); }
+    .filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 14px 20px; background: rgba(255,255,255,.05); }
     .top-tabs { display: flex; gap: 6px; }
     .top-tabs a { color: rgba(255,255,255,.7); text-decoration: none; font-weight: 700; padding: 6px 12px; border-radius: 8px; }
     .top-tabs a:hover { color: #fff; background: rgba(255,255,255,.08); }
@@ -48,12 +50,9 @@
   </style>
 </head>
 <body>
-  <header>
-    <nav class="top-tabs">
-      <a href="/">Play</a>
-      <a href="/decks.html">Decks</a>
-      <a href="/pool.html" class="on">Cards</a>
-    </nav>
+  <header class="site-bar" data-page="cards"></header>
+  <script src="/topbar.js"></script>
+  <div class="filters">
     <input id="q" type="search" placeholder="Search by name" autocomplete="off">
     <select id="lang">
       <option value="EN" selected>English</option>
@@ -67,7 +66,7 @@
       <option value="waiting">Waiting for approval</option>
     </select>
     <span id="count"></span>
-  </header>
+  </div>
   <main id="grid"></main>
   <div id="end" style="height:1px"></div>
   <div id="big">

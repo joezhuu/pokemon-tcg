@@ -4709,7 +4709,8 @@ function deckTile(k, d) {
   const s = deckStats(d);
   const [c1, c2 = c1] = d.types;
   const chips = d.types.map((x) => `<span class="chip">${energyIcon(x)}${esc(t('type.' + x))}</span>`).join('');
-  return `<button class="deck ${k === selectedDeck ? 'sel' : ''}" data-deck="${k}" aria-pressed="${k === selectedDeck}" style="--c1:var(--${c1});--c2:var(--${c2})">
+  const on = k === (pickFor === 'opp' ? (oppMode === 'choose' ? oppChoice : null) : selectedDeck);
+  return `<button class="deck ${on ? 'sel' : ''}" data-deck="${k}" aria-pressed="${on}" style="--c1:var(--${c1});--c2:var(--${c2})">
     <div class="deck-art"><div class="fan">${d.featured.map((n, i) => `<img src="${d.featuredImgs?.[i] || CARDS[n].img}" alt="" loading="lazy">`).join('')}</div></div>
     <div class="deck-body">
       <div class="d-name">${esc(d.name)}</div>
@@ -4744,7 +4745,6 @@ function eraCards(f) {
 }
 
 function renderDeckChoices() {
-  if (selectedDeck && !inFormat(selectedDeck, deckFormat)) selectedDeck = null;
   const groups = groupsFor().filter((g) => Object.keys(DECKS).some((k) => inGroup(k, g) && inFormat(k, deckFormat)));
   const tabs = `<div class="format-tabs" role="group" aria-label="${esc(t('ui.formatPick'))}">${FORMATS.map((f) => `
     <button class="ftab ${f === deckFormat ? 'on' : ''}" data-format="${f}" aria-pressed="${f === deckFormat}">
@@ -4763,14 +4763,17 @@ function renderDeckChoices() {
     if (b.dataset.format === deckFormat) return;
     deckFormat = b.dataset.format;
     try { localStorage.setItem('tcg-format2', deckFormat); } catch { /* storage unavailable */ }
-    oppChoice = 'random';
     renderDeckChoices();
     document.querySelector(`.ftab[data-format="${deckFormat}"]`)?.focus(); // the buttons were rebuilt
   }));
   document.querySelectorAll('.deck').forEach((b) => (b.onclick = async () => {
     const key = b.dataset.deck;
-    selectedDeck = key;
     document.querySelectorAll('.deck').forEach((x) => { x.classList.toggle('sel', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+    const forOpp = pickFor === 'opp';
+    closeDeckPicker();
+    if (forOpp) { oppChoice = key; oppMode = 'choose'; saveLocalOpts(); renderStartBar(); return; } // loaded when the game starts
+    selectedDeck = key;
+    try { localStorage.setItem('tcg-mydeck', key); } catch { /* storage unavailable */ }
     if (DECKS[key].lazy) {
       // Modern decks are downloaded when picked.
       b.classList.add('loading');
@@ -4786,7 +4789,7 @@ function renderDeckChoices() {
 
 let deckLoading = false;
 function renderStartBar() {
-  if (oppChoice === selectedDeck) oppChoice = 'random';
+  if (oppChoice !== 'random' && !DECKS[oppChoice]) { oppChoice = 'random'; if (oppMode === 'choose') oppMode = 'random'; }
   // Gary's decks grouped like the deck chooser (same group names and order), so same-named decks are told apart.
   const eligible = Object.entries(DECKS).filter(([k]) => k !== selectedDeck && inFormat(k, deckFormat));
   const groups = groupsFor(deckFormat);
@@ -4797,7 +4800,7 @@ function renderStartBar() {
   $('#opt-opp').innerHTML = option('random', t('ui.oppRandom')) + byGroup.filter(([, l]) => l.length)
     .map(([g, l]) => `<optgroup label="${esc(g ? t('deckgroup.' + g) : t('ui.otherDecks'))}">${l.map(([k, d]) => option(k, d.name)).join('')}</optgroup>`).join('');
   const mine = selectedDeck ? DECKS[selectedDeck].name : t('ui.pickFirst');
-  const theirs = oppChoice === 'random' ? t('ui.oppRandom') : DECKS[oppChoice].name;
+  const theirs = oppChoice === 'random' ? t('ui.oppRandom') : DECKS[oppChoice]?.name || '';
   // Gary's side of the matchup is the deck picker itself.
   $('#match-you').innerHTML = `<small>${esc(t('pl.0'))}</small><b>${esc(mine)}</b>`;
   $('#match-you').classList.toggle('empty', !selectedDeck);
@@ -4811,11 +4814,18 @@ function renderPlayPanel() {
   const d = selectedDeck && DECKS[selectedDeck];
   let stats = null;
   try { stats = d ? deckStats(d) : null; } catch { /* modern deck still loading */ }
+  const total = stats ? stats.pokemon + stats.trainer + stats.energy : 0;
+  const fan = d ? `<div class="pp-fan" aria-hidden="true">${d.featured.slice(0, 3).map((n, i) => `<img src="${d.featuredImgs?.[i] || CARDS[n]?.img || ''}" alt="">`).join('')}</div>` : '';
+  const [c1] = d?.types || [];
+  $('#pp-deck').style.setProperty('--c1', c1 ? `var(--${c1})` : '#2a75bb');
   $('#pp-deck').innerHTML = d
-    ? `<small>Your deck</small><div class="pp-name">${esc(d.name)}</div>
-       ${stats ? `<div class="pp-stats"><span><b>${stats.pokemon}</b> Pokémon</span><span><b>${stats.trainer}</b> Trainers</span><span><b>${stats.energy}</b> Energy</span></div>` : ''}
-       <div class="pp-links"><a class="pp-link" href="#deck-choices">Change deck</a><button class="pp-link" data-import>Import deck</button>${d.user ? '<button class="pp-link" data-edit>Edit deck</button><button class="pp-link danger" data-delete>Delete deck</button>' : '<button class="pp-link" data-clone>Copy and edit</button>'}</div>`
-    : '<small>Your deck</small><div class="pp-name empty">Pick a deck below</div><div class="pp-links"><a class="pp-link" href="#deck-choices">Choose a deck</a><button class="pp-link" data-import>Import deck</button></div>';
+    ? `${fan}<div class="pp-kicker">${icon('layers')} My deck${total ? `<span class="sep"></span>${total} cards` : ''}</div>
+       <h2 class="pp-name">${esc(d.name)}</h2>
+       ${stats ? `<div class="pp-stats"><span>Pokémon<b>${stats.pokemon}</b></span><span>Trainers<b>${stats.trainer}</b></span><span>Energy<b>${stats.energy}</b></span></div>` : ''}
+       <div class="pp-actions"><button class="pp-btn main" data-pick>${icon('arrow-left-right')} Change deck</button><button class="pp-btn" data-import>${icon('package')} Import deck</button>${d.user ? `<button class="pp-btn" data-edit>${icon('wrench')} Edit deck</button><button class="pp-btn danger" data-delete>${icon('x')} Delete</button>` : `<button class="pp-btn" data-clone>${icon('layers')} Copy and edit</button>`}</div>`
+    : `<div class="pp-kicker">${icon('layers')} My deck</div><h2 class="pp-name empty">No deck picked yet</h2>
+       <div class="pp-actions"><button class="pp-btn main" data-pick>${icon('arrow-left-right')} Choose a deck</button><button class="pp-btn" data-import>${icon('package')} Import deck</button></div>`;
+  $('#pp-deck [data-pick]').onclick = () => openDeckPicker('mine');
   $('#pp-deck [data-import]').onclick = () => needLogin('Log in to import your own decks.', openImport);
   const copy = $('#pp-deck [data-clone]');
   if (copy) copy.onclick = () => needLogin('Log in to make your own copy of a deck.', () => cloneBuiltinDeck(selectedDeck));
@@ -4824,10 +4834,59 @@ function renderPlayPanel() {
   const del = $('#pp-deck [data-delete]');
   if (del) del.onclick = () => deleteUserDeck(selectedDeck);
   const off = !selectedDeck || deckLoading;
-  $('#btn-vs-ai').disabled = off;
-  $('#btn-vs-self').disabled = off;
+  $('#btn-play-local').disabled = off;
+  $('#btn-play-local').textContent = deckLoading ? 'Loading deck…' : selectedDeck ? 'Start game' : 'Pick your deck first';
   $('#btn-host').disabled = off;
   $('#btn-join').disabled = off;
+  renderModes();
+}
+
+// Right side of the Play page: Online (host / join a room) or Local (vs Gary or yourself, with the opponent's deck).
+function renderModes() {
+  document.querySelectorAll('.pp-where button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.where === playWhere)));
+  document.querySelectorAll('.pp-pane').forEach((p) => { p.hidden = p.dataset.pane !== playWhere; });
+  document.querySelectorAll('#pp-who button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === oppWho)));
+  document.querySelectorAll('#pp-oppdeck button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === oppMode)));
+  const who = oppWho === 'me' ? 'The other side plays' : 'Gary plays';
+  const note = $('#pp-oppnote');
+  const mine = selectedDeck ? `<b>${esc(DECKS[selectedDeck].name)}</b>` : 'your deck';
+  if (oppMode === 'mirror') note.innerHTML = oppWho === 'me' ? `Both sides play ${mine}.` : `Gary plays ${mine} too.`;
+  else if (oppMode === 'choose' && DECKS[oppChoice]) note.innerHTML = `${who} <b>${esc(DECKS[oppChoice].name)}</b>. <button class="pp-link pp-change" id="pp-change">Change</button>`;
+  else note.textContent = `${who} a random Standard deck.`;
+  const ch = $('#pp-change');
+  if (ch) ch.onclick = () => openDeckPicker('opp');
+}
+let playWhere = 'local';   // 'online' | 'local'
+let oppWho = 'cpu';        // 'cpu' (Gary) | 'me' (you play both sides)
+let oppMode = 'random';    // 'random' | 'choose' | 'mirror'
+let pickFor = 'mine';      // which deck the picker window sets
+try {
+  const o = JSON.parse(localStorage.getItem('tcg-local') || '{}');
+  if (['online', 'local'].includes(o.where)) playWhere = o.where;
+  if (['cpu', 'me'].includes(o.who)) oppWho = o.who;
+  if (['random', 'choose', 'mirror'].includes(o.mode)) oppMode = o.mode;
+  if (o.opp) oppChoice = o.opp;
+} catch { /* storage unavailable */ }
+function saveLocalOpts() {
+  try { localStorage.setItem('tcg-local', JSON.stringify({ where: playWhere, who: oppWho, mode: oppMode, opp: oppChoice })); } catch { /* ignore */ }
+}
+function openDeckPicker(forWhom) {
+  pickFor = forWhom;
+  $('#picker-title').textContent = forWhom === 'opp' ? (oppWho === 'me' ? "Choose your opponent's deck" : "Choose Gary's deck") : 'Choose your deck';
+  renderDeckChoices();
+  $('#deck-picker').hidden = false;
+  $('#deck-picker .dialog').scrollTop = 0;
+  $('#picker-close').focus();
+}
+function closeDeckPicker() { $('#deck-picker').hidden = true; pickFor = 'mine'; }
+// The opponent's deck for a local game.
+function oppDeckFor(mine) {
+  if (oppMode === 'mirror') return mine;
+  if (oppMode === 'choose' && DECKS[oppChoice]) return oppChoice;
+  const fmt = inFormat(mine, 'standard') || formatOf(mine) === 'modern' || DECKS[mine]?.user ? 'standard' : formatOf(mine);
+  let pool = Object.keys(DECKS).filter((k) => k !== mine && !DECKS[k].user && inFormat(k, fmt));
+  if (!pool.length) pool = Object.keys(DECKS).filter((k) => k !== mine && inFormat(k, formatOf(mine)));
+  return pool[Math.floor(Math.random() * pool.length)];
 }
 
 
@@ -5293,10 +5352,18 @@ function switchLanguage(lang) {
 document.querySelectorAll('.lang button').forEach((b) => (b.onclick = () => switchLanguage(b.dataset.lang)));
 $('#opt-hints').onchange = renderDecision;
 $('#btn-start').onclick = () => startGame(selectedDeck);
-$('#btn-vs-ai').onclick = () => startGame(selectedDeck);
+$('#btn-play-local').onclick = () => startGame(selectedDeck, { self: oppWho === 'me', opp: oppDeckFor(selectedDeck) });
+document.querySelectorAll('.pp-where button').forEach((b) => (b.onclick = () => { playWhere = b.dataset.where; saveLocalOpts(); renderModes(); }));
+document.querySelectorAll('#pp-who button').forEach((b) => (b.onclick = () => { oppWho = b.dataset.v; saveLocalOpts(); renderModes(); }));
+document.querySelectorAll('#pp-oppdeck button').forEach((b) => (b.onclick = () => {
+  if (b.dataset.v === 'choose') { openDeckPicker('opp'); return; } // set once a deck is picked
+  oppMode = b.dataset.v; saveLocalOpts(); renderModes();
+}));
+$('#picker-close').onclick = closeDeckPicker;
+$('#deck-picker').onclick = (e) => { if (e.target.id === 'deck-picker') closeDeckPicker(); };
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#deck-picker').hidden) closeDeckPicker(); });
 if ($('#nav-import')) $('#nav-import').onclick = (e) => { e.preventDefault(); needLogin('Log in to import your own decks.', openImport); };
 if ($('#nav-review')) $('#nav-review').onclick = (e) => { e.preventDefault(); openReview(); };
-$('#btn-vs-self').onclick = () => startGame(selectedDeck, { self: true });
 $('#btn-host').onclick = () => needLogin('Log in to play with a friend.', hostRoom);
 $('#btn-join').onclick = () => needLogin('Log in to play with a friend.', openJoin);
 $('#opt-opp').onchange = (e) => { oppChoice = e.target.value; renderStartBar(); };
@@ -5343,7 +5410,7 @@ $('#btn-full').onclick = () => {
 document.addEventListener('fullscreenchange', () => {
   $('#btn-full i').className = 'ic ' + (document.fullscreenElement ? 'ic-minimize' : 'ic-maximize');
   $('#btn-full').title = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
-  $('#btn-home-full i').className = $('#btn-full i').className;
+  $('#btn-home-full').innerHTML = window.siteBarIcon?.(!!document.fullscreenElement) || '';
   $('#btn-home-full').title = $('#btn-full').title;
 });
 // The same two buttons on the home page: Settings and full screen.
@@ -5424,9 +5491,21 @@ inspect(null);
 await Promise.race([refreshEngine(), new Promise((r) => setTimeout(r, 1500))]);
 await refreshMe();
 await loadUserDecks();
+// Your default deck: the last one you picked, else your first own deck.
+try {
+  const k = localStorage.getItem('tcg-mydeck');
+  if (!selectedDeck && k && DECKS[k]) selectedDeck = k;
+} catch { /* storage unavailable */ }
+if (!selectedDeck) selectedDeck = Object.keys(DECKS).find((k) => DECKS[k].user) || Object.keys(DECKS).find((k) => inFormat(k, 'standard')) || null;
+if (selectedDeck && DECKS[selectedDeck].lazy) loadDeck(selectedDeck).then(() => renderStartBar()).catch(() => {});
 const saved = loadSave();
 if (saved?.game) resumeGame(saved).catch(() => { clearSave(); openStart(); });
 else openStart();
+// Log in / Sign up links on the Decks and Cards pages come here as /?login or /?signup.
+{
+  const q = new URLSearchParams(location.search);
+  if (!me && (q.has('login') || q.has('signup'))) openLogin(q.has('signup') ? 'signup' : 'login');
+}
 
 // Main-screen End turn button in the middle lane. It mirrors the side bar's End turn button.
 (() => {
