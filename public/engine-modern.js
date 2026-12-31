@@ -16,6 +16,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
     // Leafy Camo Poncho: a Pokémon VSTAR or VMAX wearing it ignores the effects of the opponent's Supporters.
     // Safe from the opponent's Trainer effects that pull a Benched PokAcmon up: Leafy Camo Poncho, Snow Camouflage (Cetitan ex: Items and Supporters).
     poncho(m) { return !!m && ((tool(m, 'leafyCamoPoncho') && (m.card.tags?.includes('VMAX') || m.card.tags?.includes('VSTAR'))) || (m.card.powerKind === 'snowCamouflage' && this.powerOn(m))); },
+    // Wide Wall (Rhyperior SCR, Active): the opponent's Supporters can't touch this player's Pokémon (only the gust Supporters check it).
+    wideWall(q) { return !!q?.active && q.active.card.powerKind === 'wideWall' && this.powerOn(q.active); },
     koLastTurn(p) { return p.koTurn === this.turn - 1; },
     hasTool(m, k) { return tool(m, k); },
 
@@ -149,7 +151,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'scrambleSwitch': if (p.bench.length) for (const b of p.bench) if (once('scr' + b.id)) T('scrambleSwitch', { m: b.name }, `switch your Active ${p.active.name} with ${monEn(b)} and move its Energy onto the new Active Pokémon.`, { target: b }); break;
         case 'counterCatcher': if (p.prizes.length > o.prizes.length) for (const b of o.bench) if (!this.poncho(b) && once('cc' + b.id)) T('counterCatcher', { m: b.name }, `pull the opponent's Benched ${monEn(b)} into the Active Spot.`, { target: b }); break;
         case 'primeCatcher': for (const b of o.bench) if (!this.poncho(b) && once('pc' + b.id)) T('primeCatcher', { m: b.name }, `pull the opponent's Benched ${monEn(b)} into the Active Spot, then switch your own Active Pokémon.`, { target: b }); break;
-        case 'bossOrders': for (const b of o.bench) if (!this.poncho(b) && once('boss' + b.id)) T('bossOrders', { m: b.name }, `pull the opponent's Benched ${monEn(b)} into the Active Spot.`, { target: b }); break;
+        case 'bossOrders': for (const b of o.bench) if (!this.poncho(b) && !this.wideWall(o) && once('boss' + b.id)) T('bossOrders', { m: b.name }, `pull the opponent's Benched ${monEn(b)} into the Active Spot.`, { target: b }); break;
         case 'rareCandy':
           if (this.turn > 2)
             for (const m of mons) if (m.card.stage === 0 && m.playedTurn < this.turn)

@@ -332,7 +332,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
         case 'energyLoto': if (p.deck.length && once('loto')) T('energyLoto', {}, 'look at the top 7 cards of your deck and take an Energy card from them.'); break;
         case 'fieldBlower': if ((this.stadium || this.players.some((q) => this.allMons(q).some((x) => x.tools.length))) && once('blower')) T('fieldBlower', {}, 'discard up to 2 Pokémon Tools and/or Stadiums in play.'); break;
         case 'fisherman': if (p.discard.some(basicEnergy) && once('fish')) T('fisherman', {}, 'put 4 basic Energy (or all, if fewer) from your discard pile into your hand.'); break;
-        case 'guzma': for (const b of o.bench) if (!this.poncho(b) && once('guzma' + b.id)) T('guzma', { m: b.name }, `pull the opponent's Benched ${b.name} into the Active Spot, then switch your own Active Pokémon.`, { target: b }); break;
+        case 'guzma': for (const b of o.bench) if (!this.poncho(b) && !this.wideWall(o) && once('guzma' + b.id)) T('guzma', { m: b.name }, `pull the opponent's Benched ${b.name} into the Active Spot, then switch your own Active Pokémon.`, { target: b }); break;
         case 'hau': if (p.deck.length && once('hau')) T('hau', {}, 'draw 3 cards.'); break;
         case 'kahili': if (p.deck.length && once('kahili')) T('kahili', {}, 'draw 2 cards, then flip a coin: heads, this card goes back to your hand.'); break;
         case 'lana': if (mons.some((x) => x.damage && x.energyTypes.some((t) => isType(t, 'Water'))) && once('lana')) T('lana', {}, 'heal 50 damage from each of your Pokémon with Water Energy.'); break;

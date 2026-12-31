@@ -709,7 +709,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'teraOrb': if (deckHas((x) => x.kind === 'pokemon' && x.tera) && once('teraorb')) T('teraOrb', {}, 'take a Tera Pokémon from your deck.'); break;
         case 'energySearchPro': if (deckHas(basicEnergy) && once('espro')) T('energySearchPro', {}, 'take Basic Energy cards of different types from your deck.'); break;
         case 'jasminesGaze': if (!(p.until.jasmine >= this.turn + 1) && once('jasmine')) T('jasminesGaze', {}, "all of your Pokémon take 30 less damage from attacks during the opponent's next turn."); break;
-        case 'lisiasAppeal': if (o.bench.some((x) => x.card.stage === 0) && once('lisia')) T('lisiasAppeal', {}, "switch in one of the opponent's Benched Basic Pokémon; it becomes Confused."); break;
+        case 'lisiasAppeal': if (o.bench.some((x) => x.card.stage === 0) && !this.wideWall(o) && once('lisia')) T('lisiasAppeal', {}, "switch in one of the opponent's Benched Basic Pokémon; it becomes Confused."); break;
         case 'meddlingMemo': if (o.hand.length && once('memo')) T('meddlingMemo', {}, 'the opponent puts their hand on the bottom of their deck and draws that many cards.'); break;
         case 'megatonBlower': if ((this.stadium || this.allMons(o).some((x) => x.tools.length || x.energy.some((en) => en.special))) && once('blower')) T('megatonBlower', {}, "discard all Tools and Special Energy from the opponent's Pokémon, and the Stadium in play."); break;
         case 'miracleHeadset': if (p.discard.some((x) => x.ttype === 'supporter') && once('headset')) T('miracleHeadset', {}, 'put up to 2 Supporter cards from your discard pile into your hand.'); break;
