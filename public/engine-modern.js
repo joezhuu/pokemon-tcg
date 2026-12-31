@@ -713,7 +713,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'shiveryChill': if (usable(mon) && p.active === mon && p.deck.some((x) => basicEnergy(x) && x.energyType === 'Water')) A('take up to 2 basic Water Energy from your deck into your hand. Once per turn, only while Active.'); break;
             case 'concealedCards': if (usable(mon) && handEnergy() && p.deck.length) A('discard an Energy card from your hand to draw 2 cards. Once per turn.'); break;
             case 'refinement': if (usable(mon) && p.hand.length && p.deck.length) A('discard a card from your hand to draw 2 cards. Once per turn.'); break;
-            case 'industriousIncisors': if (usable(mon) && p.hand.length < 5 && p.deck.length) A('draw until you have 5 cards in your hand. Once per turn.'); break;
+            case 'industriousIncisors': if (mon.card.power?.upTempo ? usable(mon) && p.hand.length >= 1 && p.hand.length <= 5 : usable(mon) && p.hand.length < 5 && p.deck.length) A(mon.card.power?.upTempo ? 'put a card from your hand on the bottom of your deck, then draw until you have 5 cards. Once per turn.' : 'draw until you have 5 cards in your hand. Once per turn.'); break;
             case 'starAlchemy': if (!p.vstarUsed && p.deck.length) A('VSTAR Power: search your deck for any card and put it into your hand. Only once per game.', { vstar: true }); break;
             default: this.megaAbilityAction(p, o, mon, kind, power, A, usable);
           }
@@ -1174,7 +1174,14 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           m.damage += 50; this.log('log.counters', { n: 5, list: m.name }, 'dmg');
           m.effects.boost = { atk: null, n: 120, expires: this.turn + 1 };
           break;
-        case 'industriousIncisors': this.plog(p, 'log.t.drewN', { n: this.draw(p, Math.max(0, 5 - p.hand.length)) }); break;
+        case 'industriousIncisors': {
+          if (m.card.power?.upTempo) { // Up-Tempo (Quaquaval): put a card from the hand on the bottom of the deck first
+            const x = await this.pickCard(p, 'discard', p.hand, 'prompt.q.deepSeaBottom', { c: m.card.power.name }, 'Put a card from your hand on the bottom of your deck.', { unique: false, ai: (y) => (y.kind === 'energy' ? 2 : y.kind === 'pokemon' ? 1 : 0) });
+            if (!x) break;
+            p.deck.unshift(this.takeFromHand(p, x)); this.plog(p, 'log.toBottom', { n: 1 });
+          }
+          this.plog(p, 'log.t.drewN', { n: this.draw(p, Math.max(0, 5 - p.hand.length)) }); break;
+        }
         case 'flipTheScript': p.flags.flipScript = true; this.plog(p, 'log.t.drewN', { n: this.draw(p, 3) }); break;
         case 'reconDirective': {
           const top = p.deck.splice(-2).reverse();
