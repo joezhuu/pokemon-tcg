@@ -671,8 +671,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'torrentialHeart': if (usable(mon) && p.active === mon && mon.hpLeft > 50 && !mon.effects.boost) A('put 5 damage counters on this Pokémon: its attacks do 120 more damage to the Active Pokémon this turn. Once per turn.'); break; // Feraligatr (offered only while Active)
             case 'unitySquad': if (usable(mon) && p.active === mon && p.bench.some((x) => x.name.includes('Falinks')) && p.deck.some((x) => basicEnergy(x) && x.energyType === 'Fighting')) A('attach a Basic Fighting Energy from your deck to each of your Benched Falinks. Once per turn, only while Active.'); break; // Falinks (M7)
             case 'aerialDraw': if (usable(mon) && p.deck.length) A('draw a card. Once per turn.'); break; // Toucannon
+            case 'slipperyOil': if (usable(mon) && o.active && o.bench.length) A("switch out the opponent's Active Pokémon to the Bench (they choose the new Active). Once per turn."); break; // Arboliva (DLR)
             case 'bigBonus': if (usable(mon) && p.deck.length && this.allMons(p).filter((x) => this.attacksOf(x).some((a) => a.name === 'Pay Day')).length >= 2) A('draw 2 cards (2 or more of your Pokémon have Pay Day). Once per turn.'); break; // Persian (M7)
-            case 'bigBonus': this.plog(p, 'log.t.drewN', { n: this.draw(p, 2) }); break;
         case 'waveSeeker': if (usable(mon) && p.active === mon && p.deck.some((x) => x.ttype === 'supporter')) A('take a Supporter card from your deck. Once per turn, only while Active.'); break; // Mega Lucario Z ex (M7)
             case 'callABuddy': if (usable(mon) && !p.hand.length && p.deck.some((x) => x.ttype === 'supporter')) A('take a Supporter card from your deck (your hand is empty). Once per turn.'); break; // Silvally
             case 'washOut': if (p.active && p.bench.some((x) => x.energy.some((en) => en.energyType === 'Water'))) A('move a Water Energy from one of your Benched Pokémon to your Active Pokémon. As often as you like.'); break; // Dewgong
@@ -1022,6 +1022,12 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           for (const t of p.bench.filter((x) => x.name.includes('Falinks'))) { const en = p.deck.find((x) => basicEnergy(x) && x.energyType === 'Fighting'); if (!en) break; await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: en }); t.energy.push(this.searchDeck(p, en)); this.plog(p, 'log.energy', { c: C(en), m: t.name }); }
           shuffle(p.deck); break;
         case 'aerialDraw': this.plog(p, 'log.t.drewN', { n: this.draw(p, 1) }); break;
+        case 'slipperyOil': { // Arboliva: the opponent picks their new Active
+          const oo = this.opp(p), d = oo.active;
+          const t = await this.pickMon(oo, 'whirlwind', oo.bench, 'prompt.whirlwind.text', {}, 'Your Active Pokémon is switched out: choose which Benched Pokémon becomes Active.', (x) => x.hpLeft / 10);
+          if (t) { this.swapActive(oo, t); this.log('log.whirlwind', { m: d.name, to: t.name }); }
+          break;
+        }
         case 'bigBonus': this.plog(p, 'log.t.drewN', { n: this.draw(p, 2) }); break;
         case 'waveSeeker':
         case 'callABuddy': {
