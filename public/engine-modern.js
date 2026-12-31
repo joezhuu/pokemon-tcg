@@ -645,6 +645,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'restart': if (usable(mon) && p.hand.length < 3 && p.deck.length) A('draw until you have 3 cards in your hand. Once per turn.'); break;
             case 'solarTransfer': if ((p.flags.solar?.[mon.id] || 0) < 10 && this.allMons(p).length > 1 && this.allMons(p).some((x) => x.energy.some((en) => basicEnergy(en) && en.energyType === 'Grass'))) A('move a basic Grass Energy from one of your PokAcmon to another. As often as you like.'); break;
             case 'showtime': if (usable(mon) && p.bench.includes(mon)) A(`switch ${mon.name} with your Active PokAcmon. Once per turn, only from the Bench.`, { pkind: 'weedOut', showtime: true }); break; // bot: weedOut's low score
+            case 'generatorsTouch': if (usable(mon) && p.discard.some((x) => basicEnergy(x) && x.energyType === 'Lightning')) A('attach a basic Lightning Energy from your discard pile to one of your Pok\u00e9mon. Once per turn.'); break;
             case 'seethingSpirit': if (usable(mon) && p.discard.some(basicEnergy)) A('attach a basic Energy from your discard pile to one of your PokAcmon. Once per turn.'); break;
             case 'acidTrap': if (usable(mon) && this.stadium && o.active && !this.abilityImmune(o.active)) A("make the opponent's Active Pokémon Poisoned and Burned (a Stadium is in play). Once per turn."); break; // Victreebel (M7)
             case 'scaldingSteam': if (usable(mon) && p.active === mon && o.active && !o.active.status.burned && !this.abilityImmune(o.active)) A("make the opponent's Active PokAcmon Burned. Once per turn, only while Active."); break;
@@ -927,6 +928,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           this.plog(p, 'log.t.drewN', { n: this.draw(p, 1) });
           break;
         }
+        case 'generatorsTouch': await this.attachFromDiscard(p, this.allMons(p), 1, (x) => basicEnergy(x) && x.energyType === 'Lightning', power.name); break;
         case 'seethingSpirit': await this.attachFromDiscard(p, this.allMons(p), 1, basicEnergy, power.name); break;
         case 'scaldingSteam': this.applyStatus(o.active, 'burned'); break;
         case 'acidTrap': { const oo = this.opp(p); this.applyStatus(oo.active, 'poisoned'); this.applyStatus(oo.active, 'burned'); break; }
