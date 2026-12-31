@@ -674,7 +674,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'ancientWing': if (usable(mon) && p.active === mon && this.allMons(o).some((x) => x.stack.length > 1 && !this.abilityImmune(x))) A("devolve one of the opponent's evolved PokAcmon: its top Evolution card goes to their hand. Once per turn, only while Active."); break;
             case 'healingLeaves': if (usable(mon) && p.active?.damage) A(`heal 20 damage from your Active ${p.active.name}. Once per turn.`); break;
             case 'mammothHauler': if (usable(mon) && p.deck.some((x) => x.kind === 'pokemon')) A('search your deck for a Pokémon and put it into your hand. Once per turn.'); break;
-            case 'boomBoomGroove': if (usable(mon) && p.active?.card.power?.name === 'Festival Lead' && p.deck.length) A('take any card from your deck (your Active has Festival Lead). Once per turn.'); break;
+            case 'alluringLight': if (usable(mon) && (p.deck.length || o.deck.length)) A('each player draws a card. Once per turn.'); break;
+        case 'boomBoomGroove': if (usable(mon) && p.active?.card.power?.name === 'Festival Lead' && p.deck.length) A('take any card from your deck (your Active has Festival Lead). Once per turn.'); break;
         case 'shadowyEnvoy': if (usable(mon) && p.flags.played?.includes("Janine's Secret Art") && p.hand.length < 8 && p.deck.length) A('draw until you have 8 cards in your hand (you played Janine\'s Secret Art this turn). Once per turn.'); break;
         case 'tranquilFlower': if (usable(mon) && p.active === mon && this.allMons(p).some((x) => x.damage)) A('heal 60 damage from 1 of your Pokémon. Once per turn, only while Active.'); break;
         case 'confectionaryGift': if (usable(mon) && this.allMons(p).some((x) => x.damage)) A('heal 30 damage from 1 of your Pokémon. Once per turn.'); break;
@@ -1075,6 +1076,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           this.shuffleDeck(p);
           break;
         }
+        case 'alluringLight': this.plog(p, 'log.t.drewN', { n: this.draw(p, 1) }); this.plog(o, 'log.t.drewN', { n: this.draw(o, 1) }); break; // Chandelure (TWM)
         case 'boomBoomGroove': { // Thwackey (TWM): any card from the deck
           const x = await this.pickCard(p, 'search', p.deck, 'prompt.q.searchAny', { c: power.name }, 'Choose a card from your deck.', { ai: (y) => (y.ttype === 'supporter' ? 3 : y.kind === 'pokemon' && y.stage > 0 ? 2 : 1) });
           if (x) { p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.tookCard', { c: power.name, got: this.secret(p, C(x)) }); }
@@ -1371,6 +1373,9 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         (await this.yesNo(p, 'prompt.q.discardStadiumBonus', { c: atk.name, b: fx.optionalDiscardStadiumBonus }, `Discard the Stadium in play for +${fx.optionalDiscardStadiumBonus} damage?`, 1))) {
         this.players[this.stadium.owner].discard.push(this.stadium.card); this.log('log.stadiumOff', { c: C(this.stadium.card) }); this.stadium = null; // Crushing Press
         bonus += fx.optionalDiscardStadiumBonus;
+      }
+      if (fx.mayBoostShuffle && (await this.yesNo(p, 'prompt.q.mayBoostShuffle', { c: atk.name, b: fx.mayBoostShuffle }, `Do ${fx.mayBoostShuffle} more damage? This Pokémon and its cards are shuffled into your deck after.`, a.hpLeft <= 100 ? 1 : 0))) { // Jumping Uppercut (Poliwrath TWM)
+        bonus += fx.mayBoostShuffle; a.effects.shuffleAfterAtk = true;
       }
       if (fx.mayBoostLockout && (await this.yesNo(p, 'prompt.q.mayBoostLockout', { c: atk.name, b: fx.mayBoostLockout }, `Do ${fx.mayBoostLockout} more damage? This Pokémon can't attack during your next turn.`, 1))) { // Nasal Lariat (Copperajah SFA)
         bonus += fx.mayBoostLockout;

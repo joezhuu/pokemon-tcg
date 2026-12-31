@@ -827,6 +827,11 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
         o.active.energy.push(en);
         this.log('log.energyWarp', { a: t.name, b: o.active.name, c: C(en) }, 'status');
       }
+      if (a.effects.shuffleAfterAtk && inPlay) { // Jumping Uppercut: the boosted attack sends this Pokémon into the deck
+        delete a.effects.shuffleAfterAtk;
+        p.deck.push(...this.removeFromPlay(p, a)); this.shuffleDeck(p); this.plog(p, 'log.shuffledSelf', { m: a.name });
+        await this.refillActive();
+      }
       if (fx.breezyGift && inPlay) { // Breezy Gift (Eldegoss SCR): this Pokémon goes into the deck, then up to N cards from the deck to the hand
         p.deck.push(...this.removeFromPlay(p, a)); this.plog(p, 'log.shuffledSelf', { m: a.name });
         let n = 0;
