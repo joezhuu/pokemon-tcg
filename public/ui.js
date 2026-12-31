@@ -4744,29 +4744,29 @@ function eraCards(f) {
   return d ? d.featured.slice(0, 3).map((n, i) => d.featuredImgs?.[i] || CARDS[n]?.img).filter(Boolean) : [];
 }
 
+// The deck picker has the Decks page's tabs: My Deck, Standard, Battle And Theme (no "Create a Deck" tile here).
+const PICK_TABS = [['mine', 'My Deck'], ['standard', 'Standard'], ['battle', 'Battle And Theme']];
+let pickTab = (() => { try { const v = localStorage.getItem('tcg-picktab'); return PICK_TABS.some(([k]) => k === v) ? v : 'mine'; } catch { return 'mine'; } })();
+const inPickTab = (k, tab) => (tab === 'mine' ? DECKS[k].group === 'mine'
+  : DECKS[k].group !== 'mine' && (tab === 'standard' ? inFormat(k, 'standard') : formatOf(k) === 'modern'));
+
 function renderDeckChoices() {
-  const groups = groupsFor().filter((g) => Object.keys(DECKS).some((k) => inGroup(k, g) && inFormat(k, deckFormat)));
-  const tabs = `<div class="format-tabs" role="group" aria-label="${esc(t('ui.formatPick'))}">${FORMATS.map((f) => `
-    <button class="ftab ${f === deckFormat ? 'on' : ''}" data-format="${f}" aria-pressed="${f === deckFormat}">
-      <span class="era-fan" aria-hidden="true">${eraCards(f).map((src) => `<img src="${src}" alt="" loading="lazy">`).join('')}</span>
-      <span class="era-text"><b>${esc(t('format.' + f))}</b><small>${esc(t('format.' + f + '.sub'))}</small></span></button>`).join('')}</div>
-    <ul class="rule-strip" aria-label="${esc(t('format.' + deckFormat + '.rulesTitle'))}">${FORMAT_RULES[deckFormat].map((k) => {
-      const n = t(`fr.${k}.n`);
-      return `<li class="rule${n ? '' : ' wide'}">${n ? `<b>${esc(n)}</b>` : ''}<span>${esc(t(`fr.${k}.t`))}</span></li>`;
-    }).join('')}</ul>`;
-  $('#deck-choices').innerHTML = tabs + groups.map((g) => `
-    <section class="deck-section">
-      <div class="deck-group"><span>${esc(t('deckgroup.' + g))}</span><small>${esc(t('deckgroup.' + g + '.sub'))}</small></div>
-      <div class="deck-grid ${g}">${Object.entries(DECKS).filter(([k]) => inGroup(k, g) && inFormat(k, deckFormat)).map(([k, d]) => deckTile(k, d)).join('')}</div>
-    </section>`).join('');
-  document.querySelectorAll('.ftab').forEach((b) => (b.onclick = () => {
-    if (b.dataset.format === deckFormat) return;
-    deckFormat = b.dataset.format;
-    try { localStorage.setItem('tcg-format2', deckFormat); } catch { /* storage unavailable */ }
+  const tabs = `<div class="ftabs" role="tablist">${PICK_TABS.map(([k, label]) =>
+    `<button class="dtab ${k === pickTab ? 'on' : ''}" data-tab="${k}" role="tab" aria-selected="${k === pickTab}">${esc(label)}</button>`).join('')}</div>`;
+  const list = Object.entries(DECKS).filter(([k]) => inPickTab(k, pickTab));
+  const title = PICK_TABS.find(([k]) => k === pickTab)[1].replace('My Deck', 'My decks');
+  const body = list.length
+    ? `<div class="deck-grid">${list.map(([k, d]) => deckTile(k, d)).join('')}</div>`
+    : `<p class="pick-empty">${pickTab === 'mine' ? 'No decks yet. Make one on the <a href="/decks.html">Decks page</a>.' : 'No decks here yet.'}</p>`;
+  $('#deck-choices').innerHTML = tabs + `<div class="pick-scroll"><div class="deck-group"><span>${esc(title)}</span></div>${body}</div>`;
+  document.querySelectorAll('#deck-choices .dtab').forEach((b) => (b.onclick = () => {
+    if (b.dataset.tab === pickTab) return;
+    pickTab = b.dataset.tab;
+    try { localStorage.setItem('tcg-picktab', pickTab); } catch { /* storage unavailable */ }
     renderDeckChoices();
-    document.querySelector(`.ftab[data-format="${deckFormat}"]`)?.focus(); // the buttons were rebuilt
+    document.querySelector(`#deck-choices .dtab[data-tab="${pickTab}"]`)?.focus(); // the buttons were rebuilt
   }));
-  document.querySelectorAll('.deck').forEach((b) => (b.onclick = async () => {
+  document.querySelectorAll('#deck-choices .deck').forEach((b) => (b.onclick = async () => {
     const key = b.dataset.deck;
     document.querySelectorAll('.deck').forEach((x) => { x.classList.toggle('sel', x === b); x.setAttribute('aria-pressed', String(x === b)); });
     const forOpp = pickFor === 'opp';

@@ -1861,6 +1861,20 @@ body:not(.is-admin) #engine-badge, body:not(.is-admin) #start-engine { display: 
   border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.08); color: #fff; }
 .dialog.picker .close:hover { background: rgba(255,255,255,.16); }
 .dialog.picker .close .ic { background: currentColor; }
+/* Same look as the Decks page: tabs on top, a 6-wide deck grid that scrolls under them. */
+.dialog.picker { max-width: 1840px; width: 96vw; height: 92vh; max-height: 92vh; overflow: hidden; display: flex; flex-direction: column; }
+#deck-choices { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#deck-choices .ftabs { display: flex; gap: 10px; margin: 10px 0 14px; flex-wrap: wrap; }
+#deck-choices .dtab { font-family: Nunito, ui-sans-serif, system-ui, "Segoe UI", sans-serif; font-size: 15px; font-weight: 800; line-height: 1.2;
+  padding: 9px 16px; border-radius: 10px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); color: #fff; cursor: pointer; }
+#deck-choices .dtab:hover { background: rgba(255,255,255,.12); }
+#deck-choices .dtab.on { background: #ffcb05; color: #1d2a4d; border-color: #ffcb05; }
+#deck-choices .pick-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 4px 8px 2px; }
+#deck-choices .deck-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
+#deck-choices .pick-empty { color: rgba(255,255,255,.7); }
+#deck-choices .pick-empty a { color: #8fc1ff; }
+@media (max-width: 1400px) { #deck-choices .deck-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (max-width: 1000px) { #deck-choices .deck-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 1100px) { .play-panel { grid-template-columns: 1fr; } .pp-deck > * { max-width: 60%; } }
 @media (max-width: 760px) { .pp-deck { padding: 28px 24px; } .pp-deck > * { max-width: none; } .pp-fan { display: none; } .pp-name { font-size: 40px; } }
 
