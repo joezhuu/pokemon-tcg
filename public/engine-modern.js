@@ -1630,6 +1630,10 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const hits = this.allMons(o).filter((x) => x.card.tags?.includes('ex') || x.card.tags?.includes('V'));
         if (hits.length) { await this.spread(a, hits.map((x) => [x, fx.dmgEachOppExV])); this.log('log.benchSnipe', { n: fx.dmgEachOppExV, list: names(hits) }, 'dmg'); }
       }
+      if (fx.bothKO) { // Destined Fight (Annihilape SSP): both Active Pokémon are Knocked Out
+        if (o.active && !this.effectsBlocked(o.active)) o.active.damage = Math.max(o.active.damage, o.active.maxHp);
+        a.damage = Math.max(a.damage, a.maxHp);
+      }
       if (fx.countersEachAbility) { // Law of the Underworld: damage counters on each Pokémon with an Ability (both sides)
         const hits = [...this.allMons(p), ...this.allMons(o).filter((x) => !this.effectsBlocked(x))].filter((x) => x.card.power?.ability);
         if (hits.length) { await this.spread(a, hits.map((x) => [x, fx.countersEachAbility * 10]), { counters: true }); this.log('log.counters', { n: fx.countersEachAbility, list: names(hits) }, 'dmg'); }
@@ -1738,9 +1742,9 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         this.flipEachHits = null;
         if (hits.length) { await this.spread(a, hits.map((m) => [m, fx.flipEachOpp])); this.log('log.benchSnipe', { n: fx.flipEachOpp, list: hits.map((m) => m.name).join(', ') }, 'dmg'); }
       }
-      if (fx.moveBenchCountersToOpp && p.bench.some((x) => x.damage && (!fx.moveBenchCountersToOpp.prefix || x.name.startsWith(fx.moveBenchCountersToOpp.prefix))) && o.active) { // Extended Damagriiigus
+      if (fx.moveBenchCountersToOpp && p.bench.some((x) => x.damage && (!fx.moveBenchCountersToOpp.prefix || x.name.startsWith(fx.moveBenchCountersToOpp.prefix)) && (!fx.moveBenchCountersToOpp.tag || x.card.tags?.includes(fx.moveBenchCountersToOpp.tag))) && o.active) { // Extended Damagriiigus
         const mcOpt = typeof fx.moveBenchCountersToOpp === 'object' ? fx.moveBenchCountersToOpp : {}; // Rocket Mirror: from a Team Rocket's PokAcmon, onto the Active only
-        const from = await this.pickMon(p, 'heal', p.bench.filter((x) => x.damage && (!mcOpt.prefix || x.name.startsWith(mcOpt.prefix))), 'prompt.q.moveCountersFrom', { c: atk.name }, 'Move all damage counters from which of your Benched PokAcmon?', (x) => x.damage);
+        const from = await this.pickMon(p, 'heal', p.bench.filter((x) => x.damage && (!mcOpt.prefix || x.name.startsWith(mcOpt.prefix)) && (!mcOpt.tag || x.card.tags?.includes(mcOpt.tag))), 'prompt.q.moveCountersFrom', { c: atk.name }, 'Move all damage counters from which of your Benched PokAcmon?', (x) => x.damage);
         const to = from && (await this.pickMon(p, 'snipe', mcOpt.activeOnly ? [o.active] : this.allMons(o), 'prompt.q.moveCountersTo', { c: atk.name }, "Put them on which of the opponent's PokAcmon?", (x) => (x.hpLeft <= from.damage ? 50 : 0) + (x.card.prizes || 1) * 5));
         if (from && to) {
           const n = from.damage;

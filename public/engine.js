@@ -192,6 +192,7 @@ export class Game {
       if (fm?.card.powerKind === 'midnightFluttering' && this.powerOn(fm)) return false;
     }
     if (this.modern && m.card.ruleBox && !m.card.tags?.includes('Future') && this.players.some((q) => q.active && q.active.card.powerKind === 'initialization' && !q.active.effects.noPower && !this.stadiumIs('pathToThePeak'))) return false; // Initialization (Iron Thorns ex in the Active Spot)
+    if (this.modern && m.card.stage === 2 && this.ownerOf(m)?.bench.includes(m) && this.players.some((q) => q.bench.some((x) => x.card.powerKind === 'stickyBind' && this.powerOn(x)))) return false; // Sticky Bind (Gastrodon SSP on the Bench): Benched Stage 2 Pokémon have no Abilities
     if (this.modern) return !(m.card.ruleBox && this.stadiumIs('pathToThePeak')) && !(m.card.stage > 0 && this.stadiumIs('legendaryPyroduct')) && !(m.card.type === 'Colorless' && this.stadiumIs('trWatchtower')); // Pyroduct: Evolution PokAcmon; Team Rocket's Watchtower: Colorless PokAcmon
     if (!always && (m.status.asleep || m.status.confused || m.status.paralyzed)) return false;
     if (k !== 'toxicGas' && this.players.some((q) => this.allMons(q).some((x) => x.card.powerKind === 'toxicGas' && this.powerOn(x)))) return false;
