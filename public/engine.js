@@ -1101,14 +1101,16 @@ export class Game {
       if (fx.bonusIfOppHandHas) return [base, base + fx.bonusIfOppHandHas.n];
       if (fx.timesOppHand) base = fx.timesOppHand * (foe ? foe.hand.length : 0);
       if (fx.timesTagInPlay) base = fx.timesTagInPlay.n * (me ? this.allMons(me).filter((x) => x.card.tags?.includes(fx.timesTagInPlay.tag)).length : 0);
-      if (fx.bonusIfOppPrizesLE && foe && foe.prizes.length <= fx.bonusIfOppPrizesLE.max) base += fx.bonusIfOppPrizesLE.n;
+      if (fx.bonusIfOwnPrizes && me && me.prizes.length === fx.bonusIfOwnPrizes.n) base += fx.bonusIfOwnPrizes.bonus; // Welcoming Tail (Steelix, MEG)
+    if (fx.bonusIfOppPrizesLE && foe && foe.prizes.length <= fx.bonusIfOppPrizesLE.max) base += fx.bonusIfOppPrizesLE.n;
       if (fx.bonusIfBenchStage2Type && me?.bench.some((x) => x.card.stage === 2 && (!fx.bonusIfBenchStage2Type.type || x.card.type === fx.bonusIfBenchStage2Type.type))) base += fx.bonusIfBenchStage2Type.n;
       if (fx.bonusIfDefEx && d.card.tags?.includes('ex')) base += fx.bonusIfDefEx;
       if (fx.bonusIfDefExV && (d.card.tags?.includes('ex') || d.card.tags?.includes('V') || d.card.tags?.includes('VMAX'))) base += fx.bonusIfDefExV;
       if (fx.bonusIfOwnBenchDamaged && me?.bench.some((x) => x.damage && (!fx.bonusIfOwnBenchDamagedName || x.name === fx.bonusIfOwnBenchDamagedName))) base += fx.bonusIfOwnBenchDamaged; // name: Bone Vengeance (Cubone)
       if (fx.bonusIfEnergyInPlay && me && this.allMons(me).reduce((s, x) => s + x.energyTypes.length, 0) >= fx.bonusIfEnergyInPlay.min) base += fx.bonusIfEnergyInPlay.n;
       if (fx.discardSelfTimes) return [0, fx.discardSelfTimes.n * Math.min(fx.discardSelfTimes.max, a.energy.length)];
-      if (fx.returnEnergyBonus) return [base, base + (a.energyTypes.includes(fx.returnEnergyBonus.type) ? fx.returnEnergyBonus.bonus : 0)];
+      if (fx.shuffleEnergyBonus) return [base, base + (a.energy.length ? fx.shuffleEnergyBonus : 0)]; // Chrono Burst
+    if (fx.returnEnergyBonus) return [base, base + (a.energyTypes.includes(fx.returnEnergyBonus.type) ? fx.returnEnergyBonus.bonus : 0)];
       if (fx.flipUntilTailsBonus) return [base, base + fx.flipUntilTailsBonus * 3];
       if (fx.optionalDiscardBonus) return [base, base + fx.optionalDiscardBonus.bonus];
       if (fx.hailBlade) return [0, fx.hailBlade.n * Math.min(fx.hailBlade.max ?? 99, me ? this.allMons(me).reduce((s, m) => s + (fx.hailBlade.type ? m.energyTypes.filter((t) => t === fx.hailBlade.type).length : m.energy.filter((en) => !en.special).length), 0) : 0)];

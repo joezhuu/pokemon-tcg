@@ -280,6 +280,16 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         if (got.length) { for (const y of got) p.hand.push(this.pullFromDiscard(p, y)); say(); }
         return true;
       }
+      if (k === 'haphazardHammer') { // Tinkatuff (MEG): heads, discard an Energy from the opponent's Active Pok\u00e9mon
+        const d = o.active;
+        if (!d || !d.energy.length || !(await this.yesNo(p, 'prompt.q.wickedTail', { c: m.card.power.name }, 'Use Haphazard Hammer?', 1))) return true;
+        say();
+        if (await this.flip('power', { pw: m.card.power.name }, [{ key: 'coin.o.removeEnergy', params: {} }, { key: 'coin.o.nothing', params: {} }])) {
+          const en = await this.chooseEnergy(p, d, d.energy, 'prompt.q.removeWhichEnergy', "Which of the opponent's Energy do you discard?");
+          o.discard.push(...d.energy.splice(d.energy.indexOf(en), 1)); this.log('log.energyRemoved', { m: d.name, c: C(en) });
+        }
+        return true;
+      }
       if (k === 'energyLeap') { // Xatu (M7): an Energy card from the opponent's hand onto one of their Pokémon
         const ens = o.hand.filter((y) => y.kind === 'energy');
         if (!ens.length || !(await this.yesNo(p, 'prompt.q.wickedTail', { c: m.card.power.name }, 'Use Energy Leap?', 1))) return true;
@@ -1693,6 +1703,12 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         const n = await this.pickNumber(p, 'drawN', Math.min(fx.discardSelfTimes.max, a.energy.length), 'prompt.q.discardSelfHowMany', { c: atk.name, n: fx.discardSelfTimes.n }, `How many Energy do you discard from this Pokémon (${fx.discardSelfTimes.n} damage each)?`, (k) => k);
         p.discard.push(...a.energy.splice(-n || a.energy.length, n));
         bonus += fx.discardSelfTimes.n * n;
+      }
+      if (fx.shuffleEnergyBonus && a.energy.length) { // Chrono Burst (Dialga, MEG): all Energy on this Pok\u00e9mon back into the deck for more damage
+        const id = await this.pick(p, 'yesno', 'prompt.gen.title', 'prompt.q.shuffleEnergyBonus', [
+          { id: 'yes', label: { key: 'opt.yes' }, en: `Shuffle all Energy on this Pok\u00e9mon into your deck for +${fx.shuffleEnergyBonus} damage.`, ai: 1 },
+          { id: 'no', label: { key: 'opt.no' }, en: 'Keep the Energy attached.', ai: 0 }], { params: { c: atk.name, b: fx.shuffleEnergyBonus }, en: 'Shuffle all Energy into your deck for more damage?' });
+        if (id === 'yes') { p.deck.push(...a.energy.splice(0)); this.shuffleDeck(p); this.log('log.shuffleEnergy', { m: a.name }, 'status'); bonus += fx.shuffleEnergyBonus; }
       }
       if (fx.returnEnergyBonus) {
         const en = a.energy.find((x) => x.energyType === fx.returnEnergyBonus.type);
