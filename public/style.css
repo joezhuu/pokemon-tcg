@@ -2311,3 +2311,5 @@ body.moving-energy #you-active .en-row [data-hov], body.moving-energy #you-bench
 /* The large picture of a card (right-click in the deck view or the deck builder). */
 .big-preview { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 40; }
 .big-preview img { height: 90vh; max-width: 92vw; object-fit: contain; border-radius: 14px; }
+/* While the page loads (ui.js removes "booting"), the empty play panel stays hidden; only the background shows. */
+body.booting #start .start-wrap { visibility: hidden; }

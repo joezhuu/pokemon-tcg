@@ -5773,6 +5773,7 @@ const saved = loadSave();
 // An online game waits for Rejoin on the Play page; a game against PoryZero picks up at once.
 if (saved?.game && !saved.room) resumeGame(saved).catch(() => { clearSave(); openStart(); });
 else openStart();
+document.body.classList.remove('booting'); // the play panel shows only once it is filled in
 checkRejoin();
 // Log in / Sign up links on the Decks and Cards pages come here as /?login or /?signup.
 {
