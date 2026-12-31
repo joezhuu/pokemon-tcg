@@ -1125,11 +1125,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       }
       if (fx.discardAllTypeSelf) { const out = a.energy.filter((en) => en.energyType === fx.discardAllTypeSelf); if (out.length) { a.energy = a.energy.filter((en) => !out.includes(en)); p.discard.push(...out); this.log('log.discardedAll', { m: a.name, n: out.length }, 'status'); } } // Crimson Blaster
       if (fx.discardAllIfDefEvolved && this.opp(p).active?.card.stage > 0 && a.energy.length) { const n = a.energy.length; p.discard.push(...a.energy.splice(0)); this.log('log.discardedAll', { m: a.name, n }, 'status'); } // Dynamic Blaze
-      if (fx.optionalDiscardBonus && a.energy.length >= fx.optionalDiscardBonus.n) {
+      if (fx.optionalDiscardBonus && a.energy.filter((en) => !fx.optionalDiscardBonus.type || en.energyType === fx.optionalDiscardBonus.type).length >= fx.optionalDiscardBonus.n) { // type: Darkness Brothers
         const id = await this.pick(p, 'yesno', 'prompt.gen.title', 'prompt.q.discardForBonus', [
           { id: 'yes', label: { key: 'opt.yes' }, en: `Discard ${fx.optionalDiscardBonus.n} Energy for +${fx.optionalDiscardBonus.bonus} damage.`, ai: 1 },
           { id: 'no', label: { key: 'opt.no' }, en: 'Keep the Energy.', ai: 0 }], { params: { c: atk.name, n: fx.optionalDiscardBonus.n, b: fx.optionalDiscardBonus.bonus }, en: 'Discard Energy for more damage?' });
-        if (id === 'yes') { p.discard.push(...a.energy.splice(-fx.optionalDiscardBonus.n)); bonus += fx.optionalDiscardBonus.bonus; }
+        if (id === 'yes') { const t = fx.optionalDiscardBonus.type; for (let k = 0; k < fx.optionalDiscardBonus.n; k++) { const i = t ? a.energy.findLastIndex((en) => en.energyType === t) : a.energy.length - 1; if (i >= 0) p.discard.push(...a.energy.splice(i, 1)); } bonus += fx.optionalDiscardBonus.bonus; }
       }
       if (fx.hailBlade) {
         const fits = (en) => (fx.hailBlade.type ? en.energyType === fx.hailBlade.type : !en.special);
@@ -1832,6 +1832,21 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const top = q.deck.splice(-Math.min(fx.reorderEitherTop, q.deck.length)), order = [];
         while (top.length > 1) { const x = await this.pickCard(p, 'search', top, 'prompt.q.reorderTop', { c: atk.name, k: order.length + 1 }, 'Choose the card to put back next (the last one you choose ends up on top).', { look: top, unique: false, ai: () => 1 }); order.push(...top.splice(top.indexOf(x || top[0]), 1)); }
         order.push(...top); q.deck.push(...order);
+      }
+      if (fx.optDiscardBenchAll && o.bench.length && this.allMons(p).includes(a)) { // Surging Strikes: may discard an Energy of a type to hit each Benched Pokémon
+        const sp = fx.optDiscardBenchAll, i = a.energy.findLastIndex((en) => en.energyType === sp.type);
+        if (i >= 0 && (await this.yesNo(p, 'prompt.q.optDiscardStatus', { c: atk.name, n: 1 }, `Discard a ${sp.type} Energy to do ${sp.n} damage to each Benched Pokémon?`, 1))) {
+          p.discard.push(...a.energy.splice(i, 1));
+          await this.spread(a, o.bench.map((x) => [x, sp.n])); this.log('log.benchSnipe', { n: sp.n, list: o.bench.map((x) => x.name).join(', ') }, 'dmg');
+        }
+      }
+      if (fx.twoToHp) { // Toxic Gem: counters on 2 of the opponent's Pokémon until N HP is left
+        const pool = this.allMons(o).filter((x) => x.hpLeft > fx.twoToHp && !this.effectsBlocked(x));
+        for (let k = 0; k < 2 && pool.length; k++) {
+          const t = await this.pickMon(p, 'snipe', pool, 'prompt.q.counters', { c: atk.name, n: 0 }, `Put damage counters on which Pokémon (until ${fx.twoToHp} HP is left)?`, (x) => x.hpLeft + (x.card.prizes || 1) * 20);
+          if (!t) break; pool.splice(pool.indexOf(t), 1);
+          const n = t.hpLeft - fx.twoToHp; await this.spread(a, [[t, n]], { counters: true }); this.log('log.counters', { n: n / 10, list: t.name }, 'dmg');
+        }
       }
       if (fx.koOppHpLE) for (const x of this.allMons(o).filter((y) => y.hpLeft <= fx.koOppHpLE && !this.effectsBlocked(y))) { x.damage = Math.max(x.damage, x.maxHp); this.log('log.terminalPeriod', { m: x.name }, 'dmg'); } // Soul Destroyer
       if (fx.shuffleAllEnergySelf && this.allMons(p).includes(a) && a.energy.length) { const n = a.energy.length; p.deck.push(...a.energy.splice(0)); this.shuffleDeck(p); this.plog(p, 'log.t.shuffledBack', { c: atk.name, n }); } // Sonic Ripper

@@ -1977,6 +1977,7 @@ export class Game {
     // Metronome: copy one of the Defending Pokémon's attacks, without its Energy cost or other requirements.
     // Cross Fusion Strike: the same with the attacks of your own Benched Fusion Strike Pokémon.
     if (fx.metronome || fx.flipMetronome || fx.copyBenchTag || fx.copyBenchPrefix || fx.copyLastAttack || fx.copyOppDeckTop) {
+      if (fx.metronomeMegaOnly && !o.active?.card.tags?.includes('Mega')) return fail(); // Skill Control: only against a Mega Evolution ex
       const last = o.until.lastAtk; // Copycat: the attack the opponent's Pokémon used during their last turn (not a GX attack)
       const copied = last && last.turn === this.turn - 1 && !last.gx ? (last.atk ? [last.atk] : CARDS[last.id]?.attacks.filter((x) => x.name === last.name) || []) : [];
       // Haughty Order: the attacks of the PokAcmon among the top 10 cards of the opponent's deck (then those cards are shuffled back).
