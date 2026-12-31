@@ -1048,7 +1048,8 @@ export class Game {
       if (fx.bonusIfNamedKOLastTurn && me && me.koTurn === this.turn - 1 && me.koNames?.some((x) => x.startsWith(fx.bonusIfNamedKOLastTurn.prefix))) base += fx.bonusIfNamedKOLastTurn.n; // Rallying Horn
       if (fx.timesToolsAll && me) base = fx.timesToolsAll * this.allMons(me).reduce((t, x) => t + x.tools.length, 0); // Gadget Show
       if (fx.bonusIfDiscardEnergyCount && me && me.discard.filter((x) => x.kind === 'energy' && !x.special && x.energyType === fx.bonusIfDiscardEnergyCount.type).length >= fx.bonusIfDiscardEnergyCount.min) base += fx.bonusIfDiscardEnergyCount.n; // Incendiary Pillar
-      if (fx.failIfDefNotStatus && !d.status[fx.failIfDefNotStatus]) base = 0; // Roasting Burn: nothing unless the Active is Burned
+      if (fx.failIfDefNotEx && !d.card.tags?.includes('ex')) base = 0; // Rising Chop (Sawk, WHT)
+    if (fx.failIfDefNotStatus && !d.status[fx.failIfDefNotStatus]) base = 0; // Roasting Burn: nothing unless the Active is Burned
       if (fx.failIfNoStadium && !this.stadium) base = 0; // Big Sway
       if (fx.failIfDefUndamaged && !d.damage) base = 0; // Bared Fangs: nothing against an undamaged Active
       if (fx.bonusIfExtraEnergyN && a.energyTypes.length >= atk.cost.length + fx.bonusIfExtraEnergyN.extra) base += fx.bonusIfExtraEnergyN.n; // Power Press
