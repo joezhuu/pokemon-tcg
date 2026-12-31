@@ -739,6 +739,12 @@ function placeTableCard(el) {
   const cy = tilt ? top + h * .38 : bench ? (top + bench.bottom) / 2 : top + h / 2;
   el.style.left = `${cx - (ch * 63 / 88) / 2}px`;
   el.style.top = `${cy - ch / 2}px`;
+  // An info panel on the board (Retreat, Crispin) must not cover it: then it sits right of the panel.
+  const panel = document.getElementById('tp-float');
+  if (panel) {
+    const p = panel.getBoundingClientRect(), c = el.getBoundingClientRect();
+    if (c.width && c.left < p.right && c.right > p.left && c.top < p.bottom && c.bottom > p.top) el.style.left = `${Math.round(Math.min(innerWidth - c.width - 8, p.right + 16))}px`;
+  }
 }
 addEventListener('resize', () => tableCard && placeTableCard(tableCard.el));
 async function onTrainerDone({ p, card }) {
@@ -2513,18 +2519,24 @@ function chooseAttachOneOf(prompt) {
       const uid = slot.dataset.uid;
       const r0 = slot.querySelector('.ei').getBoundingClientRect();
       const sx = e.clientX, sy = e.clientY;
-      let g = null;
+      const card = cards.find((c) => String(c.uid) === uid);
+      // Once the pointer leaves the circle, the icon turns into the Energy card, the size of a Bench card.
+      const cr = (document.querySelector('#you-bench .mon .top-card') || document.querySelector('#you-active .top-card'))?.getBoundingClientRect();
+      const cw = cr?.width || 80, ch = cr?.height || 112;
+      let g = null, asCard = false;
       const move = (ev) => {
         if (!g && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return; // a click, not a drag
         if (!g) {
           g = document.createElement('div');
           g.className = 'pay-fly';
-          g.innerHTML = energyIcon(cards.find((c) => String(c.uid) === uid).energyType);
-          Object.assign(g.style, { left: `${r0.left}px`, top: `${r0.top}px`, width: `${r0.width}px`, height: `${r0.height}px` });
+          g.innerHTML = `${energyIcon(card.energyType)}<img class="drag-card" src="${card.img}" alt="">`;
           document.body.append(g);
           slot.classList.add('dragging');
         }
-        g.style.transform = `translate(${ev.clientX - sx}px, ${ev.clientY - sy}px) scale(1.15)`;
+        const out = ev.clientX < r0.left || ev.clientX > r0.right || ev.clientY < r0.top || ev.clientY > r0.bottom;
+        if (out !== asCard) { asCard = out; g.classList.toggle('as-card', out); }
+        const w = asCard ? cw : r0.width * 1.15, h = asCard ? ch : r0.height * 1.15;
+        Object.assign(g.style, { left: `${ev.clientX - w / 2}px`, top: `${ev.clientY - h / 2}px`, width: `${w}px`, height: `${h}px`, transform: 'none' });
         const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.mon[data-mon]');
         mons().forEach((el) => el.classList.toggle('tp-on', el === over));
       };
@@ -2556,11 +2568,7 @@ function chooseAttachOneOf(prompt) {
 const handFrom = new Map(); // uid -> where a card coming into your hand starts its flight (Crispin's circle)
 // The played Trainer card moves right of an info panel that would cover it.
 function tableCardBeside(panel) {
-  if (!tableCard) return;
-  const el = tableCard.el;
-  placeTableCard(el);
-  const p = panel.getBoundingClientRect(), c = el.getBoundingClientRect();
-  if (c.left < p.right && c.right > p.left && c.top < p.bottom && c.bottom > p.top) el.style.left = `${Math.round(Math.min(innerWidth - c.width - 8, p.right + 16))}px`;
+  if (tableCard) placeTableCard(tableCard.el); // it steps right of the panel by itself
 }
 // Retreat: the Active and the new Active trade places (copies fly; the real board redraws under them).
 function swapAnim(from, to) {

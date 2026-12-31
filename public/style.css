@@ -2166,8 +2166,12 @@ body.es-dragging, body.es-dragging * { cursor: grabbing !important; user-select:
 .pay-fly { position: fixed; z-index: 60; pointer-events: none; transform-origin: 0 0; }
 .pay-fly .ei { width: 100%; height: 100%; box-sizing: border-box; }
 .pay-fly .ei i { width: 62%; height: 62%; }
-/* Crispin: drag an Energy from the info panel onto a Pokémon */
+/* Crispin: drag an Energy from the info panel onto a Pokï¿½mon */
 #tp-float .drag-en { cursor: grab; touch-action: none; transition: transform .12s, box-shadow .12s; }
 #tp-float .drag-en:hover { transform: scale(1.1); }
 #tp-float .drag-en.picked { box-shadow: 0 0 0 3px #3b82f6; }
 #tp-float .drag-en.dragging .ei { opacity: .25; }
+.pay-fly .drag-card { display: none; width: 100%; height: 100%; object-fit: cover; border-radius: 6px; box-shadow: 0 10px 24px rgba(0,0,0,.5); }
+.pay-fly.as-card .ei { display: none; }
+.pay-fly.as-card .drag-card { display: block; animation: drag-card-in .12s ease-out; }
+@keyframes drag-card-in { from { transform: scale(.4); opacity: .4; } }
