@@ -68,6 +68,7 @@
     <span id="count"></span>
   </header>
   <main id="grid"></main>
+  <div id="end" style="height:1px"></div>
   <div id="big">
     <div class="big-box">
       <button id="big-close" class="big-x" aria-label="Close">✕</button>
@@ -128,15 +129,41 @@ const stdSel = document.getElementById('std');
         '<option value="' + esc(s.code) + '">' + esc(s.code) + ' · ' + esc(s.name || '') + ' (' + esc(s.lang) + ')</option>').join('');
       if (sets.some((s) => s.code === keep)) setSel.value = keep;
     }
+    // Cards come in pages. The first page replaces the grid; when the end of the grid scrolls into view,
+    // the next page is added. `run` drops a page that arrives after the search changed.
+    let next = null, busy = false, run = 0, params = '';
     async function load() {
       const q = document.getElementById('q').value.trim();
-      const params = 'q=' + encodeURIComponent(q) + '&set=' + encodeURIComponent(setSel.value)
+      params = 'q=' + encodeURIComponent(q) + '&set=' + encodeURIComponent(setSel.value)
         + '&lang=' + encodeURIComponent(langSel.value) + '&status=' + encodeURIComponent(isAdmin ? statusSel.value : '')
-    + '&standard=' + (stdSel.checked ? '1' : '0');
-      const res = await fetch('/api/cards?' + params);
-      const rows = res.ok ? await res.json() : [];
-      count.textContent = rows.length + (rows.length === 300 ? '+' : '') + ' cards';
-      grid.innerHTML = rows.map((c) => '<div class="card" data-id="' + c.id + '">'
+        + '&standard=' + (stdSel.checked ? '1' : '0');
+      run++; next = 0; busy = false;
+      grid.innerHTML = '';
+      await more();
+    }
+    async function more() {
+      if (busy || next === null) return;
+      busy = true;
+      const mine = run;
+      let page = null;
+      try {
+        const res = await fetch('/api/cards?' + params + '&offset=' + next);
+        page = res.ok ? await res.json() : null;
+      } catch { /* offline: try again on the next scroll */ }
+      if (mine !== run) return;
+      busy = false;
+      if (!page) return;
+      next = page.next;
+      grid.insertAdjacentHTML('beforeend', cardsHtml(page.cards));
+      count.textContent = page.total + ' cards';
+      // Still room on screen (a tall window): fetch the next page now.
+      if (next !== null && endSeen()) more();
+    }
+    const end = document.getElementById('end');
+    const endSeen = () => end.getBoundingClientRect().top < innerHeight + 600;
+    new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) more(); }, { rootMargin: '600px' }).observe(end);
+    function cardsHtml(rows) {
+      return rows.map((c) => '<div class="card" data-id="' + c.id + '">'
         + (c.pic ? '<img loading="lazy" src="' + esc(c.pic) + '" alt="" data-big="' + esc(c.pic) + '" data-rules="' + esc(isAdmin ? (c.rules || 'No rules text yet.') : '') + '" data-code="' + esc(isAdmin ? codeText(c.code) : '') + '">' : '<div style="min-height:200px"></div>')
         + '<b>' + esc(c.name) + '</b><small>' + esc(c.set_code) + ' #' + esc(c.number) + ' · ' + esc(c.set_name || '') + ' · ' + esc(c.lang) + '</small><br>'
         

@@ -130,21 +130,33 @@ async function loadPool() {
     byName.set(k, list);
   }
   pool = byName;
-  // Every other print of a card the game can play (the same name in any set), so a list can name the exact print.
+  // Other prints of a card the game can play, so a list can name the exact print. A print counts only when
+  // tcg.db says it is the same card (a reprint: rules_id points at the same rules), never by its name alone:
+  // two cards with one name (Base Set Bulbasaur, Mega Evolution Bulbasaur) are different cards.
+  // Basic Energy is the one exception: every print of a Basic Energy is the same card.
   const sm = await builtinToDbSet();
-  const covered = new Set();
+  const rows = db.prepare("SELECT id, set_code, number, name, img, local_img, rules_id FROM cards WHERE lang = 'EN' ORDER BY id").all();
+  const group = new Map(rows.map((r) => [`${String(r.set_code).toUpperCase()}-${r.number}`, r.rules_id ?? r.id]));
+  const covered = new Map(); // SET-NUMBER -> pool entry
   for (const list of byName.values()) for (const x of list) {
     const c = x.card, i = String(c.id).lastIndexOf('-'), b = c.set || String(c.id).slice(0, i);
-    covered.add(`${String(sm.get(b) || b).toUpperCase()}-${String(c.id).slice(i + 1)}`);
+    covered.set(`${String(sm.get(b) || b).toUpperCase()}-${String(c.id).slice(i + 1)}`, x);
   }
-  for (const r of db.prepare("SELECT set_code, number, name, img, local_img FROM cards WHERE lang = 'EN' AND img IS NOT NULL ORDER BY id").all()) {
+  const byGroup = new Map();
+  for (const [key, x] of covered) if (group.has(key) && !byGroup.has(group.get(key))) byGroup.set(group.get(key), x);
+  for (const r of rows) {
+    if (!r.img) continue;
     const list = byName.get(nameKey(r.name));
     if (!list?.length) continue;
     const key = `${String(r.set_code).toUpperCase()}-${r.number}`;
     if (covered.has(key)) continue;
-    covered.add(key);
-    const base = list[0], pic = r.local_img || r.img;
-    list.push({ card: { ...base.card, id: `${r.set_code}-${r.number}`, set: r.set_code, img: pic, imgLarge: pic }, standard: base.standard, modern: base.modern });
+    const base = byGroup.get(r.rules_id ?? r.id)
+      || (BASIC_ENERGY.test(r.name) ? list.find((x) => x.card.kind === 'energy' && BASIC_ENERGY.test(x.card.name)) : null);
+    if (!base) continue;
+    const pic = r.local_img || r.img;
+    const x = { card: { ...base.card, id: `${r.set_code}-${r.number}`, set: r.set_code, img: pic, imgLarge: pic }, standard: base.standard, modern: base.modern };
+    covered.set(key, x);
+    list.push(x);
   }
   return pool;
 }
@@ -153,33 +165,36 @@ export function resetPool() { pool = null; }
 
 // ---------------------------------------------------------------- parsing a pasted list
 const SECTION = /^(pok[eé]mon|trainer|energy)s?\s*[:：]?\s*\d*\s*$/i;
-const LINE = /^\s*(\d{1,2})\s*x?\s+(.+?)(?:\s+([A-Za-z][A-Za-z0-9-]{1,7})\s+([A-Za-z]{0,4}\d{1,4}[a-z]?))?\s*$/;
+// Set codes a list may use for the same set (Pokémon TCG Live writes PR-SV for tcg.db's SVP).
+const SET_ALIAS = { 'PR-SV': 'SVP', 'PR-SW': 'SWSHP', 'PR-SM': 'SMP', 'PR-XY': 'XYP', 'PR-ME': 'MEP' };
+const LINE = /^\s*(\d{1,2})\s*x?\s+(.+?)(?:\s+([A-Za-z0-9][A-Za-z0-9-]{1,7})\s+([A-Za-z]{0,4}\d{1,4}[a-z]?))?\s*$/;
 
 export async function parseList(text) {
   const p = await loadPool();
   const lines = String(text).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  const found = [], missing = [], notes = [];
+  const found = [], missing = [], notes = [], problems = [];
   for (const line of lines) {
     if (SECTION.test(line) || /^total cards/i.test(line)) continue;
     const m = line.match(LINE);
     if (!m) { notes.push(`Skipped a line I could not read: "${line.slice(0, 80)}"`); continue; }
     const count = +m[1], name = m[2], number = m[4] ? String(m[4]).replace(/^[A-Za-z]+/, '') : '';
+    // Every line names its exact print (set and number), and only that print is used: never another card
+    // with the same name.
+    if (!m[3] || !number) { problems.push(`"${line.slice(0, 80)}" has no set and number. Write it like "4 Dragapult ex TWM 130".`); continue; }
     const list = p.get(nameKey(name));
-    if (!list?.length) { missing.push({ count, name, set: m[3] || '', number }); continue; }
-    // Same name in several sets: prefer the printing with the same number, then a Standard one.
-    // The same name can exist in several sets: take the print in the set the line names, then the same number.
     const sm = await builtinToDbSet();
-    const setOf = (c) => { const b = String(c.set || String(c.id).slice(0, String(c.id).lastIndexOf('-'))); return String(sm.get(b) || b).toLowerCase(); };
-    const wantSet = (m[3] || '').toLowerCase();
-    const numOf = (c) => String(c.id).split('-').pop();
-    const pick = list.find((x) => wantSet && setOf(x.card) === wantSet && number && numOf(x.card) === number)
-      || list.find((x) => number && numOf(x.card) === number)
-      || list.find((x) => x.standard) || list[0];
+    const setOf = (c) => String(c.set || String(c.id).slice(0, String(c.id).lastIndexOf('-')));
+    const sameSet = (c, want) => [setOf(c), sm.get(setOf(c)) || ''].some((s) => s && (SET_ALIAS[s.toUpperCase()] || s.toUpperCase()) === want);
+    const wantSet = SET_ALIAS[m[3].toUpperCase()] || m[3].toUpperCase();
+    const numOf = (c) => String(c.id).split('-').pop().replace(/^0+(?=\d)/, '');
+    const wantNum = number.replace(/^0+(?=\d)/, '');
+    const pick = list?.find((x) => sameSet(x.card, wantSet) && numOf(x.card) === wantNum);
+    if (!pick) { missing.push({ count, name, set: m[3], number }); continue; }
     const prev = found.find((f) => f.card.id === pick.card.id);
     if (prev) prev.count += count; else found.push({ count, card: pick.card, standard: pick.standard, modern: pick.modern });
   }
   for (const f of found) f.standard = await isStandardCard(f.card);
-  return { found, missing, notes };
+  return { found, missing, notes, problems };
 }
 
 // The deck rules: 60 cards, at most 4 with the same name (Basic Energy excepted), at least one Basic Pokémon.
@@ -246,8 +261,8 @@ export async function saveDeck({ name, text, cover }, user) {
   name = clean(name, 40);
   if (!name) return { error: 'Give the deck a name.' };
   if (typeof text !== 'string' || text.length > 20000) return { error: 'Paste a deck list.' };
-  const { found, missing, notes } = await parseList(text);
-  const problems = checkDeck(found);
+  const { found, missing, notes, problems: lineProblems } = await parseList(text);
+  const problems = [...lineProblems, ...checkDeck(found)];
   if (missing.length || problems.length) return { error: 'The deck cannot be saved yet.', missing, problems, notes };
   const coverIds = cleanCover(cover, found.map((f) => f.card));
   if (coverIds === null) return { error: 'Pick exactly 3 cards for the cover.' };
@@ -321,8 +336,8 @@ export async function updateDeck(key, { name, text, cover }, user) {
   name = clean(name ?? old.name, 40);
   if (!name) return { error: 'Give the deck a name.' };
   if (typeof text !== 'string' || text.length > 20000) return { error: 'Paste a deck list.' };
-  const { found, missing, notes } = await parseList(text);
-  const problems = checkDeck(found);
+  const { found, missing, notes, problems: lineProblems } = await parseList(text);
+  const problems = [...lineProblems, ...checkDeck(found)];
   if (missing.length || problems.length) return { error: 'The deck cannot be saved yet.', missing, problems, notes };
   const modern = found.some((f) => f.modern);
   const cards = found.map((f) => ({ ...f.card, count: f.count }));

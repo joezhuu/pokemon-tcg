@@ -313,13 +313,19 @@ const server = createServer(async (req, res) => {
     const waiting = status === 'waiting' ? "('new','review','needs code','recheck')" : "('new','review','approved','needs code','recheck')";
     // rules: the card text for review (admins only). A reprint shows the rules of the print that owns them.
     // A print that shares rules (a JP print, or a reprint) follows the review of the print that owns them.
+    // Paged: `offset` is where this page starts; the page holds at most PAGE cards. `total` counts every match.
+    const PAGE = 120;
+    const offset = Math.max(0, Math.min(1e6, parseInt(url.searchParams.get('offset'), 10) || 0));
+    const from = `FROM cards c LEFT JOIN cards o ON o.id = c.rules_id
+      WHERE c.name LIKE ? AND (? = '' OR c.set_code = ?) AND ${langWhere(lang)}${standardOnly(url)} AND COALESCE(o.status, c.status) IN ${waiting}`;
     const rows = db.prepare(`SELECT c.id, c.set_code, c.number, c.lang, c.name, c.set_name, c.img, c.local_img,
         COALESCE(o.status, c.status) AS status, c.review_note,
         COALESCE(c.rules, o.rules) AS rules, COALESCE(c.code, o.code) AS code
-      FROM cards c LEFT JOIN cards o ON o.id = c.rules_id
-      WHERE c.name LIKE ? AND (? = '' OR c.set_code = ?) AND ${langWhere(lang)}${standardOnly(url)} AND COALESCE(o.status, c.status) IN ${waiting}
-      ORDER BY c.lang, c.set_code, CAST(c.number AS INTEGER) LIMIT 300`).all(q, set, set);
-    return send(res, 200, rows.map((r) => ({ ...r, pic: r.local_img || r.img, rules: isAdmin ? r.rules : undefined, code: isAdmin && r.code ? JSON.parse(r.code) : undefined })));
+      ${from}
+      ORDER BY c.lang, c.set_code, CAST(c.number AS INTEGER), c.id LIMIT ${PAGE} OFFSET ?`).all(q, set, set, offset);
+    const total = db.prepare(`SELECT COUNT(*) AS n ${from}`).get(q, set, set).n;
+    const cards = rows.map((r) => ({ ...r, pic: r.local_img || r.img, rules: isAdmin ? r.rules : undefined, code: isAdmin && r.code ? JSON.parse(r.code) : undefined }));
+    return send(res, 200, { cards, total, offset, next: offset + rows.length < total ? offset + rows.length : null });
   }
   // Admin review: approve, or send back for rework with a note.
   const reviewHit = /^\/api\/cards\/(\d+)\/review$/.exec(url.pathname);
@@ -368,7 +374,7 @@ const server = createServer(async (req, res) => {
   if (url.pathname === '/api/decks/check' && req.method === 'POST') {
     let input; try { input = await readBody(req, 64 * 1024); } catch (err) { return send(res, 400, { error: err.message }); }
     const r = await decks.parseList(input.text || '');
-    return send(res, 200, { ...r, problems: decks.checkDeck(r.found), found: r.found.map((f) => ({ count: f.count, id: f.card.id, name: f.card.name, kind: f.card.kind, img: f.card.img })) });
+    return send(res, 200, { ...r, problems: [...r.problems, ...decks.checkDeck(r.found)], found: r.found.map((f) => ({ count: f.count, id: f.card.id, name: f.card.name, kind: f.card.kind, img: f.card.img })) });
   }
   if (url.pathname === '/api/decks' && req.method === 'POST') {
     let input; try { input = await readBody(req, 64 * 1024); } catch (err) { return send(res, 400, { error: err.message }); }
