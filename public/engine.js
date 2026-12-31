@@ -923,6 +923,7 @@ export class Game {
     const noWeak = this.stadiumIs('cinnabar') && attacker.card.type === 'Water' && defender.name.includes('Blaine');
     const weak = this.modern && !ignoreDef ? this.weaknessOf(defender) : defender.card.weakness;
     const isT = (t) => t && (t === attacker.card.type || (this.modern && attacker.card.powerKind === 'doubleType' && attacker.card.types?.includes(t) && this.powerOn(attacker)) || // Double Type (Scovillain ex)
+      (this.modern && attacker.card.powerKind === 'synchronizedBody' && this.powerOn(attacker) && this.ownerOf(attacker)?.bench.some((x) => x.card.type === t)) || // Synchronized Body (Kecleon M7)
       (this.modern && attacker.card.powerKind === 'dualCore' && (t === 'Fighting' || t === 'Metal') && attacker.effTools.some((x) => x.card.tool === 'futureBooster') && this.powerOn(attacker))); // Dual Core (Iron Treads)
     if (d > 0 && isT(weak) && !noWeak && !noWeakness) { d *= 2; notes.push('weakness'); }
     const resOff = noRes || (this.stadiumIs('pewter') && attacker.name.includes('Brock'));
@@ -1023,6 +1024,7 @@ export class Game {
       if (fx.timesDiscardSupporterHas && me) base = fx.timesDiscardSupporterHas.n * me.discard.filter((x) => x.ttype === 'supporter' && x.name.includes(fx.timesDiscardSupporterHas.has)).length; // R Command
       if (fx.timesBenchPrefixCounters && me) base = fx.timesBenchPrefixCounters.n * me.bench.filter((x) => x.name.startsWith(fx.timesBenchPrefixCounters.prefix)).reduce((t, x) => t + x.counters, 0); // Raging Curse
       if (fx.bonusIfSelfUndamaged && !a.damage) base += fx.bonusIfSelfUndamaged; // Vigorous Tackle
+      if (fx.timesDiscardTypePoke && me) base = fx.timesDiscardTypePoke.n * me.discard.filter((x) => x.kind === 'pokemon' && x.type === fx.timesDiscardTypePoke.type).length; // Drago Avenger
       if (fx.timesOppBasic && foe) base = fx.timesOppBasic * this.allMons(foe).filter((x) => x.card.stage === 0).length; // Cavalry Thrust
       if (fx.timesOppEvolved && foe) base = fx.timesOppEvolved * this.allMons(foe).filter((x) => x.card.stage > 0).length; // Shinobi Slash
       if (fx.timesDefConditions) base = fx.timesDefConditions * d.conditions().length; // Hazardous Venom

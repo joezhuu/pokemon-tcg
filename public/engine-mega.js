@@ -1707,7 +1707,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       if (fx.searchPokemonToHand) {
         let n = 0;
         for (let k = 0; k < fx.searchPokemonToHand.n; k++) {
-          const ok = (y) => y.kind === 'pokemon' && (!fx.searchPokemonToHand.resistance || y.resistance === fx.searchPokemonToHand.resistance) && (!fx.searchPokemonToHand.type || y.type === fx.searchPokemonToHand.type); // type: Summon Lightning
+          const ok = (y) => y.kind === 'pokemon' && (!fx.searchPokemonToHand.resistance || y.resistance === fx.searchPokemonToHand.resistance) && (!fx.searchPokemonToHand.type || y.type === fx.searchPokemonToHand.type) && (fx.searchPokemonToHand.retreat == null || y.retreat === fx.searchPokemonToHand.retreat); // type: Summon Lightning
           const x = await this.pickCard(p, 'search', p.deck.filter(ok), 'prompt.q.searchPokemon', { c: atk.name }, 'Choose a Pokémon from your deck.', { of: fx.searchPokemonToHand.n, none: true, ai: (y) => (y.stage > 0 ? 5 : 0) + (y.prizes ? 4 : 0) });
           if (!x) break;
           p.hand.push(p.deck.splice(p.deck.indexOf(x), 1)[0]); n++;

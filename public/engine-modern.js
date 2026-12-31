@@ -670,7 +670,9 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'torrentialHeart': if (usable(mon) && p.active === mon && mon.hpLeft > 50 && !mon.effects.boost) A('put 5 damage counters on this Pokémon: its attacks do 120 more damage to the Active Pokémon this turn. Once per turn.'); break; // Feraligatr (offered only while Active)
             case 'unitySquad': if (usable(mon) && p.active === mon && p.bench.some((x) => x.name.includes('Falinks')) && p.deck.some((x) => basicEnergy(x) && x.energyType === 'Fighting')) A('attach a Basic Fighting Energy from your deck to each of your Benched Falinks. Once per turn, only while Active.'); break; // Falinks (M7)
             case 'aerialDraw': if (usable(mon) && p.deck.length) A('draw a card. Once per turn.'); break; // Toucannon
-            case 'waveSeeker': if (usable(mon) && p.active === mon && p.deck.some((x) => x.ttype === 'supporter')) A('take a Supporter card from your deck. Once per turn, only while Active.'); break; // Mega Lucario Z ex (M7)
+            case 'bigBonus': if (usable(mon) && p.deck.length && this.allMons(p).filter((x) => this.attacksOf(x).some((a) => a.name === 'Pay Day')).length >= 2) A('draw 2 cards (2 or more of your Pokémon have Pay Day). Once per turn.'); break; // Persian (M7)
+            case 'bigBonus': this.plog(p, 'log.t.drewN', { n: this.draw(p, 2) }); break;
+        case 'waveSeeker': if (usable(mon) && p.active === mon && p.deck.some((x) => x.ttype === 'supporter')) A('take a Supporter card from your deck. Once per turn, only while Active.'); break; // Mega Lucario Z ex (M7)
             case 'callABuddy': if (usable(mon) && !p.hand.length && p.deck.some((x) => x.ttype === 'supporter')) A('take a Supporter card from your deck (your hand is empty). Once per turn.'); break; // Silvally
             case 'washOut': if (p.active && p.bench.some((x) => x.energy.some((en) => en.energyType === 'Water'))) A('move a Water Energy from one of your Benched Pokémon to your Active Pokémon. As often as you like.'); break; // Dewgong
             case 'bubbleGathering': if (this.allMons(p).some((x) => x !== mon && x.energy.length)) A('move an Energy from one of your other Pokémon to this Pokémon. As often as you like.'); break; // Azumarill ex
@@ -1019,6 +1021,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           for (const t of p.bench.filter((x) => x.name.includes('Falinks'))) { const en = p.deck.find((x) => basicEnergy(x) && x.energyType === 'Fighting'); if (!en) break; await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: en }); t.energy.push(this.searchDeck(p, en)); this.plog(p, 'log.energy', { c: C(en), m: t.name }); }
           shuffle(p.deck); break;
         case 'aerialDraw': this.plog(p, 'log.t.drewN', { n: this.draw(p, 1) }); break;
+        case 'bigBonus': this.plog(p, 'log.t.drewN', { n: this.draw(p, 2) }); break;
         case 'waveSeeker':
         case 'callABuddy': {
           const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.ttype === 'supporter'), 'prompt.q.searchAny', { c: power.name }, 'Choose a Supporter card from your deck.', { ai: () => 1 });
@@ -1467,8 +1470,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         }
       }
       const okE = (y) => basicEnergy(y) && (!fx.searchAttachOneMon?.type || y.energyType === fx.searchAttachOneMon.type);
-      if (fx.searchAttachOneMon && p.deck.some(okE) && (!fx.searchAttachOneMon.bench || p.bench.length)) { // bench/type: Delightful Kiss // Burning Charge: up to N Basic Energy from the deck onto 1 of your Pokémon
-        const t = await this.pickMon(p, 'attachTo', fx.searchAttachOneMon.bench ? p.bench : this.allMons(p), 'prompt.q.attachTo', { c: atk.name }, 'Attach the Energy to which Pokémon?', (x) => (x === a ? 1 : 0) + (x.card.prizes ? 1 : 0));
+      if (fx.searchAttachOneMon && p.deck.some(okE) && (!fx.searchAttachOneMon.bench || p.bench.length) && this.allMons(p).some((x) => !fx.searchAttachOneMon.targetType || x.card.type === fx.searchAttachOneMon.targetType)) { // bench/type: Delightful Kiss // Burning Charge: up to N Basic Energy from the deck onto 1 of your Pokémon
+        const t = await this.pickMon(p, 'attachTo', (fx.searchAttachOneMon.bench ? p.bench : this.allMons(p)).filter((x) => !fx.searchAttachOneMon.targetType || x.card.type === fx.searchAttachOneMon.targetType), 'prompt.q.attachTo', { c: atk.name }, 'Attach the Energy to which Pokémon?', (x) => (x === a ? 1 : 0) + (x.card.prizes ? 1 : 0));
         for (let k = 0; k < fx.searchAttachOneMon.n; k++) {
           const en = await this.pickCard(p, 'search', p.deck.filter(okE), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose a basic Energy to attach.', { of: fx.searchAttachOneMon.n, none: true, ai: () => 1 });
           if (!en) break;
