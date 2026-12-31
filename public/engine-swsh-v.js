@@ -727,7 +727,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
         }
       }
       if (fx.attachHandSelf && inPlay) {
-        const en = await this.pickCard(p, 'discard', p.hand.filter((x) => x.kind === 'energy' && x.energyType === fx.attachHandSelf.type), 'prompt.q.energyFromHand', { c: atk.name }, `You may attach a ${fx.attachHandSelf.type} Energy from your hand to this Pokémon.`, { none: true, unique: false, ai: () => 1 });
+        const en = await this.pickCard(p, 'discard', p.hand.filter((x) => x.kind === 'energy' && (fx.attachHandSelf.type ? x.energyType === fx.attachHandSelf.type : !x.special)), 'prompt.q.energyFromHand', { c: atk.name }, `You may attach a ${fx.attachHandSelf.type || 'Basic'} Energy from your hand to this Pokémon.`, { none: true, unique: false, ai: () => 1 });
         if (en) await this.attachHandCard(p, en, a);
       }
       if (fx.attachHandBench && p.bench.length) {
