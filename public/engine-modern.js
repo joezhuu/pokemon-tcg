@@ -1630,6 +1630,15 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const hits = this.allMons(o).filter((x) => x.card.tags?.includes('ex') || x.card.tags?.includes('V'));
         if (hits.length) { await this.spread(a, hits.map((x) => [x, fx.dmgEachOppExV])); this.log('log.benchSnipe', { n: fx.dmgEachOppExV, list: names(hits) }, 'dmg'); }
       }
+      if (fx.oppDiscardEnergyToOpp && o.discard.some((x) => x.kind === 'energy')) { // Mischievous Painting (Grafaiai SSP): up to 3 Energy from the opponent's discard pile onto their Pokémon
+        for (let k = 0; k < fx.oppDiscardEnergyToOpp; k++) {
+          const en = await this.pickCard(p, 'search', o.discard.filter((x) => x.kind === 'energy'), 'prompt.q.attachWhichEnergy', { c: atk.name }, "Which Energy from the opponent's discard pile do you attach?", { none: true, unique: false, ai: () => 0 });
+          if (!en) break;
+          const t = await this.pickMon(p, 'attachTo', this.allMons(o), 'prompt.q.attachTo', { c: atk.name }, "Attach it to which of the opponent's Pokémon?", (x) => (x === o.active ? 2 : 0));
+          if (!t) break;
+          t.energy.push(...o.discard.splice(o.discard.indexOf(en), 1)); this.plog(o, 'log.energy', { c: C(en), m: t.name });
+        }
+      }
       if (fx.bothKO) { // Destined Fight (Annihilape SSP): both Active Pokémon are Knocked Out
         if (o.active && !this.effectsBlocked(o.active)) o.active.damage = Math.max(o.active.damage, o.active.maxHp);
         a.damage = Math.max(a.damage, a.maxHp);

@@ -977,6 +977,8 @@ export class Game {
       if (fx.bonusIfKOLastTurn && me && this.koLastTurn(me)) base += fx.bonusIfKOLastTurn.n;
       if (fx.timesHand) base = fx.timesHand * (me ? me.hand.length : 0);
       if (fx.timesOwnInPlay) base = fx.timesOwnInPlay * (me ? this.allMons(me).length : 0);
+      if (fx.timesOwnBasic) base = fx.timesOwnBasic * (me ? this.allMons(me).filter((x) => x.card.stage === 0).length : 0); // Coordinated Throwing (Passimian SSP)
+      if (fx.bonusIfOtherAncientLast && ((l) => l?.turn === this.turn - 2 && l.ancient && l.mon !== a.id)(me?.until.lastAtk?.turn === this.turn ? me.until.prevAtk : me?.until.lastAtk)) base += fx.bonusIfOtherAncientLast; // Unrelenting Onslaught (Koraidon SSP)
       if (fx.timesAllEnergy) base = fx.timesAllEnergy * this.players.reduce((s, q) => s + this.allMons(q).reduce((t, x) => t + x.energyTypes.length, 0), 0);
       if (fx.bonusIfTool && a.tools.length) base += fx.bonusIfTool;
       if (fx.bonusIfDefTool && d.tools.length) base += fx.bonusIfDefTool; // Assault Bolt
@@ -1889,7 +1891,8 @@ export class Game {
     let a = p.active, d = this.opp(p).active;
     const atk = this.attacksOf(a)[i];
     this.plog(p, 'log.attack', { m: a.name, atk: atk.name });
-    p.until.lastAtk = { turn: this.turn, id: a.card.id, name: atk.name, gx: !!atk.fx.gx, atk: { ...atk } }; // Copycat (the attack itself: a TM's isn't on the card)
+    p.until.prevAtk = p.until.lastAtk; // the attack before this one (Unrelenting Onslaught)
+    p.until.lastAtk = { turn: this.turn, id: a.card.id, mon: a.id, ancient: !!a.card.tags?.includes('Ancient'), name: atk.name, gx: !!atk.fx.gx, atk: { ...atk } }; // Copycat (the attack itself: a TM's isn't on the card)
     // Both Active Pokémon step into the arena for the whole attack, coin flips included.
     await this.hooks.onAttack?.({ p: p.idx, from: a.id, to: d.id, atk: atk.name, type: a.card.type });
     this.attacking = a; // spread() knows this damage comes from an attack (shields, "takes less damage from attacks")
@@ -2389,7 +2392,7 @@ export class Game {
       if (en) { p.hand.push(this.searchDeck(p, en)); this.plog(p, 'log.t.got', { c: C(atk.name), got: C(en) }); }
     }
     if (fx.attachFromDiscard) {
-      const i = p.discard.findLastIndex((x) => x.kind === 'energy' && x.energyType === fx.attachFromDiscard && !x.special);
+      const i = p.discard.findLastIndex((x) => x.kind === 'energy' && (fx.attachFromDiscard === 'any' || (x.energyType === fx.attachFromDiscard && !x.special))); // 'any': Fist of Focus (Landorus SSP)
       if (i >= 0) { const en = p.discard.splice(i, 1)[0]; await this.hooks.onAttach?.({ p: p.idx, mon: a.id, card: en }); a.energy.push(en); this.plog(p, 'log.energy', { c: C(en), m: a.name }); }
     }
     if (fx.flipRecoverEnergy) {
