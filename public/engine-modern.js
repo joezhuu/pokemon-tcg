@@ -745,8 +745,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       // Excited Dive: used from the hand (with a Colorless Mega Evolution PokAcmon ex in play), it puts this PokAcmon onto the Bench.
       const seen = new Set();
       for (const c of p.hand)
-        if (c.powerKind === 'excitedDive' && !seen.has(c.name) && seen.add(c.name) && p.bench.length < this.benchMax(p) && !p.flags['dive' + c.uid] &&
-          this.allMons(p).some((x) => x.card.tags?.includes('Mega') && x.card.type === 'Colorless'))
+        if ((c.powerKind === 'excitedDive' || c.powerKind === 'emergencyRotation') && !seen.has(c.name) && seen.add(c.name) && p.bench.length < this.benchMax(p) && !p.flags['dive' + c.uid] &&
+          (c.powerKind === 'excitedDive' ? this.allMons(p).some((x) => x.card.tags?.includes('Mega') && x.card.type === 'Colorless') : this.allMons(this.opp(p)).some((x) => x.card.stage === 2))) // Emergency Rotation (Klinklang SCR): the opponent has a Stage 2
           add('power', lbl('ability', { m: c.name, pw: c.power.name }), `Ability ${c.power.name} of ${c.name} (in your hand): put it onto your Bench. Once per turn.`, { card: c, pkind: 'excitedDive' });
     },
 
@@ -1662,6 +1662,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           if (!t) break;
           t.energy.push(...o.discard.splice(o.discard.indexOf(en), 1)); this.plog(o, 'log.energy', { c: C(en), m: t.name });
         }
+      }
+      if (fx.searchTool && p.deck.some((y) => y.ttype === 'tool')) { // Knickknack Carrying (Meltan SCR): a Pokémon Tool from the deck
+        const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.ttype === 'tool'), 'prompt.q.searchAny', { c: atk.name }, 'Choose a Pokémon Tool card.', { ai: () => 1 });
+        if (x) { p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.tookCard', { c: atk.name, got: C(x) }); }
+        this.shuffleDeck(p);
       }
       if (fx.teamLockout) p.until.teamNoAttack = this.turn + 2; // Unleash Lightning: during your next turn, your Pokémon can't attack
       if (fx.confuseHeavy && d && o.active === d && !this.effectsBlocked(d)) { this.applyStatus(d, 'confused'); if (d.status.confused) d.status.confused = fx.confuseHeavy; } // Disorienting Flash: 8 counters instead of 3
