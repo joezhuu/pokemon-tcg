@@ -3212,7 +3212,7 @@ function chooseOnTable(prompt, { targets, max = 1, noneOk = false, words = [], i
       if (cnt) cnt.textContent = max > 1 ? `${chosen.length} of ${max} picked` : '';
       place();
     };
-    const finish = (answer) => {
+    let finish = (answer) => {
       pickDraw = null;
       panel.remove();
       if (tableCard) placeTableCard(tableCard.el);
@@ -3229,6 +3229,7 @@ function chooseOnTable(prompt, { targets, max = 1, noneOk = false, words = [], i
       const el = e.target.closest?.('.tp-target');
       if (!el) return;
       e.preventDefault(); e.stopPropagation();
+      if (Date.now() - lastDragAt < 300) return; // the click that ends a drag is not a pick
       const hit = elsFor().find((x) => x.el === el);
       if (!hit) return;
       const mine = hit.opts.map((o) => o.id);
@@ -3245,6 +3246,25 @@ function chooseOnTable(prompt, { targets, max = 1, noneOk = false, words = [], i
       draw();
     };
     document.addEventListener('click', onClick, true);
+    // A new Active Pokémon (after a Knock Out, or a switch): you may also drag a Benched Pokémon onto the Active Spot.
+    const promote = instant && (prompt.kind === 'promote' || prompt.title === 'ui.retreatTitle');
+    const onDown = (e) => {
+      const el = e.target.closest?.('#you-bench .mon.tp-target');
+      if (!el || e.button !== 0 || drag) return;
+      const hit = elsFor().find((x) => x.el === el);
+      const mon = hit?.opts[0]?.mon;
+      if (!mon) return;
+      e.preventDefault();
+      const id = hit.opts[0].id;
+      dragPick = { cards: [], zones: [{ el: () => $('#you-active'), drop: () => { dragPick = null; finish([id]); } }] };
+      drag = { el, card: mon.card, pick: true, x0: e.clientX, y0: e.clientY, started: false };
+      // Let go somewhere else (or no drag at all): the drop zone goes away again.
+      document.addEventListener('pointerup', () => setTimeout(() => { if (!drag && dragPick?.cards?.length === 0) dragPick = null; }), { once: true });
+    };
+    if (promote) document.addEventListener('pointerdown', onDown, true);
+    const offDown = () => document.removeEventListener('pointerdown', onDown, true);
+    const finish0 = finish;
+    finish = (answer) => { offDown(); if (dragPick?.cards?.length === 0) dragPick = null; finish0(answer); };
     pickDraw = draw;
     draw();
     ok.onclick = () => { if (!ok.disabled) finish(chosen.length ? [...chosen] : []); };
