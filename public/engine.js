@@ -2217,6 +2217,7 @@ export class Game {
     if (fx.flipRemoveEnergy && d.energy.length && (await flip(O('removeEnergy'), O('nothing')))) await dropEnergy();
     if (fx.flipParalyzeDrop && (await flip(stOpt('paralyzed'), O('nothing')))) { this.applyStatus(d, 'paralyzed'); if (d.energy.length) await dropEnergy(); } // Paralyzing Crackle
     if (fx.removeEnergy && d.energy.length) await dropEnergy();
+    if (fx.removeEnergyIfEx && d.card.tags?.includes('ex') && d.energy.length) await dropEnergy(); // Fully Singe (Turtonator SSP)
     if (fx.flipRemoveEnergyN && d.energy.length) { // Coiling Crush: flip N coins, an Energy for each heads
       let heads = 0;
       for (let k = 0; k < fx.flipRemoveEnergyN; k++) if (await this.flip('multi', { atk: atk.name, i: k + 1, n: fx.flipRemoveEnergyN, so: heads }, [O('removeEnergy'), O('nothing')])) heads++;
