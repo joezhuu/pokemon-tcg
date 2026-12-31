@@ -64,6 +64,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (tool(a, 'maximumBelt') && d?.card.tags?.includes('ex') && o?.active === d) n += 50; // Maximum Belt
       if (q?.flags.gladion && !a.card.ruleBox && o?.active === d) n += 80; // Gladion's Final Battle
       if (o?.active?.card.powerKind === 'intimidatingJaw' && q.active === a && this.powerOn(o.active)) n -= 30; // Intimidating Jaw (Antique Jaw Fossil in the opponent's Active Spot)
+      if (q?.flags.korrinaDet && a.card.tags?.includes('Mega') && o?.active === d) n += 20 * this.prizesTaken(o); // Korrina's Determination: the Prize cards they (the opponent) have taken
       if (tool(a, 'lightBall') && a.name === 'Pikachu ex' && d?.card.tags?.includes('ex') && o?.active === d) n += 50; // Light Ball
       if (q?.flags.kieran && (d?.card.tags?.includes('ex') || d?.card.tags?.includes('V')) && o?.active === d) n += 30; // Kieran
       if (a.card.powerKind === 'adrenaPower' && this.powerOn(a) && a.energyTypes.some((t) => t === 'Darkness' || t === 'Any')) n += 100; // Adrena-Power (Okidogi)
@@ -1213,6 +1214,9 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         if (got.length) { this.plog(p, 'log.revealHand', { list: got.map((y) => y.name).join(', ') }); bonus += sp.n * got.length;
           if (sp.shuffle) { for (const y of got) p.deck.push(this.takeFromHand(p, y)); shuffle(p.deck); } }
       }
+      if (fx.optMillBonus && p.deck.length && (await this.yesNo(p, 'prompt.q.optDiscardStatus', { c: atk.name, n: fx.optMillBonus.n }, 'Discard the top cards of your deck for more damage?', p.deck.length > 20 ? 1 : 0))) { // Iron Hammer of Destruction
+        const out = p.deck.splice(-Math.min(fx.optMillBonus.n, p.deck.length)); p.discard.push(...out); this.plog(p, 'log.milled', { n: out.length }); bonus += fx.optMillBonus.per * out.length;
+      }
       if (fx.stadiumBonusDiscard && this.stadium) { // Somersault Dive: more damage if a Stadium is in play, then it is discarded
         bonus += fx.stadiumBonusDiscard;
         this.players[this.stadium.owner].discard.push(this.stadium.card); this.log('log.stadiumOff', { c: C(this.stadium.card) }); this.stadium = null;
@@ -1798,7 +1802,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.shieldEffects) { a.effects.noEffects = { expires: this.turn + 1 }; this.log('log.noEffectsOn', { m: a.name }, 'status'); }
       if (fx.callAny && p.bench.length < this.benchMax(p)) {
         for (let k = 0; k < fx.callAny.n && p.bench.length < this.benchMax(p); k++) {
-          const ok = (y) => isBasic(y) && (!fx.callAny.prefix || y.name.startsWith(fx.callAny.prefix)) && (!fx.callAny.tag || y.tags?.includes(fx.callAny.tag)) && (!fx.callAny.type || y.type === fx.callAny.type); // type: Geo Gate (Psychic) // Summoning Sign: Steven's Pokémon only; Keep Calling: Rapid Strike
+          const ok = (y) => isBasic(y) && (!fx.callAny.prefix || y.name.startsWith(fx.callAny.prefix)) && (!fx.callAny.tag || y.tags?.includes(fx.callAny.tag)) && (!fx.callAny.type || y.type === fx.callAny.type) && (!fx.callAny.name || y.name === fx.callAny.name); // type: Geo Gate (Psychic) // Summoning Sign: Steven's Pokémon only; Keep Calling: Rapid Strike
           const x = await this.pickCard(p, 'search', p.deck.filter(ok), 'prompt.q.callFamily', { c: atk.name }, 'Choose a Basic Pokémon to put onto your Bench.', { of: fx.callAny.n, none: true, ai: (y) => y.hp + (y.prizes ? 50 : 0) });
           if (!x) break;
           await this.benchFromDeck(p, x);
@@ -2048,6 +2052,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
 
     // When a Pokémon is Knocked Out by an attack: Electrical Grounding.
     async modernOnKO(q, m) {
+      if (this.koBy && this.ownerOf(this.koBy) !== q && tool(m, 'bondingSash') && m.card.tags?.includes('Mega') && q.deck.length) { // Bonding Sash: any card from the deck into the hand
+        const x = await this.pickCard(q, 'search', q.deck, 'prompt.q.searchAny', { c: 'Bonding Sash' }, 'Choose any card from your deck to put into your hand.', { ai: (y) => (y.ttype === 'supporter' ? 4 : y.kind === 'pokemon' ? 3 : 1) });
+        if (x) { q.hand.push(this.searchDeck(q, x)); this.plog(q, 'log.t.got', { c: 'Bonding Sash', got: this.secret(q, C(x)) }); }
+        shuffle(q.deck);
+      }
       if (this.koBy && this.ownerOf(this.koBy) !== q && q.active === m && tool(m, 'heavyBaton') && this.retreatCost(q, m) === 4 && q.bench.length) { // Heavy Baton: up to 3 Basic Energy to the Bench
         for (const en of m.energy.filter(basicEnergy).slice(0, 3)) {
           const t = await this.pickMonOrNone(q, 'attachTo', q.bench, 'prompt.q.attachTo', { c: 'Heavy Baton' }, `Move ${en.name} to which Benched Pokémon?`, (x) => 5 - x.energy.length, -1, { may: true }); // Heavy Baton: "you may"
