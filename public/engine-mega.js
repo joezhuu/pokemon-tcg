@@ -279,6 +279,13 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         }
         return true;
       }
+      if (k === 'waftingHeal') { // Whimsicott (PRE): heal all damage from your Active Grass Pokémon, then discard all its Energy
+        const t = p.active;
+        if (!t || t.card.type !== 'Grass' || !t.damage || !(await this.yesNo(p, 'prompt.q.wickedTail', { c: m.card.power.name }, 'Use Wafting Heal?', t.damage >= 60 ? 1 : 0))) return true;
+        say(); await this.heal(t, t.damage);
+        if (t.energy.length) { const n = t.energy.length; p.discard.push(...t.energy.splice(0)); this.log('log.discardedAll', { m: t.name, n }, 'status'); }
+        return true;
+      }
       if (k === 'spikeClad') { // Lycanroc (JTG): up to 2 Spiky Energy from the discard pile onto this Pokémon
         if (!p.discard.some((y) => y.special === 'spiky') || !(await this.yesNo(p, 'prompt.q.wickedTail', { c: m.card.power.name }, 'Use Spike-Clad?', 1))) return true;
         say(); await this.attachFromDiscard(p, [m], 2, (y) => y.kind === 'energy' && y.special === 'spiky', m.card.power.name, { upTo: true });
