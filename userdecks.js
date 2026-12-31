@@ -226,9 +226,9 @@ function summary(d) {
   // The cover: three chosen cards (their pictures), or none, which shows three card backs.
   const coverIds = Array.isArray(d.cover) && d.cover.length === 3 ? d.cover : [];
   const cover = coverIds.map((id) => d.cards.find((c) => c.id === id)?.img || null);
-  return { key: d.key, name: d.name, author: d.author, created: d.created, updated: d.updated || d.created, format: d.format, standard: d.standard, types, featured, counts, list: d.list, coverIds, cover: cover.every(Boolean) ? cover : [] };
+  return { key: d.key, name: d.name, author: d.author, created: d.created, updated: d.updated || d.created, fav: !!d.fav, format: d.format, standard: d.standard, types, featured, counts, list: d.list, coverIds, cover: cover.every(Boolean) ? cover : [] };
 }
-const fromRow = (r) => r && ({ key: r.key, name: r.name, author: r.author, created: r.created, updated: r.updated, format: r.format, standard: !!r.standard, cards: JSON.parse(r.cards), list: r.list, user_id: r.user_id, cover: JSON.parse(r.cover || '[]') });
+const fromRow = (r) => r && ({ key: r.key, name: r.name, author: r.author, created: r.created, updated: r.updated, format: r.format, standard: !!r.standard, cards: JSON.parse(r.cards), list: r.list, user_id: r.user_id, fav: !!r.fav, cover: JSON.parse(r.cover || '[]') });
 // A cover is exactly 3 different cards of the deck, or none.
 function cleanCover(cover, cards) {
   if (!Array.isArray(cover) || cover.length === 0) return [];
@@ -240,7 +240,12 @@ const SELECT = 'SELECT d.*, u.name AS author FROM decks d JOIN users u ON u.id =
 
 export async function listDecks(user) {
   if (!user) return [];
-  return db.prepare(`${SELECT} WHERE d.user_id = ? ORDER BY d.created`).all(user.id).map((r) => summary(fromRow(r)));
+  // Favourites first, newest change first; then the rest in the order they were made.
+  return db.prepare(`${SELECT} WHERE d.user_id = ? ORDER BY d.fav DESC, CASE WHEN d.fav THEN d.updated END DESC, d.created`).all(user.id).map((r) => summary(fromRow(r)));
+}
+// Star or unstar one of your decks. It does not count as a change to the deck (last modified stays).
+export async function setFavourite(key, fav, user) {
+  return db.prepare('UPDATE decks SET fav = ? WHERE key = ? AND user_id = ?').run(fav ? 1 : 0, key, user.id).changes > 0;
 }
 
 export async function getDeck(key) {

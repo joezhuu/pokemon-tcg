@@ -445,6 +445,11 @@ const server = createServer(async (req, res) => {
     const r = await decks.updateDeck(um[1], input, user);
     return send(res, r.error ? 400 : 200, r);
   }
+  const fm = url.pathname.match(/^\/api\/decks\/(u-[0-9a-f]{10})\/fav$/);
+  if (fm && req.method === 'PUT') {
+    let input; try { input = await readBody(req, 1024); } catch (err) { return send(res, 400, { error: err.message }); }
+    return send(res, (await decks.setFavourite(fm[1], !!input.fav, user)) ? 200 : 404, {});
+  }
   const dm = url.pathname.match(/^\/api\/decks\/(u-[0-9a-f]{10})(\/info)?$/);
   if (dm && req.method === 'GET') {
     const d = dm[2] ? await decks.deckInfo(dm[1]) : await decks.getDeck(dm[1]);

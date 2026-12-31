@@ -2271,20 +2271,29 @@ body.moving-energy #you-active .en-row [data-hov], body.moving-energy #you-bench
 #room-away .ic { background: currentColor; width: 16px; height: 16px; }
 .pp-room #room-rejoin { margin: 10px 8px 0 0; }
 
-/* Deck tile buttons, shared by the Decks page and the Play page's deck picker. They show on hover, all one size: 46px circles, 14px from the edges. */
+/* Deck tiles (Decks page and the Play page's deck picker). Top left: the favourite star. Top right: Set Active, or the
+   red tick on the active deck. A star or tick that is on always shows; every other button shows only on hover.
+   The bottom row (Decks page): Delete, Clone, Export, Edit, all 46px circles. Any button glows on hover. */
 .deck .actions { display: none; position: absolute; inset: 0; border-radius: 18px; background: rgba(9, 18, 44, .78); z-index: 4; }
 .deck:hover .actions, .deck:focus-within .actions { display: block; }
-.deck .actions .act-row { position: absolute; inset: 0; display: block; pointer-events: none; }
-.deck .actions .act-row .act-btn { pointer-events: auto; }
-.deck .actions .act-btn, .deck .actions .act-dup, .deck .actions .act-del { position: absolute; width: 46px; height: 46px; padding: 0; border-radius: 50%; border: 0;
-  background: #fff; color: #1d2a4d; cursor: pointer; display: flex; align-items: center; justify-content: center; }
-.deck .actions .act-btn:hover, .deck .actions .act-dup:hover, .deck .actions .act-del:hover { filter: brightness(1.1); }
-.deck .actions .act-dup { top: 14px; left: 14px; }
-.deck .actions .act-del { top: 14px; right: 14px; background: none; }
-.deck .actions .act-del svg { width: 46px; height: 46px; display: block; }
-.deck .actions .act-btn[data-act="edit"] { left: 50%; top: 50%; transform: translate(-50%, -50%); }
-.deck .actions .act-btn[data-act="view"] { left: 14px; bottom: 14px; }
-.deck .actions .act-btn[data-act="export"] { right: 14px; bottom: 14px; }
+.deck .actions .act-row { position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex; justify-content: space-between; }
+.deck .act-btn { width: 46px; height: 46px; padding: 0; border-radius: 50%; border: 0; background: #fff; color: #1d2a4d; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; transition: box-shadow .12s ease; }
+.deck .act-btn.del { background: none; }
+.deck .act-btn.del svg { width: 46px; height: 46px; display: block; }
+.deck .act-btn:hover, .deck .act-btn:focus-visible, .deck .fav-btn:hover, .deck .fav-btn:focus-visible, .deck .set-active:hover, .deck .set-active:focus-visible {
+  outline: none; box-shadow: 0 0 0 3px #3d8bff, 0 0 22px 8px rgba(61, 139, 255, .9); }
+.deck .fav-btn { position: absolute; top: 14px; left: 14px; z-index: 5; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%;
+  background: none; cursor: pointer; display: none; align-items: center; justify-content: center; transition: box-shadow .12s ease; }
+.deck .fav-btn svg { width: 34px; height: 34px; display: block; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45)); }
+.deck .fav-btn.on, .deck:hover .fav-btn, .deck:focus-within .fav-btn { display: flex; }
+.deck .set-active { position: absolute; top: 16px; right: 14px; z-index: 5; display: none; height: 36px; padding: 0 16px; border: 0; border-radius: 999px;
+  background: #2f6fe0; color: #fff; font-family: Nunito, ui-sans-serif, system-ui, "Segoe UI", sans-serif; font-size: 14px; font-weight: 800; cursor: pointer;
+  transition: box-shadow .12s ease; }
+.deck:hover .set-active, .deck:focus-within .set-active { display: block; }
+.deck .active-tick { position: absolute; top: 16px; right: 16px; z-index: 5; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
+  background: #c8102e; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
+.deck .active-tick svg { width: 22px; height: 22px; display: block; }
 /* Deck view: every card of a deck as a wall of pictures with a red count badge (Decks page and the deck picker). */
 .view .view-head { display: flex; justify-content: space-between; align-items: baseline; }
 .view .view-head span { color: #b9bfd3; font-weight: 700; }

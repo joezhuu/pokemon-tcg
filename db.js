@@ -85,6 +85,10 @@ if (!db.prepare('PRAGMA table_info(decks)').all().some((c) => c.name === 'update
   db.exec('ALTER TABLE decks ADD COLUMN updated TEXT');
   db.exec('UPDATE decks SET updated = created WHERE updated IS NULL');
 }
+// decks.fav: 1 when the owner starred the deck (favourites come first in My Deck).
+if (!db.prepare('PRAGMA table_info(decks)').all().some((c) => c.name === 'fav')) {
+  db.exec('ALTER TABLE decks ADD COLUMN fav INTEGER NOT NULL DEFAULT 0');
+}
 // set_date: the set's release date (YYYY/MM/DD), used to order the sets.
 if (!db.prepare('PRAGMA table_info(cards)').all().some((c) => c.name === 'set_date')) {
   db.exec('ALTER TABLE cards ADD COLUMN set_date TEXT');

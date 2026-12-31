@@ -4757,9 +4757,12 @@ function deckTile(k, d) {
   const [c1, c2 = c1] = d.types;
   const chips = d.types.map((x) => `<span class="chip">${energyIcon(x)}${esc(t('type.' + x))}</span>`).join('');
   const on = k === (pickFor === 'opp' ? (oppMode === 'choose' ? oppChoice : null) : selectedDeck);
-  // A div, not a button, so it can hold the Decks page's View button; Enter or Space picks it like a click.
+  // Like the Decks page: the gold star on a favourite, the red tick on the chosen (active) deck.
+  // Right-click shows the deck's cards; Enter or Space picks it like a click.
+  const star = d.fav ? `<span class="fav-btn on" role="img" title="Favourite" aria-label="Favourite">${window.deckView.STAR(true)}</span>` : '';
+  const tick = on ? `<span class="active-tick" role="img" title="Active deck" aria-label="Active deck">${window.deckView.TICK}</span>` : '';
   return `<div class="deck ${on ? 'sel' : ''}" data-deck="${k}" role="button" tabindex="0" aria-pressed="${on}" style="--c1:var(--${c1});--c2:var(--${c2})">
-    <div class="actions"><div class="act-row"><button class="act-btn" data-label="View" aria-label="View" data-act="view">${window.deckView.EYE}</button></div></div>
+    ${star}${tick}
     <div class="deck-art"><div class="fan">${deckArt(d).map((src) => `<img src="${src}" alt="" loading="lazy">`).join('')}</div></div>
     <div class="deck-body">
       <div class="d-name">${esc(d.name)}</div>
@@ -4818,12 +4821,13 @@ function renderDeckChoices() {
     renderDeckChoices();
     document.querySelector(`#deck-choices .dtab[data-tab="${pickTab}"]`)?.focus(); // the buttons were rebuilt
   }));
-  document.querySelectorAll('#deck-choices .deck').forEach((b) => (b.onkeydown = (e) => {
-    if (e.target === b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); b.click(); }
-  }));
+  document.querySelectorAll('#deck-choices .deck').forEach((b) => {
+    b.onkeydown = (e) => { if (e.target === b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); b.click(); } };
+    // deck-view.js, the same deck view as the Decks page.
+    b.oncontextmenu = (e) => { e.preventDefault(); const key = b.dataset.deck; window.deckView.open(key, { builtin: !DECKS[key].user, name: DECKS[key].name }); };
+  });
   document.querySelectorAll('#deck-choices .deck').forEach((b) => (b.onclick = async (e) => {
     const key = b.dataset.deck;
-    if (e.target.closest('[data-act="view"]')) { window.deckView.open(key, { builtin: !DECKS[key].user, name: DECKS[key].name }); return; } // deck-view.js, shared with the Decks page
     document.querySelectorAll('.deck').forEach((x) => { x.classList.toggle('sel', x === b); x.setAttribute('aria-pressed', String(x === b)); });
     const forOpp = pickFor === 'opp';
     closeDeckPicker();

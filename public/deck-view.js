@@ -3,7 +3,9 @@
 // A classic script, so both pages get it as window.deckView.
 (() => {
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const EYE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  // Deck tile icons, the same on both pages: the favourite star (gold when on) and the red active-deck tick.
+  const STAR = (on) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9z" stroke-linejoin="round" ${on ? 'fill="#e3b23c" stroke="#e3b23c" stroke-width="1.5"' : 'fill="none" stroke="#fff" stroke-width="2"'}/></svg>`;
+  const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   let pool = null; // every card with its large picture, read once
   let shown = 0; // which open() call is on screen, so a slow load does not replace a newer one
   const loadPool = async () => (pool ||= await (await fetch('/api/decks/pool')).json());
@@ -16,7 +18,7 @@
     el.className = 'overlay';
     el.hidden = true;
     el.innerHTML = '<div class="view-win" role="dialog" aria-modal="true" aria-label="Deck list"></div>';
-    el.addEventListener('click', (e) => { if (e.target === el) close(); });
+    el.addEventListener('click', close); // a left click anywhere on the view closes it
     el.addEventListener('contextmenu', async (e) => {
       const tile = e.target.closest('.view-card');
       const img = tile?.querySelector('img');
@@ -82,5 +84,5 @@
     e.stopImmediatePropagation();
   }, true);
 
-  window.deckView = { open, close, isOpen, showBig, loadPool, EYE };
+  window.deckView = { open, close, isOpen, showBig, loadPool, STAR, TICK };
 })();
