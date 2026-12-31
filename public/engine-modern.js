@@ -675,6 +675,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'aerialDraw': if (usable(mon) && p.deck.length) A('draw a card. Once per turn.'); break; // Toucannon
             case 'buddyBoost': if (usable(mon) && p.hand.some((x) => basicEnergy(x) && (x.energyType === 'Fire' || x.energyType === 'Lightning'))) A('attach a Basic Fire and/or a Basic Lightning Energy from your hand to your Electivire and Magmortar. Once per turn.'); break; // Magmortar (DLR)
             case 'torrentialWhirlpool': if (usable(mon) && p.bench.length) A("switch your Active Pok\u00e9mon with a Benched one; then the opponent's Active is switched out (they choose). Once per turn."); break; // Samurott (WHT)
+            case 'flusteredLeap': if (usable(mon) && p.bench.includes(mon) && p.deck.length) A('discard the bottom card of your deck, then put this Pok\u00e9mon on top of your deck (its attached cards are discarded). Once per turn.'); break; // Misty\'s Psyduck (DRI)
             case 'slipperyOil': if (usable(mon) && o.active && o.bench.length) A("switch out the opponent's Active Pokémon to the Bench (they choose the new Active). Once per turn."); break; // Arboliva (DLR)
             case 'bigBonus': if (usable(mon) && p.deck.length && this.allMons(p).filter((x) => this.attacksOf(x).some((a) => a.name === 'Pay Day')).length >= 2) A('draw 2 cards (2 or more of your Pokémon have Pay Day). Once per turn.'); break; // Persian (M7)
         case 'waveSeeker': if (usable(mon) && p.active === mon && p.deck.some((x) => x.ttype === 'supporter')) A('take a Supporter card from your deck. Once per turn, only while Active.'); break; // Mega Lucario Z ex (M7)
@@ -1088,6 +1089,17 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             const t = await this.pickMon(oo, 'whirlwind', oo.bench, 'prompt.whirlwind.text', {}, 'Your Active Pok\u00e9mon is switched out: choose which Benched Pok\u00e9mon becomes Active.', (x) => x.hpLeft / 10);
             if (t) { this.swapActive(oo, t); this.log('log.whirlwind', { m: d.name, to: t.name }); }
           }
+          break;
+        }
+        case 'flusteredLeap': { // Misty's Psyduck (DRI): bottom card discarded, this Pokémon goes on top of the deck
+          const bottom = p.deck.shift(); if (!bottom) break;
+          p.discard.push(bottom); this.plog(p, 'log.milledCard', { c: C(bottom) });
+          const tools = m.tools.map((x) => x.card), energy = [...m.energy], stack = [...m.stack];
+          this.removeFromPlay(p, m);
+          const top = stack.pop();
+          p.discard.push(...stack, ...energy, ...tools);
+          p.deck.push(top);
+          this.plog(p, 'log.t.onTop', { m: top.name });
           break;
         }
         case 'slipperyOil': { // Arboliva: the opponent picks their new Active

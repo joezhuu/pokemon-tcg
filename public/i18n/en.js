@@ -1485,7 +1485,7 @@ export const STRINGS = {
   'act.t.escapeRope': 'Play Escape Rope (both switch)', 'act.t.klara': 'Play Klara',
   'prompt.q.discardSelfHowMany': 'How many Energy do you discard from this Pokémon ({n} damage each)?', 'prompt.q.evolveWhich': 'Which of your Pokémon evolves (from your deck)?',
   'prompt.q.moveCountersFrom': 'Move damage counters away from which of your opponent’s Pokémon?', 'prompt.q.moveCountersTo': 'Move them onto which of your opponent’s Pokémon?',
-  'prompt.q.discardTop': '{c}: discard the top card of your deck?', 'prompt.q.shuffleEnergyBonus': '{c}: shuffle all Energy on this Pok\u00e9mon into your deck for {b} more damage?', 'log.shuffleEnergy': 'All Energy on {m} was shuffled into the deck.', 'prompt.q.returnForBonus': 'Put a {t} Energy from this Pokémon into your hand for {b} more damage?',
+  'log.t.onTop': '{P}: {m} was put on top of the deck.', 'prompt.q.discardTop': '{c}: discard the top card of your deck?', 'prompt.q.shuffleEnergyBonus': '{c}: shuffle all Energy on this Pok\u00e9mon into your deck for {b} more damage?', 'log.shuffleEnergy': 'All Energy on {m} was shuffled into the deck.', 'prompt.q.returnForBonus': 'Put a {t} Energy from this Pokémon into your hand for {b} more damage?',
   'log.burn': '{m} takes 20 damage from its Burn.', 'log.unburned': '{m} is no longer Burned.', 'log.immune': '{m} can’t be affected by Special Conditions.',
   'log.boost': '{P}: {t} Pokémon do {n} more damage this turn.', 'log.countersMoved': '{n} damage counter(s) moved from {a} to {b}.',
   'log.discardedAll': '{m} discarded all {n} of its Energy.', 'log.energyToHand': '{P}: {n} Energy from {m} went back into the hand.',
