@@ -637,7 +637,8 @@ export class Game {
             const gio = p.flags.giovanni === m.id;
             const forest = this.modern && this.stadiumIs('forestOfVitality') && m.card.type === 'Grass' && c.type === 'Grass'; // Forest of Vitality
             // Stimulated Evolution (Karrablast with Shelmet in play): may evolve on the first turn or the turn it was played.
-            const stim = this.modern && m.card.powerKind === 'stimulatedEvolution' && this.powerOn(m) && mons.some((x) => x.name === (m.name === 'Shelmet' ? 'Karrablast' : 'Shelmet'));
+            const stim = this.modern && m.card.powerKind === 'stimulatedEvolution' && this.powerOn(m) && mons.some((x) => x.name === (m.name === 'Shelmet' ? 'Karrablast' : 'Shelmet'))
+              || (this.modern && m.card.powerKind === 'boostedEvolution' && p.active === m && this.powerOn(m)); // Boosted Evolution (Eevee, PRE): while Active
             if (this.modern && c.power?.kind === 'heroSpirit') continue; // Hero's Spirit (Palafin ex): only Zero to Hero puts it into play
             const dna = this.modern && m.card.powerKind === 'rainbowDNA' && this.powerOn(m) && c.evolvesFrom === 'Eevee' && c.tags?.includes('ex'); // Rainbow DNA (Eevee ex)
             if ((m.name === c.evolvesFrom || dna) && (gio || stim || (this.turn > 2 && (m.playedTurn < this.turn || forest))) && once('evo' + c.name + m.id))
@@ -695,6 +696,7 @@ export class Game {
       this.attacksOf(a).forEach((atk, i) => {
         const fx = atk.fx;
         if (this.turn === 1 && !fx.firstTurnOk && !debut) return; // Thunder-Clad: the only attack allowed on the first turn
+        if (fx.needsUsedLastTurn && !(a.effects.lastAtk?.atk === fx.needsUsedLastTurn && a.effects.lastAtk.expires === this.turn)) return; // Moomoo Rolling (Miltank, PRE)
         if (fx.notIfUsedLastTurn && p.until.lastAtk?.name === atk.name && p.until.lastAtk.turn === this.turn - 2) return; // Chaos Crawler: any of your PokAcmon
         if (!canPay(a.payTypes, atk.cost)) return;
         if (fx.needsDefAsleep && !d.status.asleep) return;
