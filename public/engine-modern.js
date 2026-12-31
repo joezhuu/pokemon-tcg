@@ -687,6 +687,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'lovelyFragrance': if (usable(mon) && this.allMons(p).some((x) => x.damage)) A('heal 30 damage from each of your Pokémon. Once per turn.'); break;
             case 'oceanicGain': if (usable(mon) && p.active === mon && mon.damage) A('heal 50 damage from this PokAcmon. Once per turn, only while Active.'); break;
             case 'happySwitch': if (usable(mon) && this.allMons(p).length > 1 && this.allMons(p).some((x) => x.energy.some(basicEnergy))) A('move a Basic Energy from one of your Pokémon to another. Once per turn.', { pkind: 'weedOut', happySwitch: true }); break; // bot: weedOut's low score
+            case 'beatScales': if (usable(mon) && p.deck.length && this.allMons(p).some((x) => x.card.type === 'Dragon')) A('look at the top 6 cards of your deck and attach Basic Energy from them to your Dragon Pok\u00e9mon. Once per turn.'); break;
             case 'maternalCall': if (usable(mon) && o.bench.length) A("flip a coin; if heads, switch in one of the opponent's Benched Pok\u00e9mon. Once per turn."); break;
             case 'captivatingInvitation': if (usable(mon) && o.bench.length) A("flip a coin; if heads, switch in one of the opponent's Benched Pokémon, and it becomes Confused. Once per turn."); break;
             case 'pyroDance': if (usable(mon) && (handEnergy('Fire') || handEnergy('Fighting'))) A('attach a basic Fire Energy, a basic Fighting Energy, or one of each from your hand to your Pokémon. Once per turn.'); break;
@@ -824,6 +825,20 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'infernoFandango': await attachFromHand('Fire', this.allMons(p)); p.flags.powers[m.id] = false; break;
         case 'electricStreamer': await attachFromHand('Lightning', this.allMons(p).filter((x) => x.name.startsWith("Iono's"))); p.flags.powers[m.id] = false; break;
         case 'flashingDraw': { const en = m.energy.find((y) => basicEnergy(y) && y.energyType === 'Lightning'); p.discard.push(...m.energy.splice(m.energy.indexOf(en), 1)); this.plog(p, 'log.t.drewN', { n: this.draw(p, Math.max(0, 6 - p.hand.length)) }); break; }
+        case 'beatScales': { // Kommo-o (DLR): Basic Energy from the top 6 onto your Dragon Pok\u00e9mon
+          const top = p.deck.splice(-6);
+          const dragons = this.allMons(p).filter((x) => x.card.type === 'Dragon');
+          for (;;) {
+            const en = await this.pickCard(p, 'search', top.filter(basicEnergy), 'prompt.q.searchEnergy', { c: power.name }, 'Choose an Energy card to attach (or none to stop).', { of: top.filter(basicEnergy).length, look: top, none: true, unique: false, ai: () => 1 });
+            if (!en) break;
+            const t = await this.pickMon(p, 'attachTo', dragons, 'prompt.q.attachTo', { c: power.name }, `Attach ${en.name} to which Pok\u00e9mon?`, (x) => (x.card.attacks.some((y) => y.cost.includes(en.energyType)) ? 2 : 0) + (x === p.active ? 1 : 0) - x.energy.length * 0.2);
+            await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: en });
+            t.energy.push(...top.splice(top.indexOf(en), 1));
+            this.plog(p, 'log.energy', { c: C(en), m: t.name });
+          }
+          p.deck.push(...top); this.shuffleDeck(p);
+          break;
+        }
         case 'maternalCall': { // Nidoqueen (DLR): heads, a Benched opposing Pok\u00e9mon comes in
           if (!(await this.flip('power', { pw: power.name }, [{ key: 'coin.o.lure', params: {} }, { key: 'coin.o.nothing', params: {} }]))) break;
           const t = await this.pickMon(p, 'lure', o.bench, 'prompt.lure.text', {}, "Pull which of the opponent's Benched Pok\u00e9mon into the Active Spot?", (x) => -x.hpLeft / 10 + (x.card.prizes ? 40 : 0));
