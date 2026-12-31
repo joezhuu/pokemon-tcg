@@ -674,7 +674,8 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'ancientWing': if (usable(mon) && p.active === mon && this.allMons(o).some((x) => x.stack.length > 1 && !this.abilityImmune(x))) A("devolve one of the opponent's evolved PokAcmon: its top Evolution card goes to their hand. Once per turn, only while Active."); break;
             case 'healingLeaves': if (usable(mon) && p.active?.damage) A(`heal 20 damage from your Active ${p.active.name}. Once per turn.`); break;
             case 'mammothHauler': if (usable(mon) && p.deck.some((x) => x.kind === 'pokemon')) A('search your deck for a Pokémon and put it into your hand. Once per turn.'); break;
-            case 'alluringLight': if (usable(mon) && (p.deck.length || o.deck.length)) A('each player draws a card. Once per turn.'); break;
+            case 'snackSeek': if (usable(mon) && p.deck.length) A('look at the top card of your deck; you may discard it. Once per turn.'); break;
+        case 'alluringLight': if (usable(mon) && (p.deck.length || o.deck.length)) A('each player draws a card. Once per turn.'); break;
         case 'boomBoomGroove': if (usable(mon) && p.active?.card.power?.name === 'Festival Lead' && p.deck.length) A('take any card from your deck (your Active has Festival Lead). Once per turn.'); break;
         case 'shadowyEnvoy': if (usable(mon) && p.flags.played?.includes("Janine's Secret Art") && p.hand.length < 8 && p.deck.length) A('draw until you have 8 cards in your hand (you played Janine\'s Secret Art this turn). Once per turn.'); break;
         case 'tranquilFlower': if (usable(mon) && p.active === mon && this.allMons(p).some((x) => x.damage)) A('heal 60 damage from 1 of your Pokémon. Once per turn, only while Active.'); break;
@@ -1074,6 +1075,13 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'pokemon'), 'prompt.q.searchPokemon', { c: power.name }, 'Choose a Pokémon from your deck.', { ai: (y) => (y.stage > 0 ? 5 : 0) + (y.prizes ? 4 : 0) });
           if (x) { p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.t.got', { c: power.name, got: C(x) }); }
           this.shuffleDeck(p);
+          break;
+        }
+        case 'snackSeek': { // Morpeko (TWM): look at the top card; you may discard it
+          const top = p.deck.at(-1); if (!top) break;
+          this.plog(p, 'log.t.sawHand', { list: this.secret(p, top.name), c: power.name });
+          const x = await this.pickCard(p, 'discard', [top], 'prompt.q.discardTop', { c: power.name }, 'You may discard the top card of your deck.', { none: true, look: [top], ai: (y) => (y.kind === 'energy' ? 0 : -1) });
+          if (x) { p.discard.push(p.deck.pop()); this.plog(p, 'log.milledCard', { c: C(x) }); }
           break;
         }
         case 'alluringLight': this.plog(p, 'log.t.drewN', { n: this.draw(p, 1) }); this.plog(o, 'log.t.drewN', { n: this.draw(o, 1) }); break; // Chandelure (TWM)
