@@ -1016,6 +1016,8 @@ button.danger { background: #e05555; border-color: #b83b3b; color: #fff; }
 .ic-history { --i: url(vendor/lucide/history.svg); }
 .ic-loader { --i: url(vendor/lucide/loader.svg); }
 .ic-user { --i: url(vendor/lucide/user.svg); }
+.ic-wifi-off { --i: url(vendor/lucide/wifi-off.svg); }
+.ic-door-open { --i: url(vendor/lucide/door-open.svg); }
 .ic-wrench { --i: url(vendor/lucide/wrench.svg); }
 .format-tabs { display: flex; gap: 10px; margin: 4px 0 14px; }
 .ftab { flex: 1; display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 14px; text-align: left; cursor: pointer;
@@ -2264,3 +2266,7 @@ body.moving-energy #you-active .en-row [data-hov], body.moving-energy #you-bench
 .en-row .tp-movable { box-shadow: 0 0 0 2px #3b82f6; border-radius: 50%; }
 .en-row .tp-picked { box-shadow: 0 0 0 3px #fff, 0 0 10px #3b82f6; border-radius: 50%; }
 .en-row .tp-dragging { opacity: .25; }
+/* Online: the other player is away (closed or reloaded the page). Blue with white text. */
+#room-away { position: fixed; right: 16px; bottom: 120px; max-width: 260px; z-index: 40; display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 10px; background: #2a75bb; color: #fff; font-weight: 700; font-size: 14px; box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+#room-away .ic { background: currentColor; width: 16px; height: 16px; }
+.pp-room #room-rejoin { margin: 10px 8px 0 0; }

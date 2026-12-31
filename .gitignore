@@ -30,3 +30,7 @@ card-requests.json
 user-cards.json
 
 feedback/
+
+# open online rooms (rooms.js)
+rooms.json
+rooms.json.tmp

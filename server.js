@@ -402,6 +402,7 @@ const server = createServer(async (req, res) => {
 
   // Rooms (rooms.js): create, join, send a message, leave, and each player's event stream.
   // Hosting and joining need a login (the token per seat then guards each message).
+  if (url.pathname === '/api/rooms/mine' && req.method === 'GET') { const r = rooms.mine(user?.id); return send(res, r.status, r.body); }
   if (url.pathname.startsWith('/api/rooms')) {
     const m = url.pathname.match(/^\/api\/rooms(?:\/([A-Za-z0-9]{6})(?:\/(join|send|leave|events))?)?$/);
     if (!m) return send(res, 404, { error: 'not found' });
@@ -409,8 +410,8 @@ const server = createServer(async (req, res) => {
     if (act === 'events' && req.method === 'GET') return rooms.events(code, url.searchParams.get('token'), req, res);
     if (req.method !== 'POST') return send(res, 405, { error: 'method not allowed' });
     if ((!code || act === 'join') && !user) return send(res, 401, { error: 'Log in to play with a friend.' });
-    let input; try { input = await readBody(req, 512 * 1024); } catch (err) { return send(res, 400, { error: err.message }); }
-    if (!code || act === 'join') input.name = user.name;
+    let input; try { input = await readBody(req, 2 * 1024 * 1024); } catch (err) { return send(res, 400, { error: err.message }); }
+    if (!code || act === 'join') { input.name = user.name; input.user = user.id; }
     const r = !code ? rooms.create(input) : act === 'join' ? rooms.join(code, input) : act === 'send' ? rooms.send(code, input)
       : act === 'leave' ? rooms.leave(code, input) : { status: 404, body: { error: 'not found' } };
     return send(res, r.status, r.body);

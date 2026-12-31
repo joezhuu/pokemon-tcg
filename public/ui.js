@@ -1248,7 +1248,7 @@ function showCoin(ctx) {
   if (!multi || i === 1) { if (coinRun?.el?.isConnected && coinRun.el !== callStage) coinRun.el.remove(); coinRun = multi ? { heads: 0, tails: 0 } : null; }
   return new Promise((resolve) => {
     const title = t('coin.why.' + ctx.why, ctx.params);
-    const sub = ctx.why === 'first' ? t('ui.youCalled', { c: ctx.params.call }) : t('ui.coinSub');
+    const sub = ctx.why === 'first' ? t(ctx.oppCalled ? 'ui.oppCalled' : 'ui.youCalled', { c: ctx.params.call }) : t('ui.coinSub');
     let el = callStage || (multi && i > 1 && coinRun?.el?.isConnected ? coinRun.el : null);
     callStage = null;
     if (multi) coinRun.el = el || null;
@@ -1813,7 +1813,8 @@ function render() {
   shuffleOnSearch(toDeck, flyNewCards(you, opp, newCards)); // the deck shuffles once the found cards are in the hand
 
   const cur = game.current;
-  $('#turn-info').innerHTML = game.phase === 'setup' ? esc(t('ui.setup'))
+  if (game.phase !== 'setup') setupWaiting = '';
+  $('#turn-info').innerHTML = game.phase === 'setup' ? esc(setupWaiting || t('ui.setup'))
     : game.winner ? esc(t('ui.gameOver'))
     : `${esc(t('ui.turn', { n: game.turn }))} · <span class="${cur.idx !== view ? 'opp' : 'you'}">${esc(t(cur.idx !== view ? 'ui.oppTurn' : 'ui.yourTurn'))}</span>`;
   // Turn indicators: green while the Energy attach / Supporter is still free this turn, grey once used.
@@ -2926,6 +2927,14 @@ function logScrollNewest() {
 function oppStatus(key = '', params = {}, thinking = false) {
   oppState = { key, params, thinking };
   renderOppStatus();
+}
+// You finished your setup first: say who you wait for (it goes once the first turn starts).
+let setupWaiting = ''; // the turn card's text at setup while you wait for the other player
+function setupWait(on = true) {
+  const name = room ? room.oppName || 'your friend' : 'PoryZero';
+  setupWaiting = on ? t('ui.setupWait', { name }) : '';
+  if (on) clearActions('<div class="waiting">' + esc(setupWaiting) + '</div>');
+  if (game?.phase === 'setup') $('#turn-info').textContent = setupWaiting || t('ui.setup');
 }
 function renderOppStatus() {
   $('#opp-status').innerHTML = oppState.key ? (oppState.key === 'ui.aiError' ? icon('triangle-alert') : '') + esc(t(oppState.key, oppState.params)) : '';
@@ -4436,11 +4445,13 @@ function makeAIController(myGame) {
 // The game is saved before every decision, so a reload resumes at the latest move.
 const SAVE_KEY = 'tcg-academy-save-v2'; // v2: cards are stored by set id
 function saveGame(g) {
-  try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({
-      game: g.serialize(), log: logEntries.filter((e) => e.key !== 'ui.restored').slice(-400), coach: coachState, win: winState, model: aiConfig.model, hotseat,
-    }));
-  } catch { /* storage full or unavailable: keep playing without saving */ }
+  const save = {
+    game: g.serialize(), log: logEntries.filter((e) => e.key !== 'ui.restored').slice(-400), coach: coachState, win: winState, model: aiConfig.model, hotseat,
+    room: room?.role === 'host' ? { code: room.code, oppName: room.oppName, deck: room.deck } : undefined,
+  };
+  // Online, the host's save goes to the server too, so the host can rejoin from any browser.
+  if (room?.role === 'host') roomSend({ t: 'save', save });
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* storage full or unavailable: keep playing without saving */ }
 }
 function clearSave() {
   try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
@@ -4473,6 +4484,18 @@ function resetTable() {
 }
 
 function gameHooks(myGame) {
+  const hooks = baseHooks(myGame);
+  // Online, the host sends each animation to the guest too (with the table at that moment), so both see it.
+  for (const name of FX_HOOKS) {
+    const own = hooks[name];
+    hooks[name] = (...args) => {
+      if (myGame === gameId && room?.role === 'host' && game) roomSend({ t: 'fx', name, args: enc(args), snap: game.serialize() });
+      return own?.(...args);
+    };
+  }
+  return hooks;
+}
+function baseHooks(myGame) {
   return {
     onLog: (e) => { if (myGame !== gameId) return; log(e); if (room?.role === 'host') roomSend({ t: 'log', e }); },
     onUpdate: (g) => { if (myGame !== gameId) return; render(); if (room?.role === 'host') roomSend({ t: 'state', snap: g.serialize() }); },
@@ -4499,7 +4522,9 @@ function gameHooks(myGame) {
     onAttackEnd: () => (myGame === gameId ? arenaClose() : stale()),
     onPrize: (p, card) => (myGame === gameId ? onPrize(p, card) : stale()),
     onMulligan: (p, n) => (myGame === gameId ? showMulligan(p, n) : stale()),
-    onCheckpoint: (g) => myGame === gameId && !room && saveGame(g),
+    // You set up first: wait for the other player to finish theirs.
+    onSetupWait: (p) => { if (myGame === gameId && p.idx === view && !hotseat) setupWait(); },
+    onCheckpoint: (g) => myGame === gameId && (!room || room.role === 'host') && saveGame(g), // the host saves online games too, for Rejoin
     onGameOver: (g) => {
       if (myGame !== gameId) return;
       clearSave(); fbFlush(g.winner === 'draw' ? 'draw' : (g.winner.idx === view ? 'you' : 'poryzero')); gameOver(g);
@@ -4510,6 +4535,7 @@ function gameHooks(myGame) {
 
 async function startGame(deckKey, { self = false, opp = null } = {}) {
   hotseat = self;
+  setupWaiting = '';
   fbFlush('quit');
   const myGame = ++gameId; view = 0; dropParked(); clearTable();
   // PoryZero plays a deck from the same format tab (Standard picks only Standard decks).
@@ -4526,7 +4552,7 @@ async function startGame(deckKey, { self = false, opp = null } = {}) {
   resetTable();
   animateDraws = true;
 
-  game = new Game({ decks: [deckKey, oppDeck], controllers: makeControllers(myGame), hooks: gameHooks(myGame) });
+  game = new Game({ decks: [deckKey, oppDeck], controllers: makeControllers(myGame), hooks: gameHooks(myGame), setupTogether: !hotseat });
   log({ key: 'log.decks', params: { a: DECKS[deckKey].name, b: DECKS[oppDeck].name }, kind: 'sys' });
   fbReset();
   render();
@@ -4534,7 +4560,7 @@ async function startGame(deckKey, { self = false, opp = null } = {}) {
   await game.run();
 }
 
-async function resumeGame(save, { note = { key: 'ui.restored', params: {} } } = {}) {
+async function resumeGame(save, { note = { key: 'ui.restored', params: {} }, onReady = null } = {}) {
   if ('hotseat' in save) hotseat = !!save.hotseat;
   const myGame = ++gameId; view = 0; dropParked(); clearTable();
   await Promise.all(save.game.players.map((p) => loadDeck(p.deckKey)));
@@ -4548,6 +4574,7 @@ async function resumeGame(save, { note = { key: 'ui.restored', params: {} } } = 
   if (save.win) showWin(save.win);
   render();            // restored hand appears in place, without the draw animation
   animateDraws = true;
+  onReady?.();         // a rejoin: the guest gets the table before the first question
   await game.run({ resume: true });
 }
 
@@ -4914,11 +4941,33 @@ const roomPost = async (path, body) => {
   if (!r.ok) throw new Error(j.error || 'Server error ' + r.status);
   return j;
 };
-// Messages go out one at a time, so the other side gets them in order.
+// Messages go out in order. While one trip is on its way, the next messages wait and then go together in one trip,
+// so a move that makes many log lines and board updates costs one or two trips, not one each.
+// A newer board update replaces an older one that has not gone out yet.
 function roomSend(msg) {
   if (!room) return;
   const o = room;
-  o.sending = (o.sending || Promise.resolve()).then(() => roomPost('/' + o.code + '/send', { token: o.token, msg })).catch(() => {});
+  o.out = o.out || [];
+  if (msg.t === 'state' || msg.t === 'save') o.out = o.out.filter((m) => m.t !== msg.t); // only the newest one matters
+  o.out.push(msg);
+  if (!o.flying) roomFlush(o);
+}
+// The page is closing or reloading: send what is left, and tell the friend at once that you are away
+// (the server only sees the closed stream after the tunnel times it out, which can take a minute).
+window.addEventListener('pagehide', () => {
+  if (!room?.token || !navigator.sendBeacon) return;
+  const msgs = [...(room.out || []).splice(0), { t: 'away' }];
+  try { navigator.sendBeacon('/api/rooms/' + room.code + '/send', JSON.stringify({ token: room.token, msgs })); } catch { /* page is going */ }
+});
+async function roomFlush(o) {
+  o.flying = true;
+  while (o.out.length) {
+    const msgs = o.out.splice(0);
+    for (let tries = 0; tries < 3; tries++) {
+      try { await roomPost('/' + o.code + '/send', { token: o.token, msgs }); break; } catch { await sleep(400 * (tries + 1)); }
+    }
+  }
+  o.flying = false;
 }
 const myName = () => { try { return localStorage.getItem('tcg-name') || ''; } catch { return ''; } };
 
@@ -4928,6 +4977,7 @@ function enc(v, depth = 0) {
   if (v == null || typeof v !== 'object' || depth > 8) return typeof v === 'function' ? undefined : v;
   if (Array.isArray(v)) return v.map((x) => enc(x, depth + 1));
   if (v instanceof Mon) return { $mon: v.id };
+  if (typeof v.idx === 'number' && Array.isArray(v.hand) && Array.isArray(v.deck)) return { $player: v.idx };
   if (typeof v.uid === 'number' && v.id && v.kind) return { $card: v.uid, id: v.id };
   const out = {};
   for (const [k, x] of Object.entries(v)) { const e = enc(x, depth + 1); if (e !== undefined) out[k] = e; }
@@ -4945,6 +4995,7 @@ function cardsOf(g) {
 function dec(g, v, depth = 0) {
   if (v == null || typeof v !== 'object' || depth > 8) return v;
   if (Array.isArray(v)) return v.map((x) => dec(g, x, depth + 1));
+  if (typeof v.$player === 'number') return g.players[v.$player];
   if (typeof v.$mon === 'number') return g.players.flatMap((p) => g.allMons(p)).find((m) => m.id === v.$mon) || null;
   if (typeof v.$card === 'number') return cardsOf(g).find((c) => c.uid === v.$card) || { uid: v.$card, ...CARDS[v.id] };
   const out = {};
@@ -4954,15 +5005,22 @@ function dec(g, v, depth = 0) {
 
 // Host side: the guest's seat. Each decision is sent to the guest; the game waits for the answer.
 class RemoteController {
-  constructor(myGame) { this.myGame = myGame; this.n = 0; this.waiting = new Map(); }
+  // Ask ids start at the time the controller was made, so after the host reloads, a late answer to an old ask
+  // never matches a new one.
+  constructor(myGame) { this.myGame = myGame; this.n = Date.now(); this.waiting = new Map(); this.asks = new Map(); }
   ask(kind, g, p, payload) {
     if (this.myGame !== gameId) return stale();
     const id = ++this.n;
-    clearActions('<div class="waiting">Waiting for ' + esc(room?.oppName || 'your friend') + '…</div>');
-    roomSend({ t: 'ask', id, kind, snap: g.serialize(), payload: enc(payload) });
+    // At setup both players pick at the same time: the host's own question stays on screen.
+    if (g.phase !== 'setup') clearActions('<div class="waiting">Waiting for ' + esc(room?.oppName || 'your friend') + '…</div>');
+    const msg = { t: 'ask', id, kind, snap: g.serialize(), payload: enc(payload) };
+    this.asks.set(id, msg);
+    roomSend(msg);
     return new Promise((resolve) => this.waiting.set(id, (v) => resolve(dec(g, v))));
   }
-  answer(id, value) { const r = this.waiting.get(id); if (r) { this.waiting.delete(id); r(value); } }
+  answer(id, value) { const r = this.waiting.get(id); if (r) { this.waiting.delete(id); this.asks.delete(id); r(value); } }
+  // The guest came back (a reload): send the question it has not answered yet again.
+  resend() { for (const msg of this.asks.values()) roomSend(msg); }
   async chooseAction(g, p, actions) {
     const key = await this.ask('action', g, p, null);
     const a = actions.find((x) => x.key === key) || actions.find((x) => x.kind === 'end') || actions[actions.length - 1];
@@ -4975,6 +5033,9 @@ class RemoteController {
   energyStage(g, p, prompt) { return this.ask('energyStage', g, p, prompt); }
   attachStage(g, p, prompt) { return this.ask('attachStage', g, p, prompt); }
   setupBench(g, p, basics) { return this.ask('bench', g, p, basics); }
+  // The friend benches one Basic at a time by dragging, as at a local table (null: Confirm, done).
+  setupBenchOne(g, p, left) { return this.ask('benchOne', g, p, left); }
+  setupBenchDone() { roomSend({ t: 'benchDone' }); }
 }
 
 function lockOnlineToggles(on) {
@@ -4997,13 +5058,65 @@ function listen() {
   o.es.onmessage = (ev) => {
     const m = JSON.parse(ev.data);
     if (room !== o) return;
+    if (m.t === 'taken') { roomTaken(o); return; }
+    if (m.t === 'presence') { roomPresence(m.on); return; }
+    if (m.t === 'away') { roomPresence(false); return; }
+    if (m.t === 'resync') { guestResync(); return; }
     if (m.t === 'left' || m.t.startsWith('undo')) { onRoomMessage(m); return; }
     o.chain = (o.chain || Promise.resolve()).then(() => room === o && onRoomMessage(m)).catch((err) => console.error(err));
   };
+  // Back after a lost connection (the server restarted, the Wi-Fi dropped): ask again what may have been lost.
+  o.es.onopen = () => {
+    o.opened = (o.opened || 0) + 1;
+    if (room !== o || o.opened === 1) return;
+    if (o.role === 'guest') roomSend({ t: 'hello', soft: true });
+    else game?.controllers?.[1]?.resend?.();
+  };
+  // The browser stops trying after a failed reconnect (an error page): start a new stream a moment later.
+  o.es.onerror = () => {
+    if (o.taken || o.es.readyState !== EventSource.CLOSED) return;
+    setTimeout(() => { if (room === o) listen(); }, 2000);
+  };
 }
 
-// Closing or reloading the tab ends the room, so the friend is not left waiting.
-addEventListener('pagehide', () => { if (room) navigator.sendBeacon('/api/rooms/' + room.code + '/leave', JSON.stringify({ token: room.token })); });
+// Closing or reloading the tab keeps the room: the server keeps your seat, and the Play page offers Rejoin.
+// The other player sees that you are away until you are back. Leave (in the menu) ends the room.
+
+// The same seat opened in another tab or browser: this page lets go of the room (the newer page plays on).
+function roomTaken(o) {
+  o.taken = true;
+  o.es?.close();
+  leaveRoom({ tell: false });
+  if (game && !$('#table').hidden) {
+    // Keep the saved game: the other tab (same browser) still needs it.
+    let keep = null;
+    try { keep = localStorage.getItem(SAVE_KEY); } catch { /* storage unavailable */ }
+    abandonGame();
+    try { if (keep) localStorage.setItem(SAVE_KEY, keep); } catch { /* storage unavailable */ }
+  }
+  openModal(() => '<h2>' + icon('door-open') + ' Opened somewhere else</h2><p>This room is now open in another tab or window. Play on there.</p><div class="row"><button class="primary" id="taken-ok">OK</button></div>',
+    () => { $('#taken-ok').onclick = () => { closeModal(); checkRejoin(); }; }); // the Rejoin button takes the seat back here
+}
+
+// The other player's connection: a small note at the top of the board while they are away.
+function roomPresence(on) {
+  if (!room) return;
+  room.oppOnline = on;
+  let el = $('#room-away');
+  if (on) { el?.remove(); return; }
+  if (!game || $('#table').hidden) return;
+  if (!el) { el = document.createElement('div'); el.id = 'room-away'; document.body.append(el); }
+  el.innerHTML = `${icon('wifi-off')} ${esc(room.oppName || 'Your friend')} is away. Waiting for them to come back…`;
+}
+
+// The host reloaded and asks every question again from its saved game: drop the question on screen.
+function guestResync() {
+  if (!room || room.role !== 'guest' || !room.asking) return;
+  if (decision) { decision.cancel(); return; }
+  // A pick window is open: start this page again and rejoin, so nothing old is left on screen.
+  try { sessionStorage.setItem('tcg-autorejoin', room.code); } catch { /* storage unavailable */ }
+  location.reload();
+}
 
 function leaveRoom({ tell = true } = {}) {
   if (!room) return;
@@ -5011,9 +5124,76 @@ function leaveRoom({ tell = true } = {}) {
   room = null;
   o.es?.close();
   if (tell) roomPost('/' + o.code + '/leave', { token: o.token }).catch(() => {});
+  $('#room-away')?.remove();
   lockOnlineToggles(false);
   setPlayerNames(null);
   roomStatus('');
+}
+
+// After a reload (or on another visit) the server still has your seat: offer to go back to the room.
+async function checkRejoin() {
+  if (!me || room) return;
+  let r = null;
+  try { r = (await (await fetch('/api/rooms/mine')).json()).room; } catch { /* offline */ }
+  if (!r || room) return;
+  let auto = false;
+  try { auto = sessionStorage.getItem('tcg-autorejoin') === r.code; sessionStorage.removeItem('tcg-autorejoin'); } catch { /* storage unavailable */ }
+  if (auto) { rejoinRoom(r); return; }
+  playWhere = 'online';
+  renderModes();
+  const who = r.oppName ? ' with <b>' + esc(r.oppName) + '</b>' : '';
+  roomStatus('You are still in room <b class="room-code">' + r.code + '</b>' + who + '. '
+    + '<button class="pp-btn main" id="room-rejoin">' + icon('door-open') + ' Rejoin the room</button> <button class="pp-link" id="room-drop">Leave the room</button>');
+  $('#room-rejoin').onclick = () => rejoinRoom(r);
+  $('#room-drop').onclick = () => {
+    roomPost('/' + r.code + '/leave', { token: r.token }).catch(() => {});
+    if (loadSave()?.room?.code === r.code) clearSave();
+    roomStatus('');
+  };
+}
+async function rejoinRoom(r) {
+  leaveRoom({ tell: false });
+  room = { code: r.code, token: r.token, role: r.role, deck: r.deck, oppName: r.oppName, oppOnline: r.oppOnline };
+  if (r.role === 'guest') {
+    if (r.deck) await ensureDeck(r.deck);
+    listen();
+    roomStatus('Rejoining room <b class="room-code">' + r.code + '</b>…');
+    roomSend({ t: 'hello' }); // the host sends the table and its question again
+    return;
+  }
+  // Host, nobody joined yet: wait for the friend again.
+  if (!r.started) {
+    listen();
+    roomStatus('Room code <b class="room-code">' + r.code + '</b> · send it to your friend. Waiting for them to join… <button class="pp-link" id="room-cancel">Cancel</button>');
+    $('#room-cancel').onclick = () => leaveRoom();
+    return;
+  }
+  // Host with a game going: saved on the server and in this browser. The newer one wins.
+  const here = loadSave(), there = r.save;
+  const age = (s) => (s?.room?.code === r.code ? (s.game?.turn || 0) * 1e4 + (s.log?.length || 0) : -1);
+  const save = age(here) >= age(there) ? here : there;
+  await Promise.all([room.deck, r.oppDeck, ...(save?.game?.players || []).map((p) => p.deckKey)].filter(Boolean).map((k) => ensureDeck(k).catch(() => {})));
+  if (age(save) < 0) {
+    // No save yet (the game was still at setup): deal a new game for the same two decks.
+    setPlayerNames(['You', room.oppName]);
+    listen();
+    roomStatus('');
+    roomSend({ t: 'resync' });
+    startGame(room.deck, { opp: r.oppDeck }).catch((err) => console.error(err));
+    return;
+  }
+  room.deck = save.room.deck || room.deck;
+  room.oppName = save.room.oppName || room.oppName;
+  setPlayerNames(['You', room.oppName]);
+  lockOnlineToggles(true);
+  listen();
+  roomStatus('');
+  resumeGame(save, {
+    onReady: () => {
+      roomSend({ t: 'resync' }); // the guest drops the question on its screen: it is asked again
+      roomSend({ t: 'start', decks: game.players.map((p) => p.deckKey), snap: game.serialize(), log: logEntries.slice(-200) });
+    },
+  }).catch((err) => console.error(err));
 }
 
 async function hostRoom() {
@@ -5040,6 +5220,11 @@ function openJoin() {
       leaveRoom();
       try {
         const r = await roomPost('/' + code + '/join', { name: myName(), deck: selectedDeck });
+        if (r.rejoin || r.role === 'host') { // your own seat in that room: go back to it
+          closeModal();
+          rejoinRoom({ code: r.code, token: r.token, role: r.role, deck: r.deck || selectedDeck, oppName: r.host || r.guest || '', started: r.role === 'guest' || !!r.started });
+          return;
+        }
         room = { code: r.code, token: r.token, role: 'guest', deck: selectedDeck, oppName: r.host };
         listen();
         closeModal();
@@ -5055,10 +5240,41 @@ function openJoin() {
 
 // The guest's copy of the game, rebuilt from the host's latest snapshot.
 let guestCtl = null;
-function mirror(snap) {
+function mirror(snap, draw = true) {
   game = Game.restore(snap, { controllers: [null, null], hooks: {} });
-  render();
+  if (draw) render();
   return game;
+}
+
+// The host's animations, played again on the guest's screen: the host sends each one with the table at that moment.
+// The animations are written for "you are seat 0", so a seat number is turned around on the guest's side.
+const FX_HOOKS = ['onAttack', 'onHit', 'onAttackEnd', 'onAttach', 'onEvolve', 'onBench', 'onTrainer', 'onTrainerDone', 'onCoin', 'onMulligan', 'onDraw', 'drawsSettled', 'onTurnStart'];
+async function guestFx(m) {
+  const g = mirror(m.snap, false);
+  const args = dec(g, m.args || []);
+  const info = args[0] && typeof args[0] === 'object' && !Array.isArray(args[0]) && typeof args[0].p === 'number' ? { ...args[0], p: args[0].p === view ? 0 : 1 } : args[0];
+  try {
+    switch (m.name) {
+      case 'onAttack': await arenaOpen(info); break;
+      case 'onHit': await onHit(info); break;
+      case 'onAttackEnd': await arenaClose(); break;
+      case 'onAttach': await onAttach(info); break;
+      case 'onEvolve': await onEvolve(info); break;
+      case 'onBench': onBench(info); break;
+      case 'onTrainer': await onTrainer(info); break;
+      case 'onTrainerDone': await onTrainerDone(info); break;
+      case 'onCoin': {
+        // Who goes first: the host called it, and "you go first" means the other seat here.
+        const flip = (o) => (o?.key?.startsWith('coin.o.first.') ? { ...o, key: o.key.endsWith('.you') ? 'coin.o.first.opp' : 'coin.o.first.you' } : o);
+        await showCoin(info?.why === 'first' ? { ...info, heads: flip(info.heads), tails: flip(info.tails), oppCalled: true } : info);
+        break;
+      }
+      case 'onMulligan': if (setupWaiting) setupWait(false); await showMulligan(args[0], args[1]); break;
+      case 'onDraw': if (args[0]?.idx === view && animateDraws && $('#opt-anim').checked) args[1].forEach((c) => pendingDraws.add(c.uid)); break;
+      case 'drawsSettled': render(); await settleDraws(); break;
+      case 'onTurnStart': if (args[0]?.idx === view) showYourTurn(); break;
+    }
+  } catch (err) { console.error(err); }
 }
 
 async function onRoomMessage(m) {
@@ -5083,10 +5299,19 @@ async function onRoomMessage(m) {
     } else if (m.t === 'answer') {
       const ctl = game?.controllers?.[1];
       if (ctl instanceof RemoteController) ctl.answer(m.id, m.value);
+    } else if (m.t === 'hello') {
+      // The guest reloaded and rejoined: send the whole table again, then the question it still owes.
+      // (soft: its connection came back, the page is still there: the table now and the question are enough.)
+      const ctl = game?.controllers?.[1];
+      if (game && ctl instanceof RemoteController) {
+        roomSend(m.soft ? { t: 'state', snap: game.serialize() } : { t: 'start', decks: game.players.map((p) => p.deckKey), snap: game.serialize(), log: logEntries.slice(-200) });
+        ctl.resend();
+      }
     }
     return;
   }
   // guest
+  if (m.t !== 'start' && !guestCtl) return; // a rejoin: wait for the host's 'start' with the whole table
   if (m.t === 'start') {
     await Promise.all(m.decks.map(ensureDeck));
     await Promise.all(m.decks.map((k) => loadDeck(k)));
@@ -5102,17 +5327,32 @@ async function onRoomMessage(m) {
     guestCtl = new HumanController(gameId);
     setPlayerNames([room.oppName || 'Host', 'You'], 1);
     roomStatus('');
+    if (m.log) { logEntries = m.log; renderLog(); } // a rejoin: the game so far
     mirror(m.snap);
-    log({ key: 'log.decks', params: { a: DECKS[m.decks[1]].name, b: DECKS[m.decks[0]].name }, kind: 'sys' });
+    if (!m.log) log({ key: 'log.decks', params: { a: DECKS[m.decks[1]].name, b: DECKS[m.decks[0]].name }, kind: 'sys' });
+    if (game.phase === 'setup') setupWait(); // the host calls the coin first
+    if (room.oppOnline === false) roomPresence(false);
   } else if (m.t === 'state') {
     if (!decision) {
       mirror(m.snap);
-      if (game.current?.idx === 0) clearActions('<div class="waiting">Waiting for ' + esc(room.oppName || 'your friend') + '…</div>');
+      if (game.phase === 'setup' && game.players[1].active) setupWait();
+      else if (game.current?.idx === 0) clearActions('<div class="waiting">Waiting for ' + esc(room.oppName || 'your friend') + '…</div>');
     }
   } else if (m.t === 'log') {
     log(m.e);
+  } else if (m.t === 'benchDone') {
+    endSetupPick();
+  } else if (m.t === 'fx') {
+    if (game) await guestFx(m);
   } else if (m.t === 'ask') {
+    // The same question can come twice after a rejoin (once from the queue, once sent again): answer it once.
+    // Already answered: the answer may have been lost on the way, so send it again (the host takes it once).
+    room.answered = room.answered || new Map();
+    if (room.answered.has(m.id)) { roomSend({ t: 'answer', id: m.id, value: room.answered.get(m.id) }); return; }
+    if (room.asking === m.id || !guestCtl) return;
     const cut = guestCut;
+    room.asking = m.id;
+    if (setupWaiting) setupWait(false); // your turn to choose now
     const g = mirror(m.snap), p = g.players[1];
     let ans;
     if (m.kind === 'action') ans = (await guestCtl.chooseAction(g, p, g.legalActions(p)))?.key;
@@ -5122,8 +5362,13 @@ async function onRoomMessage(m) {
     else if (m.kind === 'energyStage') ans = await guestCtl.energyStage(g, p, dec(g, m.payload));
     else if (m.kind === 'attachStage') ans = await guestCtl.attachStage(g, p, dec(g, m.payload));
     else if (m.kind === 'bench') ans = await guestCtl.setupBench(g, p, dec(g, m.payload));
-    if (cut !== guestCut) return; // an undo cancelled this decision
-    roomSend({ t: 'answer', id: m.id, value: enc(ans) });
+    else if (m.kind === 'benchOne') ans = (await guestCtl.setupBenchOne(g, p, dec(g, m.payload))) ?? null;
+    if (room?.asking === m.id) room.asking = null;
+    if (cut !== guestCut || !room) return; // an undo (or the host's reload) cancelled this decision
+    const value = enc(ans);
+    room.answered.set(m.id, value);
+    if (room.answered.size > 50) room.answered.delete(room.answered.keys().next().value);
+    roomSend({ t: 'answer', id: m.id, value });
   } else if (m.t === 'over') {
     const g = mirror(m.snap);
     g.winner = m.winner === 'draw' ? 'draw' : g.players[m.winner];
@@ -5512,8 +5757,10 @@ try {
 if (!selectedDeck) selectedDeck = Object.keys(DECKS).find((k) => DECKS[k].user) || Object.keys(DECKS).find((k) => inFormat(k, 'standard')) || null;
 if (selectedDeck && DECKS[selectedDeck].lazy) loadDeck(selectedDeck).then(() => renderStartBar()).catch(() => {});
 const saved = loadSave();
-if (saved?.game) resumeGame(saved).catch(() => { clearSave(); openStart(); });
+// An online game waits for Rejoin on the Play page; a game against PoryZero picks up at once.
+if (saved?.game && !saved.room) resumeGame(saved).catch(() => { clearSave(); openStart(); });
 else openStart();
+checkRejoin();
 // Log in / Sign up links on the Decks and Cards pages come here as /?login or /?signup.
 {
   const q = new URLSearchParams(location.search);

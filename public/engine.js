@@ -129,7 +129,9 @@ export class Mon {
 }
 
 export class Game {
-  constructor({ decks, controllers, hooks = {} }) {
+  constructor({ decks, controllers, hooks = {}, setupTogether = false }) {
+    // Both players pick their Active and Bench at the same time (online, or against PoryZero), not one after the other.
+    this.setupTogether = setupTogether;
     this.players = [0, 1].map((i) => ({
       idx: i, deckKey: decks[i], deck: makeDeck(decks[i]),
       hand: [], discard: [], prizes: [], active: null, bench: [], lost: [], // lost: the Lost Zone (cards out of the game)
@@ -504,7 +506,8 @@ export class Game {
     await this.hooks.drawsSettled?.(); // the opening hand lands before the Active is picked
 
     this.learn('setup');
-    for (const p of this.players) {
+    const placing = new Set(this.players);
+    const place = async (p) => {
       const canStart = (c) => isBasic(c) || (this.modern && c.powerKind === 'electricStart' && p !== first) || (this.modern && c.powerKind === 'explosiveness'); // Electric Start
       const basics = p.hand.filter(canStart);
       const id = await this.ask(p, {
@@ -537,7 +540,11 @@ export class Game {
           p.bench.push(new Mon(this.takeFromHand(p, c), 0));
       }
       this.update();
-    }
+      placing.delete(p);
+      if (placing.size) await this.hooks.onSetupWait?.(p); // done first: the screen says it waits for the other player
+    };
+    if (this.setupTogether) await Promise.all(this.players.map(place));
+    else for (const p of this.players) await place(p);
 
     for (const p of this.players) p.prizes = p.deck.splice(-PRIZES);
     this.log('log.prizesSet', { n: PRIZES });
