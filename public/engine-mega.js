@@ -726,6 +726,8 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         case 'atticus': if (o.active && o.active.status.poisoned && once('atticus')) T('atticus', {}, 'shuffle your hand into your deck and draw 7 cards.'); break;
         case 'brassius': if (once('brassius')) T('brassius', {}, `shuffle your hand (${p.hand.length - 1} other cards) into your deck and draw that many plus 1.`); break;
         case 'giacomo': if (this.allMons(o).some((x) => x.energy.some((en) => en.special)) && once('giacomo')) T('giacomo', {}, "discard a Special Energy from each of the opponent's Pokémon."); break;
+        case 'ortega': if (o.hand.length && once('ortega')) T('ortega', {}, "the opponent reveals their hand; put a card from it on the bottom of their deck (they may draw a card)."); break;
+        case 'raifort': if (p.deck.length && once('raifort')) T('raifort', {}, 'look at the top 5 cards of your deck and discard any number of them.'); break;
         case 'lacey': if (once('lacey')) T('lacey', {}, `shuffle your hand into your deck and draw ${o.prizes.length <= 3 ? 8 : 4} cards.`); break;
         case 'larrysSkill': if (once('larry')) T('larrysSkill', {}, 'discard your hand and take a Pokémon, a Supporter and a Basic Energy from your deck.'); break;
         case 'maxRod': if (p.discard.some((x) => x.kind === 'pokemon' || basicEnergy(x)) && once('maxrod')) T('maxRod', {}, 'put up to 5 Pokémon and Basic Energy cards from your discard pile into your hand.'); break;
@@ -1217,6 +1219,25 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
             const en = sp.length > 1 ? await this.chooseEnergy(p, x, sp, 'prompt.q.removeWhichEnergy', "Which of the opponent's Special Energy do you discard?") : sp[0];
             if (!en) continue; x.energy.splice(x.energy.indexOf(en), 1); o.discard.push(en); this.log('log.discardedAll', { m: x.name, n: 1 }, 'status');
           }
+          break;
+        }
+        case 'ortega': {
+          this.plog(o, 'log.revealHand', { list: o.hand.map((x) => x.name).join(', ') || '-' });
+          const x = await this.pickCard(p, 'search', o.hand, 'prompt.q.searchAny', { c: C(c) }, "Choose a card from the opponent's hand to put on the bottom of their deck.", { look: o.hand, unique: false, ai: (y) => (y.ttype === 'supporter' ? 3 : y.kind === 'energy' ? 2 : 1) });
+          if (x) {
+            o.deck.unshift(...o.hand.splice(o.hand.indexOf(x), 1)); this.plog(o, 'log.toBottom', { n: 1 });
+            if (o.deck.length && (await this.yesNo(o, 'prompt.q.mayDraw', { c: C(c), n: 1 }, 'Draw a card?', 1))) this.plog(o, 'log.t.drewN', { n: this.draw(o, 1) });
+          }
+          break;
+        }
+        case 'raifort': {
+          const top = p.deck.splice(-Math.min(5, p.deck.length)); let n = 0;
+          for (let k = 0; k < 5 && top.length; k++) {
+            const x = await this.pickCard(p, 'search', top, 'prompt.q.searchAny', { c: C(c) }, 'Choose a card to discard.', { look: top, of: 5, none: true, unique: false, ai: () => -2 });
+            if (!x) break;
+            p.discard.push(...top.splice(top.indexOf(x), 1)); n++;
+          }
+          p.deck.push(...top); this.plog(p, 'log.milled', { n });
           break;
         }
         case 'lacey': { const n = o.prizes.length <= 3 ? 8 : 4; this.shuffleHandIn(p); L('drew', { n: this.draw(p, n) }); break; }
