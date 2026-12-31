@@ -1388,6 +1388,9 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         this.players[this.stadium.owner].discard.push(this.stadium.card); this.log('log.stadiumOff', { c: C(this.stadium.card) }); this.stadium = null; // Crushing Press
         bonus += fx.optionalDiscardStadiumBonus;
       }
+      if (fx.mayBoostRecoil && (await this.yesNo(p, 'prompt.q.mayBoostRecoil', { c: atk.name, b: fx.mayBoostRecoil }, `Do ${fx.mayBoostRecoil} more damage? This Pokémon also takes ${fx.mayBoostRecoil} damage.`, a.hpLeft > fx.mayBoostRecoil * 2 ? 1 : 0))) { // Superpower (Gurdurr TWM)
+        bonus += fx.mayBoostRecoil; a.effects.recoilNow = fx.mayBoostRecoil;
+      }
       if (fx.mayBoostShuffle && (await this.yesNo(p, 'prompt.q.mayBoostShuffle', { c: atk.name, b: fx.mayBoostShuffle }, `Do ${fx.mayBoostShuffle} more damage? This Pokémon and its cards are shuffled into your deck after.`, a.hpLeft <= 100 ? 1 : 0))) { // Jumping Uppercut (Poliwrath TWM)
         bonus += fx.mayBoostShuffle; a.effects.shuffleAfterAtk = true;
       }
@@ -1728,6 +1731,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         if (o.active && !this.effectsBlocked(o.active)) o.active.damage = Math.max(o.active.damage, o.active.maxHp);
         a.damage = Math.max(a.damage, a.maxHp);
       }
+      if (a.effects.recoilNow) { const n = a.effects.recoilNow; delete a.effects.recoilNow; if (this.allMons(p).includes(a)) { a.damage += n; this.log('log.recoil', { m: a.name, n }, 'dmg'); } } // Superpower: damage to itself
       if (fx.drumBeat && d && o.active === d && !this.effectsBlocked(d)) d.effects.drumBeat = { turn: this.turn + 1 }; // Drum Beating
       if (fx.energyDiscardToHand && p.discard.some((x) => basicEnergy(x) && (!fx.energyDiscardToHand.type || x.energyType === fx.energyDiscardToHand.type))) { // Tea Server (Poltchageist TWM)
         const x = await this.pickCard(p, 'search', p.discard.filter((y) => basicEnergy(y) && (!fx.energyDiscardToHand.type || y.energyType === fx.energyDiscardToHand.type)), 'prompt.q.fromDiscard', { c: atk.name }, 'Choose a Basic Energy from your discard pile.', { ai: () => 1 });

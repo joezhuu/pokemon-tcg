@@ -227,6 +227,7 @@ export class Game {
       if (i >= 0) cost.splice(i, 1);
       return { ...a, cost };
     });
+    if (this.modern && m.conditions().length) own = own.map((a) => (a.fx?.freeIfStatus ? { ...a, cost: [] } : a)); // Gutsy Swing (Conkeldurr TWM): no Energy needed while affected by a Special Condition
     if (this.modern && m.effects.drumBeat?.turn === this.turn) own = own.map((a) => ({ ...a, cost: [...a.cost, 'Colorless'] })); // Drum Beating (Rillaboom TWM): 1 Colorless more
     if (this.modern && m.effTools.some((t) => t.card.tool === 'counterGain')) { // Counter Gain: 1 Colorless less while you have more Prize cards left
       const q = this.ownerOf(m);
