@@ -1358,6 +1358,21 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         }
         o.deck.push(...top); this.shuffleDeck(o);
       }
+      if (fx.scorchingEarth && this.stadium && this.stadium.owner === o.idx) { // Chi-Yu (MEG): discard the opponent's Stadium; no Stadiums for them next turn
+        o.discard.push(this.stadium.card); this.log('log.stadiumOff', { c: C(this.stadium.card) }); this.stadium = null;
+        o.until.noStadium = this.turn + 1;
+      }
+      if (fx.topSupporter && p.deck.length) { // Supernatural Shapeshifter (Ninetales, MEG): a Supporter from the top of the deck gives its effect
+        const top = p.deck.pop(); p.discard.push(top); this.plog(p, 'log.milledCard', { c: C(top) });
+        if (top.ttype === 'supporter') {
+          const copy = { ...top, uid: -1 }, saved = p.flags.supporter, savedTurn = this.turn;
+          p.hand.push(copy); p.flags.supporter = false; if (this.turn === 1) this.turn = 3;
+          const act = this.legalActions(p).find((x) => x.kind === 'trainer' && x.card === copy);
+          this.turn = savedTurn; p.hand.splice(p.hand.indexOf(copy), 1);
+          if (act) { this.plog(p, 'log.stunningLikeness', { c: C(top) }); await this.playTrainer(p, act); }
+          p.flags.supporter = saved;
+        }
+      }
       if (fx.cureSelf && a.conditions().length) { a.status = {}; this.log('log.cured', { m: a.name }, 'heal'); }
       if (fx.dmgEachOppEx) { // Severe Squall: damage to each of the opponent's Pokémon ex (no Weakness or Resistance)
         const hits = this.allMons(o).filter((x) => x.card.tags?.includes('ex'));

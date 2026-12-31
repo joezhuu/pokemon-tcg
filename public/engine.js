@@ -504,7 +504,7 @@ export class Game {
 
     this.learn('setup');
     for (const p of this.players) {
-      const canStart = (c) => isBasic(c) || (this.modern && c.powerKind === 'electricStart' && p !== first); // Electric Start
+      const canStart = (c) => isBasic(c) || (this.modern && c.powerKind === 'electricStart' && p !== first) || (this.modern && c.powerKind === 'explosiveness'); // Electric Start
       const basics = p.hand.filter(canStart);
       const id = await this.ask(p, {
         kind: 'setup-active', title: 'prompt.active.title', text: 'prompt.active.text',
@@ -645,6 +645,7 @@ export class Game {
                 `Attach ${c.name} to ${m.name} (${this.slotEn(p, m)}). ${energyNote(m, c.energyType, c.provides)}${c.special ? ' ' + SPECIAL_EN[c.special] : ''}`, { card: c, target: m });
       } else if (c.kind === 'trainer') {
         if (p.until.noTrainers === this.turn) continue; // Headache
+        if (c.ttype === 'stadium' && p.until.noStadium === this.turn) continue; // Scorching Earth (Chi-Yu)
         if (this.modern) {
           const T = (key, params, detail, extra = {}) => add('trainer', lbl('t.' + key, { c: C(c), ...params }), `${TTYPE_EN[c.ttype] || 'Trainer'} ${c.name}: ${detail}`, { card: c, tkind: c.tkind, ...extra });
           this.modernTrainerActions(p, o, c, once, T, monEn);
@@ -1007,6 +1008,7 @@ export class Game {
       if (fx.bonusIfHealedThisTurn && a.effects.healedNow) base += fx.bonusIfHealedThisTurn;
       if (fx.bonusIfEvolvedThisTurn && a.effects.evolvedNow) base += fx.bonusIfEvolvedThisTurn;
       if (fx.bonusIfMovedToActive && a.effects.movedActive) base += fx.bonusIfMovedToActive;
+      if (fx.bonusIfOwnStadium && this.stadium && me && this.stadium.owner === me.idx) base += fx.bonusIfOwnStadium; // Earthen Power (Dhelmise)
       if (fx.bonusIfStadium && this.stadium) base += fx.bonusIfStadium;
       if (fx.plusOppBench) base += fx.plusOppBench * (foe ? foe.bench.length : 0);
       if (fx.plusOppAbility) base += fx.plusOppAbility * (foe ? this.allMons(foe).filter((x) => x.card.power?.ability).length : 0); // Punishing Needles
