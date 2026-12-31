@@ -28,7 +28,7 @@ function resolve(v) {
   if (v.$type) return t('type.' + v.$type);
   if (v.$slot) return t('slot.' + v.$slot[0], { n: v.$slot[1] });
   if (v.$hidden) return t('hidden');
-  // Hidden cards show in a game against Gary (the log tells everything). Online, only the owner sees them.
+  // Hidden cards show in a game against PoryZero (the log tells everything). Online, only the owner sees them.
   if ('$secret' in v) return !NAMES || v.$secret === SEAT ? resolve(v.v) : t('hidden');
   if (v.$parts) return v.$parts.map((x) => (v.lead ? ', ' : '') + t('detail.' + x.k, { l: { $list: x.cards } })).join(v.lead ? '' : ', ');
   if (v.$list) { // "A and B", "A, B and C", "Fighting Energy x2"
@@ -41,13 +41,13 @@ function resolve(v) {
   return String(v);
 }
 
-// Online games: the two seats get real names (['You', 'Ash'] or ['Ash', 'You']), and 'Gary' in the texts becomes the friend.
+// Online games: the two seats get real names (['You', 'Ash'] or ['Ash', 'You']), and 'PoryZero' in the texts becomes the friend.
 let NAMES = null, SEAT = 0;
 export function setPlayerNames(n, seat = 0) { NAMES = n; SEAT = seat; }
 
 export function t(key, params = {}) {
   if (key === 'log.prizeCard' && NAMES && params.c && '$secret' in params.c && params.c.$secret !== SEAT) key = 'log.prize';
   let s = EN[key] ?? key;
-  if (NAMES) s = s.replace(/Gary/g, NAMES[0] === 'You' ? NAMES[1] : NAMES[0]);
+  if (NAMES) s = s.replace(/PoryZero/g, NAMES[0] === 'You' ? NAMES[1] : NAMES[0]);
   return s.replace(/\{(\w+)\}/g, (_, k) => resolve(params[k]));
 }

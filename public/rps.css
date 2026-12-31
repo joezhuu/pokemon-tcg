@@ -114,10 +114,10 @@
 .rps-fighter { position: absolute; left: 50%; top: var(--cy); width: var(--hs); height: calc(var(--hs) * 1.3); pointer-events: none;
   margin-top: calc(var(--hs) * -.75 + var(--hs) * .7 * var(--ca)); }
 .rps-you { margin-left: calc(var(--hs) * -.5 - var(--hs) * (.7 * var(--sa) + .04)); }
-.rps-gary { margin-left: calc(var(--hs) * -.5 + var(--hs) * (.7 * var(--sa) + .04)); }
+.rps-poryzero { margin-left: calc(var(--hs) * -.5 + var(--hs) * (.7 * var(--sa) + .04)); }
 .rps-act, .rps-pump, .rps-rot, .rps-pop { position: absolute; inset: 0; transform-origin: 50% 57.692%; }
 .rps-you .rps-rot { transform: rotate(var(--ang)); }
-.rps-gary .rps-rot { transform: rotate(calc(var(--ang) * -1)); }
+.rps-poryzero .rps-rot { transform: rotate(calc(var(--ang) * -1)); }
 .rps-h { position: absolute; inset: 0; }
 .rps-h svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .rps-h-throw, .rps-h-gray { opacity: 0; }
@@ -128,25 +128,25 @@
 /* loser comedy + winner sparks (screen space, follow the hand) */
 .rps-sweat { position: absolute; top: 4%; width: calc(var(--hs) * .2); opacity: 0; overflow: visible; }
 .rps-you .rps-sweat { left: 50%; }
-.rps-gary .rps-sweat { right: 50%; }
+.rps-poryzero .rps-sweat { right: 50%; }
 .rps-gloom { position: absolute; top: -30%; height: 62%; width: 58%; opacity: 0; transform-origin: 50% 0;
   background: repeating-linear-gradient(90deg, rgba(150,170,255,.8) 0 3px, transparent 3px 12px);
   -webkit-mask-image: linear-gradient(#000 25%, transparent); mask-image: linear-gradient(#000 25%, transparent); }
 .rps-you .rps-gloom { left: 42%; }
-.rps-gary .rps-gloom { right: 42%; }
+.rps-poryzero .rps-gloom { right: 42%; }
 .rps-rise { position: absolute; top: 0; height: 80%; width: 64%; }
 .rps-you .rps-rise { left: 40%; }
-.rps-gary .rps-rise { right: 40%; }
+.rps-poryzero .rps-rise { right: 40%; }
 .rps-rise i { position: absolute; bottom: 0; width: calc(var(--hs) * .05); height: calc(var(--hs) * .1); background: #fff3a0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); opacity: 0; }
 
 .rps-plate { position: absolute; top: max(7vh + 10px, 72px); }
 .rps-plate-you { left: max(16px, 5vw); }
-.rps-plate-gary { right: max(16px, 5vw); }
+.rps-plate-poryzero { right: max(16px, 5vw); }
 .rps-plate-in { display: block; padding: .12em .9em; border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); transform: skewX(-12deg);
   font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: clamp(15px, 3.4vmin, 26px); letter-spacing: .06em; color: #fff; }
 .rps-plate-in span { display: inline-block; transform: skewX(12deg); }
 .rps-plate-you .rps-plate-in { background: var(--blue); }
-.rps-plate-gary .rps-plate-in { background: var(--red); }
+.rps-plate-poryzero .rps-plate-in { background: var(--red); }
 
 .rps-words { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
 .rps-word { position: absolute; width: 0; height: 0; display: flex; align-items: center; justify-content: center; }
@@ -160,7 +160,7 @@
 .rps-clash > *, .rps-clash-back > * { position: absolute; opacity: 0; }
 .rps-beam { top: calc(var(--hs) * -.17); height: calc(var(--hs) * .34); width: calc(var(--hs) * 1.3); }
 .rps-beam-you { right: 0; transform-origin: 0 50%; background: linear-gradient(90deg, rgba(42,117,187,0), rgba(42,117,187,.9) 45%, #9fd6ff 82%, #fff); clip-path: polygon(0 44%, 100% 0, 100% 100%, 0 56%); }
-.rps-beam-gary { left: 0; transform-origin: 100% 50%; background: linear-gradient(270deg, rgba(211,59,59,0), rgba(211,59,59,.9) 45%, #ffb8a6 82%, #fff); clip-path: polygon(100% 44%, 0 0, 0 100%, 100% 56%); }
+.rps-beam-poryzero { left: 0; transform-origin: 100% 50%; background: linear-gradient(270deg, rgba(211,59,59,0), rgba(211,59,59,.9) 45%, #ffb8a6 82%, #fff); clip-path: polygon(100% 44%, 0 0, 0 100%, 100% 56%); }
 .rps-spark { width: calc(var(--hs) * 1.05); height: calc(var(--hs) * 1.05); left: calc(var(--hs) * -.525); top: calc(var(--hs) * -.525); overflow: visible; }
 .rps-ring { width: calc(var(--hs) * .7); height: calc(var(--hs) * .7); left: calc(var(--hs) * -.35); top: calc(var(--hs) * -.35); border-radius: 50%; box-sizing: border-box; border: calc(var(--hs) * .03) solid #fff; }
 .rps-clash > .rps-shards { opacity: 1; left: 0; top: 0; }

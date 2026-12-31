@@ -1196,7 +1196,7 @@ export class Game {
 
   // Returns true when the action ends the turn.
   // The game log says what moved: every action that moves cards between hand, deck and discard pile gets one line
-  // naming them ("Gary: played Ultra Ball, discarded A and B, took C"). It reads the cards' places before and after,
+  // naming them ("PoryZero: played Ultra Ball, discarded A and B, took C"). It reads the cards' places before and after,
   // so it works for every card. (Copied games for the search player have no log: they skip all of it.)
   cardPlaces() {
     const m = new Map();

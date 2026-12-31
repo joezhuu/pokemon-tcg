@@ -989,7 +989,7 @@ button.danger { background: #e05555; border-color: #b83b3b; color: #fff; }
 #stadium b { font-size: 12.5px; cursor: help; }
 .choice-grid.words { gap: 8px; }
 
-/* ---------- Gary's Trainer cards: shown at centre stage ---------- */
+/* ---------- PoryZero's Trainer cards: shown at centre stage ---------- */
 .trainer-stage { position: fixed; inset: 0; z-index: 38; display: grid; place-items: center; cursor: pointer;
   background: radial-gradient(ellipse at 50% 50%, rgba(20,40,90,.66), rgba(3,7,20,.9) 70%); }
 .ts-row { display: flex; align-items: center; gap: 28px; padding: 16px; max-width: min(820px, 100% - 32px); }
@@ -1105,7 +1105,7 @@ body:has(.setup-ov) #preview > img { display: none; }
   header nav button { padding-left: 9px; padding-right: 9px; }
   .brand .logo { height: 32px; }
   .brand .title { font-size: 18px; }
-  /* The header is two rows here, so Gary's hand no longer rises into it (it would cover the buttons). */
+  /* The header is two rows here, so PoryZero's hand no longer rises into it (it would cover the buttons). */
   #opp-hand { margin-top: calc(var(--ohand-w) * 1.396 * .48); }
 }
 
@@ -1194,7 +1194,7 @@ button.textlink:focus-visible { outline: 2px solid var(--yellow); outline-offset
 .rules-chip { background: none !important; border: 0 !important; padding: 0 !important; margin-left: 8px; color: rgba(255,255,255,.55) !important;
   font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; box-shadow: none !important; }
 
-/* ---- Your move: a quiet list; Gary's rating is a number and a hairline meter ---- */
+/* ---- Your move: a quiet list; PoryZero's rating is a number and a hairline meter ---- */
 #tips { list-style: none; padding: 0; margin: 0 0 10px; font-size: 12.5px; line-height: 1.4; color: var(--muted); }
 #tips li { margin: 0 0 3px; }
 #tips li:first-child { color: var(--ink); font-weight: 600; }
@@ -1250,7 +1250,7 @@ body.arena-on #modal .dialog.sheet { box-shadow: 0 -10px 40px rgba(0,0,0,.6); pa
 body.arena-on #modal .dialog.sheet h2 { font-size: 22px; }
 body.arena-on #modal .dialog.sheet .pick-card img { width: 100px; }
 
-/* Start bar: the matchup is the bar; Gary's name is the deck picker. */
+/* Start bar: the matchup is the bar; PoryZero's name is the deck picker. */
 .matchup .side { display: flex; flex-direction: column; min-width: 0; }
 .matchup .side.opp select { appearance: none; -webkit-appearance: none; field-sizing: content; max-width: 300px; padding: 0 26px 0 0; border: 0; border-radius: 4px;
   background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1.5 1.5l5.5 5.5 5.5-5.5' fill='none' stroke='%23ffcb05' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 4px center;
@@ -1315,7 +1315,7 @@ body.arena-on #modal .dialog.sheet .choice-grid.small .pick-card img { width: 76
 .start-lang button:focus-visible { outline: 2px solid var(--yellow); outline-offset: -2px; }
 @media (max-width: 640px) { .start-lang { top: 10px; right: 10px; } .start-lang button { padding: 5px 10px; font-size: 13px; } }
 
-/* The coach's line is signed by the Professor (Gary is only the opponent). */
+/* The coach's line is signed by the Professor (PoryZero is only the opponent). */
 #coach-msg .coach-who { margin-right: 4px; font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 
 /* ---------- The macOS app: no title bar. The traffic lights sit over the header's left end, and the window is
@@ -1335,7 +1335,7 @@ html:lang(ja) { font-family: Nunito, "Hiragino Sans", "Hiragino Kaku Gothic ProN
 html:lang(ja) h1, html:lang(ja) h2, html:lang(ja) h3, html:lang(ja) .title, html:lang(ja) .over-title { font-family: "Baloo 2", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif; font-weight: 800; }
 .lang button { min-width: 36px; }
 
-/* ---------- Settings: a dark sheet like the game's stages. Three words pick Gary's engine (underlined in yellow),
+/* ---------- Settings: a dark sheet like the game's stages. Three words pick PoryZero's engine (underlined in yellow),
    only that engine's details show below, and the rest are plain rows with switches; hairlines instead of boxes. ---------- */
 #settings .dialog.settings { max-width: 640px; padding: 22px 28px 14px; background: rgba(9, 18, 44, .97); color: #fff;
   border: 1px solid rgba(255,255,255,.08); border-radius: 18px; box-shadow: 0 24px 60px rgba(0,0,0,.6);
@@ -1645,7 +1645,7 @@ body #modal .dialog.sheet.big { width: 96vw !important; max-width: none !importa
 .table-card { transition: left .25s ease, top .25s ease, transform .25s ease; }
 .table-card.tilted { transform: rotate(14deg); }
 
-/* Stadium on its owner's side of the middle lane: yours just below it, Gary's just above it. */
+/* Stadium on its owner's side of the middle lane: yours just below it, PoryZero's just above it. */
 #midbar #stadium { top: calc(100% + 6px); transform: none; }
 #midbar #stadium.opp-side { top: auto; bottom: calc(100% + 6px); }
 /* The info panel is always the top layer: above the board, windows, chips and stages. */
@@ -1689,7 +1689,7 @@ html.in-app body > header { padding-left: 92px; }
 #btn-log[aria-pressed="true"] { background: var(--yellow); color: var(--navy); }
 #hand-count { right: 150px; }
 
-/* No middle lane: Your chances, turn info and Gary's status sit at the top of the Your move panel. */
+/* No middle lane: Your chances, turn info and PoryZero's status sit at the top of the Your move panel. */
 #midbar { min-height: 0 !important; height: 0; padding: 0 !important; margin: 0; background: none !important; border: 0; }
 #turn-box { flex: none; display: flex; flex-direction: column; gap: 4px; padding: 6px 10px; margin: 0 0 8px; border-radius: 10px; background: var(--navy); color: #fff; }
 #turn-box #win-meter { font-size: 13px; font-weight: 700; }
@@ -1715,7 +1715,7 @@ html.in-app body > header { padding-left: 92px; }
 #hand-count { right: 10px; }
 #board { row-gap: 0 !important; }
 #board > #opp-hand { margin-bottom: 4px; }
-/* Gary's Deck and Discard mirror yours: Discard on top, Deck below. */
+/* PoryZero's Deck and Discard mirror yours: Discard on top, Deck below. */
 #opp-piles { flex-direction: column-reverse !important; }
 
 /* Game log as a floating card over the board (no side tab); Analysis button bottom left toggles the Your move panel. */
@@ -2053,7 +2053,7 @@ body.log-open .undo-split { visibility: hidden; }
 #preview .pv-nav .pv-r { right: 4px; }
 #preview .pv-nav .pv-n { position: absolute; left: 6px; right: 6px; bottom: 6px; text-align: center; font-size: 12px; font-weight: 700; color: #fff; background: rgba(9, 18, 44, .78); border-radius: 99px; padding: 2px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* Comment button (games vs Gary): bottom left, level with Game log. Opens a note box for the current turn. */
+/* Comment button (games vs PoryZero): bottom left, level with Game log. Opens a note box for the current turn. */
 .ic-message-square { --i: url(vendor/lucide/book-open.svg); }
 #btn-comment { position: absolute; left: 12px; bottom: 10px; z-index: 8; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 10px; padding: 8px 14px; font: inherit; font-size: 14px; font-weight: 800; color: #fff; background: rgba(8, 14, 34, .88); box-shadow: 0 4px 12px rgba(0,0,0,.45); cursor: pointer; }
 #btn-comment[hidden] { display: none; }
@@ -2191,7 +2191,7 @@ body.log-open .undo-split { visibility: hidden; }
 #mon-zoom .mz-free { font-style: normal; font-size: .8em; background: #1e5bd8; color: #fff; border-radius: 6px; padding: 1px 6px; margin-left: 6px; }
 
 /* Deck draw: cards wait face up in the middle of the board before going to the hand. */
-/* Energy drag stage (move or discard Energy on your Pokémon in play): a box at the top of the board, over Gary's Bench. */
+/* Energy drag stage (move or discard Energy on your Pokémon in play): a box at the top of the board, over PoryZero's Bench. */
 #es-float { position: fixed; z-index: 70; width: min(460px, 92vw); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 12px;
   background: rgba(8, 14, 34, .95); color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.5), 0 0 0 2px rgba(59, 130, 246, .7); }
 #es-float .tp-title { font-weight: 800; font-size: 16px; color: #fff; }

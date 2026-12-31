@@ -3,12 +3,12 @@
 /* =====================================================================
    Rock-Paper-Scissors stage — "Shōnen battle manga" direction.
    Public API:
-     hand(kind, side)                           – SVG string, kind rock|paper|scissors, side you|gary
+     hand(kind, side)                           – SVG string, kind rock|paper|scissors, side you|poryzero
      chooseThrow(stageEl, text[, {autoPick}])   – resolves 'rock'|'paper'|'scissors'
-     showdown(stageEl, {you, gary, result, text[, autoCloseMs]})
+     showdown(stageEl, {you, poryzero, result, text[, autoCloseMs]})
                                                 – resolves result ('tie' right after the tie beat,
                                                   'win'/'lose' when Continue is pressed or autoCloseMs elapses)
-     rpsJudge(you, gary) / rpsReset(stageEl) / rpsClose(stageEl)
+     rpsJudge(you, poryzero) / rpsReset(stageEl) / rpsClose(stageEl)
    ===================================================================== */
 
 /* katakana accents (decorative, aria-hidden) */
@@ -23,9 +23,9 @@ const RPS_BEATS = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
 const RPS_CANCEL = { rpsCancel: true };
 const RPS_EASE = { back: 'cubic-bezier(.34,1.56,.64,1)', out: 'cubic-bezier(.2,.8,.3,1)', in: 'cubic-bezier(.6,0,.9,.4)' };
 
-function rpsJudge(you, gary) {
-  if (you === gary) return 'tie';
-  return RPS_BEATS[you] === gary ? 'win' : 'lose';
+function rpsJudge(you, poryzero) {
+  if (you === poryzero) return 'tie';
+  return RPS_BEATS[you] === poryzero ? 'win' : 'lose';
 }
 
 /* ============================ HAND ART ============================ */
@@ -33,7 +33,7 @@ const RPS_INK = '#12142a';
 const RPS_SKIN = { base: '#ffd8b8', shade: '#f0a284', hi: '#fff6ee', crease: '#c46f52', nail: '#ffeae0' };
 const RPS_SIDES = {
   you:  { sleeve: '#2a75bb', sleeveSh: '#174a82', cuff: '#f4f7ff', cuffSh: '#c3cde6', stripe: '#2a75bb' },
-  gary: { sleeve: '#d33b3b', sleeveSh: '#8f2121', cuff: '#f4f7ff', cuffSh: '#c3cde6', stripe: '#d33b3b' }
+  poryzero: { sleeve: '#d33b3b', sleeveSh: '#8f2121', cuff: '#f4f7ff', cuffSh: '#c3cde6', stripe: '#d33b3b' }
 };
 let rpsUid = 0;
 
@@ -121,7 +121,7 @@ function rpsTag(p, extra) {
    ink stroke, then fill-only on top, so overlapping fingers merge into one bold outline.
    Each part gets a flat base + one cel-shadow tone (clip + offset), then ink detail lines + highlights.
    Points UP with the sleeve below (sleeve runs far past the box: show it with overflow:visible).
-   Gary's hand is the same drawing mirrored, with a red sleeve. */
+   PoryZero's hand is the same drawing mirrored, with a red sleeve. */
 function hand(kind, side) {
   const pose = (RPS_POSES[kind] || RPS_POSES.rock)();
   const c = RPS_SIDES[side] || RPS_SIDES.you;
@@ -152,8 +152,8 @@ function hand(kind, side) {
   body += '<rect x="39" y="196" width="122" height="9" fill="' + c.stripe + '"/>';
   body += rpsTag(cuff, { fill: 'none', stroke: RPS_INK, 'stroke-width': 4.5 });
   body += '<path d="M48 190 L80 190" stroke="#fff" stroke-width="4" stroke-linecap="round"/>';
-  const flip = side === 'gary' ? ' transform="translate(200 0) scale(-1 1)"' : '';
-  return '<svg class="rps-hand rps-hand-' + kind + ' rps-hand-' + (side === 'gary' ? 'gary' : 'you') + '" viewBox="0 0 200 260" aria-hidden="true" focusable="false">' +
+  const flip = side === 'poryzero' ? ' transform="translate(200 0) scale(-1 1)"' : '';
+  return '<svg class="rps-hand rps-hand-' + kind + ' rps-hand-' + (side === 'poryzero' ? 'poryzero' : 'you') + '" viewBox="0 0 200 260" aria-hidden="true" focusable="false">' +
     '<defs>' + defs + '</defs><g' + flip + '>' + outline + body + '</g></svg>';
 }
 
@@ -484,7 +484,7 @@ function rpsFighterHTML(side, kind, seed) {
 const RPS_WORD_POS = [{ x: 27, y: 27, r: -9, k: 1 }, { x: 73, y: 25, r: 8, k: 1.16 }, { x: 50, y: 21, r: -4, k: 1.38 }];
 const RPS_WORD_KANA_FILL = ['#ff6161', '#6fb2ff', '#ffcb05'];
 
-function rpsArenaHTML(you, gary, T) {
+function rpsArenaHTML(you, poryzero, T) {
   const rnd = rpsRand(7);
   let shards = '';
   for (let i = 0; i < 14; i++) shards += '<i></i>';
@@ -500,8 +500,8 @@ function rpsArenaHTML(you, gary, T) {
       '</div></div>';
   }).join('');
   return '<div class="rps-arena">' +
-    '<div class="rps-clash-back"><div class="rps-beam rps-beam-you"></div><div class="rps-beam rps-beam-gary"></div></div>' +
-    rpsFighterHTML('you', you, 101) + rpsFighterHTML('gary', gary, 202) +
+    '<div class="rps-clash-back"><div class="rps-beam rps-beam-you"></div><div class="rps-beam rps-beam-poryzero"></div></div>' +
+    rpsFighterHTML('you', you, 101) + rpsFighterHTML('poryzero', poryzero, 202) +
     '<div class="rps-clash"><div class="rps-ring"></div>' + spark + '<div class="rps-shards">' + shards + '</div>' +
       '<div class="rps-don">' + rpsInk(RPS_KANA.impact, 'rps-kana') + '</div></div>' +
     '<div class="rps-words">' + words + '</div>' +
@@ -514,7 +514,7 @@ function rpsHudHTML(result, T) {
     '<polygon class="o" points="' + rpsStarPts(22, 296, 228, rnd, 1, .4, .12) + '"/>' +
     '<polygon class="i" points="' + rpsStarPts(22, 250, 205, rnd, 1, .37, .08) + '"/></svg>';
   return '<div class="rps-plate rps-plate-you" aria-hidden="true"><div class="rps-plate-in"><span>' + rpsEsc(T.you) + '</span></div></div>' +
-    '<div class="rps-plate rps-plate-gary" aria-hidden="true"><div class="rps-plate-in"><span>' + rpsEsc(T.gary) + '</span></div></div>' +
+    '<div class="rps-plate rps-plate-poryzero" aria-hidden="true"><div class="rps-plate-in"><span>' + rpsEsc(T.poryzero) + '</span></div></div>' +
     '<div class="rps-banner rps-' + result + '" aria-hidden="true">' +
       '<div class="rps-banner-in">' + burst +
         rpsInk(RPS_KANA.result[result], 'rps-kana rps-banner-kana') +
@@ -537,8 +537,8 @@ function rpsFighterRefs(root) {
 
 async function showdown(stageEl, opts) {
   const you = RPS_KINDS.indexOf(opts.you) >= 0 ? opts.you : 'rock';
-  const gary = RPS_KINDS.indexOf(opts.gary) >= 0 ? opts.gary : 'rock';
-  const result = opts.result || rpsJudge(you, gary);
+  const poryzero = RPS_KINDS.indexOf(opts.poryzero) >= 0 ? opts.poryzero : 'rock';
+  const result = opts.result || rpsJudge(you, poryzero);
   const T = opts.text;
   const S = rpsSkeleton(stageEl);
   const tok = stageEl._rpsTok;
@@ -550,13 +550,13 @@ async function showdown(stageEl, opts) {
   rpsModal(stageEl, true);
   stageEl.setAttribute('aria-label', T.dialog);
   S.fxl.innerHTML = ''; S.live.textContent = '';
-  S.view.innerHTML = rpsArenaHTML(you, gary, T);
+  S.view.innerHTML = rpsArenaHTML(you, poryzero, T);
   S.hud.innerHTML = rpsHudHTML(result, T);
   const A = S.view.firstElementChild;
-  const F = { you: rpsFighterRefs(A.querySelector('.rps-you')), gary: rpsFighterRefs(A.querySelector('.rps-gary')) };
-  const SIGN = { you: 1, gary: -1 };               // +1 = "toward the centre" for that side
-  const winner = result === 'win' ? 'you' : result === 'lose' ? 'gary' : null;
-  const loser = winner === 'you' ? 'gary' : winner === 'gary' ? 'you' : null;
+  const F = { you: rpsFighterRefs(A.querySelector('.rps-you')), poryzero: rpsFighterRefs(A.querySelector('.rps-poryzero')) };
+  const SIGN = { you: 1, poryzero: -1 };               // +1 = "toward the centre" for that side
+  const winner = result === 'win' ? 'you' : result === 'lose' ? 'poryzero' : null;
+  const loser = winner === 'you' ? 'poryzero' : winner === 'poryzero' ? 'you' : null;
   if (winner) F[winner].root.style.zIndex = 2;
   const wordsIn = Array.prototype.slice.call(A.querySelectorAll('.rps-word-in'));
   const plates = Array.prototype.slice.call(S.hud.querySelectorAll('.rps-plate'));
@@ -573,8 +573,8 @@ async function showdown(stageEl, opts) {
     return 'translate(' + (d * k * sa * 100).toFixed(2) + '%, ' + ((-d * ca * 100 + (dy || 0)) / 1.3).toFixed(2) + '%)';
   };
   const CH = .1;                                    // fists lean in during the chant
-  const announce = T[result] + ' ' + T.youLabel + ': ' + T.names[you] + ', Gary: ' + T.names[gary] + '. ' + T[result + 'Sub'];
-  const sides = ['you', 'gary'];
+  const announce = T[result] + ' ' + T.youLabel + ': ' + T.names[you] + ', PoryZero: ' + T.names[poryzero] + '. ' + T[result + 'Sub'];
+  const sides = ['you', 'poryzero'];
   const t0 = performance.now();
   const until = function (t) { return rpsWait(Math.max(0, t - (performance.now() - t0))); };
   let ctaAt, endAt;

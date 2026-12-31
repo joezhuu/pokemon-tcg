@@ -2,7 +2,7 @@
 // macOS app it is the Rust side (src-tauri), reached through Tauri's invoke. Both answer the same paths:
 //   GET /api/engine · POST /api/engine · POST /api/engine/stop · POST /api/decide
 // The hosted web version (scripts/build-web.mjs marks its page with <meta name="tcg-build" content="web">) has no
-// backend at all: Gary and the Professor play with the CPU engine or PoryZero (both run in the page), and the decision models come with the macOS app.
+// backend at all: PoryZero and the Professor play with the CPU engine or PoryZero (both run in the page), and the decision models come with the macOS app.
 export const inApp = typeof window !== 'undefined' && !!window.__TAURI__?.core;
 export const webOnly = !inApp && typeof document !== 'undefined' && document.querySelector('meta[name="tcg-build"]')?.content === 'web';
 

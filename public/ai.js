@@ -1,4 +1,4 @@
-// Every decision the AI opponent (Gary) makes goes through here. The browser calls the local /api/decide proxy
+// Every decision the AI opponent (PoryZero) makes goes through here. The browser calls the local /api/decide proxy
 // (the Node server, or the Rust side in the macOS app), which forwards to the decision model. Prompts are in English.
 import { canPay, STAGES } from './engine.js';
 import { PRIZES } from './cards.js';

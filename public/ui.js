@@ -679,7 +679,7 @@ async function onEvolve({ p, mon, from, to }) {
 }
 
 // ---------------- Playing cards from the hand ----------------
-// Benching: the card flies from the hand into its new Bench slot (Gary's turns face up on the way).
+// Benching: the card flies from the hand into its new Bench slot (PoryZero's turns face up on the way).
 function onBench({ p, card }) {
   if (!animOn()) return;
   const from = p === 0 ? document.querySelector(`#hand [data-uids~="${card.uid}"]`) : document.querySelector('#opp-hand .ocard:last-child img');
@@ -767,7 +767,7 @@ async function onTrainerDone({ p, card }) {
 }
 function clearTable() { tableCard?.el.remove(); tableCard = null; inPlay.clear(); }
 
-// Gary's Trainer cards: the card flips face up at centre stage with what it does, then goes to the discard pile.
+// PoryZero's Trainer cards: the card flips face up at centre stage with what it does, then goes to the discard pile.
 async function onTrainer({ p, card, label }) {
   if (p === 0) return playOnTable(card);
   if (p !== 1 || !animOn() || !$('#opt-oppcard').checked) return;
@@ -804,7 +804,7 @@ async function onTrainer({ p, card, label }) {
 }
 
 // ---------------- Attaching cards ----------------
-// Card animations still playing; Gary waits for them before his next move so a re-render can't cut them off.
+// Card animations still playing; PoryZero waits for them before its next move so a re-render can't cut them off.
 const pendingAnims = new Set();
 const track = (promise) => { pendingAnims.add(promise); promise.finally(() => pendingAnims.delete(promise)); return promise; };
 
@@ -820,7 +820,7 @@ async function onAttach({ p, mon, card }) {
   arrivingCards.add(card.uid);
   if (p === 0 && handCard) handCard.style.visibility = 'hidden';
   // Phase 1: fly to just past the Pokémon on the side where the tucked strip shows (below on your side,
-  // above on Gary's), so the flying card never covers the Pokémon.
+  // above on PoryZero's), so the flying card never covers the Pokémon.
   const dir = p === 0 ? 1 : -1;
   const approach = 0; // nothing tucked under the Pokémon now: the card lands on it
   const tucked = () => document.querySelector(`[data-cuid="${card.uid}"]`);
@@ -874,7 +874,7 @@ function engineStatusText(e = engine) {
 
 function applyEngine(e) {
   engine = e;
-  // Gary uses the model only once it is ready; until then the CPU engine plays.
+  // PoryZero uses the model only once it is ready; until then the CPU engine plays.
   // PoryZero (the search player) runs in the browser and is picked in makeAIController. The local models are off for now.
   const usable = false;
   aiConfig.engine = usable ? 'model' : 'cpu';
@@ -1399,13 +1399,13 @@ function pilesHtml(p) {
 let seenHand = new Set();          // your hand card uids at the last render
 let seenPrizes = [new Set(), new Set()];
 let seenOppHand = 0;
-let seenOppHandUids = new Set();   // Gary's hand card uids at the last render
+let seenOppHandUids = new Set();   // PoryZero's hand card uids at the last render
 let animateDraws = false;          // off while restoring a saved game
 const discardFlying = new Set();   // uids flying from a hand to the discard pile, not shown on the pile yet
 const ownFlight = new Set();       // Trainer cards whose own animation takes them to the discard pile
 let discardChain = Promise.resolve(); // settles when every hand-to-discard flight has landed
 
-// Cards discarded from a hand (Ultra Ball's cost, Professor's Research, Gary's discards) fly from the hand
+// Cards discarded from a hand (Ultra Ball's cost, Professor's Research, PoryZero's discards) fly from the hand
 // to the discard pile. Read before the hand is redrawn, while the old hand cards are still on screen.
 function handDiscards() {
   const out = [];
@@ -1585,7 +1585,7 @@ function layoutBox(el) {
 // A card flies from `from` to `to` (an element, or a function returning the current target element).
 // The flight is driven frame by frame and re-reads the target's position every frame, so if the hand
 // re-arranges while the card is in the air (another card played, a card added), it still lands exactly
-// on its card. Your cards flip face up on the way; Gary's stay face down.
+// on its card. Your cards flip face up on the way; PoryZero's stay face down.
 function fly(from, to, { front = null, delay = 0, rot = 0, offsetY = 0, faceUp = false, spin = 0, toBack = false } = {}) {
   const getTarget = typeof to === 'function' ? to : () => to;
   let tEl = getTarget();
@@ -1635,7 +1635,7 @@ function fly(from, to, { front = null, delay = 0, rot = 0, offsetY = 0, faceUp =
 
 // Where a card currently is on screen: in your hand, or on the board (top of a Pokémon or tucked under one).
 const cardEl = (uid) => document.querySelector(`#hand [data-uids~="${uid}"]`) || document.querySelector(`[data-cuid="${uid}"]`);
-// Gary's cards still flying into his hand (by position in the fan, 1-based), hidden until they land.
+// PoryZero's cards still flying into its hand (by position in the fan, 1-based), hidden until they land.
 const oppArriving = new Set();
 
 function reveal(uid) {
@@ -1726,7 +1726,7 @@ function flyNewCards(you, opp, newCards) {
       oppArriving.add(k);
       document.querySelector(`#opp-hand .ocard:nth-child(${k})`)?.classList.add('arriving');
       const target = () => document.querySelector(`#opp-hand .ocard:nth-child(${k}) img`) || $('#opp-hand .ocard:last-child img');
-      // Fly to just below Gary's hand, then the real card slides up into the fan, behind the board's top edge.
+      // Fly to just below PoryZero's hand, then the real card slides up into the fan, behind the board's top edge.
       const slide = (target()?.offsetHeight || 60) * 0.7;
       toHand[toHand.length] = track(fly(prizeTaken ? $('#opp-prizes img') || $('#opp-prizes') : $('#opp-piles .deck img.top') || $('#opp-piles [data-pile="deck"]'),
         target, { delay: i * 120, offsetY: slide, spin: prizeTaken ? -360 : 0 }).then(() => {
@@ -1831,7 +1831,7 @@ function render() {
   const st = game.stadium?.card;
   if (st) inspectables.set('s' + st.uid, st);
   $('#stadium').hidden = !st;
-  // On the side of the player who played it: below the middle lane for you, above it for Gary.
+  // On the side of the player who played it: below the middle lane for you, above it for PoryZero.
   $('#stadium').classList.toggle('opp-side', game.stadium?.owner === 1);
   $('#stadium').innerHTML = st ? `<img src="${st.imgLarge || st.img}" alt="${esc(st.name)}" data-inspect="s${st.uid}">` : ''; // full card, Active size
 }
@@ -2261,7 +2261,7 @@ function placePreview(anchor) {
   pv.style.top = `${Math.max(8, Math.min(innerHeight - h - 8, top))}px`;
 }
 
-// Click a discard pile to browse every card in it (yours or Gary's).
+// Click a discard pile to browse every card in it (yours or PoryZero's).
 document.addEventListener('click', (e) => {
   const pile = e.target.closest('.pile[data-pile="discard"]');
   if (!pile || !game || !$('#modal').hidden) return;
@@ -2938,7 +2938,7 @@ function coachMsg(key, params = {}, cls = '') {
 }
 function renderCoach() {
   const ic = { good: 'circle-check', meh: 'thumbs-up', bad: 'lightbulb' }[coachState.cls];
-  // The Professor (your coach) speaks here; Gary is only the opponent.
+  // The Professor (your coach) speaks here; PoryZero is only the opponent.
   $('#coach-msg').innerHTML = `<b class="coach-who">${esc(t('ui.coachName'))}</b> ` + (ic ? icon(ic) : '') + esc(t(coachState.key, coachState.params));
   $('#coach-msg').className = coachState.cls;
 }
@@ -3252,7 +3252,7 @@ function chooseOnTable(prompt, { targets, max = 1, noneOk = false, words = [], i
   });
 }
 // Energy on your Pokémon in play, moved or discarded by dragging (Rapid Vernier, Solar Transfer, Bellowing Thunder).
-// A box at the top of the board, over Gary's Bench, says what to do and has Confirm. Press on an Energy symbol under
+// A box at the top of the board, over PoryZero's Bench, says what to do and has Confirm. Press on an Energy symbol under
 // one of your Pokémon: it turns into its Energy card under the pointer. Let go on a Pokémon it may go to (every other
 // card is dimmed while you drag) and it moves there; let go anywhere else and it goes back where it started.
 // Discard: the box has one slot per Energy you may discard. Drop Energy in a slot (or just click its symbol: it goes
@@ -3282,7 +3282,7 @@ function energyStage(prompt) {
       ${slots.length ? `<div class="es-slots">${slots.map((_, i) => `<div class="es-slot" data-slot="${i}"></div>`).join('')}</div>` : ''}
       <div class="tp-btns"><span class="tp-count"></span><button class="primary" data-es-ok>${esc(t('ui.confirm'))}</button></div>`;
     document.body.append(box);
-    // At the top of the board, over Gary's Bench, so your own Pokémon stay in view.
+    // At the top of the board, over PoryZero's Bench, so your own Pokémon stay in view.
     const place = () => {
       const b = document.querySelector('#opp-bench')?.getBoundingClientRect();
       const w = box.offsetWidth;
@@ -4222,12 +4222,12 @@ function rpsEl() {
 function rpsText(by) {
   const mine = by === view; // you played Dan
   return {
-    dialog: t('rps.dialog'), title: t('rps.title'), sub: t(mine ? 'rps.subYou' : 'rps.subGary'), hint: t('rps.hint'),
+    dialog: t('rps.dialog'), title: t('rps.title'), sub: t(mine ? 'rps.subYou' : 'rps.subPoryZero'), hint: t('rps.hint'),
     names: { rock: t('opt.rock'), paper: t('opt.paper'), scissors: t('opt.scissors') },
     chant: [t('rps.chant1'), t('rps.chant2'), t('rps.chant3')],
-    you: t('rps.you'), gary: t('rps.gary'), youLabel: t('rps.youLabel'),
-    win: t('rps.win'), winSub: t(mine ? 'rps.winSubYou' : 'rps.winSubGary'),
-    lose: t('rps.lose'), loseSub: t(mine ? 'rps.loseSubYou' : 'rps.loseSubGary'),
+    you: t('rps.you'), poryzero: t('rps.poryzero'), youLabel: t('rps.youLabel'),
+    win: t('rps.win'), winSub: t(mine ? 'rps.winSubYou' : 'rps.winSubPoryZero'),
+    lose: t('rps.lose'), loseSub: t(mine ? 'rps.loseSubYou' : 'rps.loseSubPoryZero'),
     tie: t('rps.tie'), tieSub: t('rps.tieSub'), cont: t('ui.continue'),
   };
 }
@@ -4249,7 +4249,7 @@ async function showRps(ctx) {
   const mine = ctx.p === 0;
   const result = mine ? ctx.result : { win: 'lose', lose: 'win', tie: 'tie' }[ctx.result];
   try {
-    const r = await showdown(el, { you: mine ? ctx.a : ctx.b, gary: mine ? ctx.b : ctx.a, result, text: rpsText(ctx.p), autoCloseMs: 3200 });
+    const r = await showdown(el, { you: mine ? ctx.a : ctx.b, poryzero: mine ? ctx.b : ctx.a, result, text: rpsText(ctx.p), autoCloseMs: 3200 });
     // A decided round, or the 10th tie in a row (the engine stops there with no winner), closes the stage.
     rpsAgain = !ctx.last;
     if (ctx.last) await rpsClose(el);
@@ -4482,7 +4482,7 @@ function gameHooks(myGame) {
     onCheckpoint: (g) => myGame === gameId && !room && saveGame(g),
     onGameOver: (g) => {
       if (myGame !== gameId) return;
-      clearSave(); fbFlush(g.winner === 'draw' ? 'draw' : (g.winner.idx === view ? 'you' : 'gary')); gameOver(g);
+      clearSave(); fbFlush(g.winner === 'draw' ? 'draw' : (g.winner.idx === view ? 'you' : 'poryzero')); gameOver(g);
       if (room?.role === 'host') roomSend({ t: 'over', snap: g.serialize(), winner: g.winner === 'draw' ? 'draw' : g.winner.idx, reason: g.winReason });
     },
   };
@@ -4492,7 +4492,7 @@ async function startGame(deckKey, { self = false, opp = null } = {}) {
   hotseat = self;
   fbFlush('quit');
   const myGame = ++gameId; view = 0; dropParked(); clearTable();
-  // Gary plays a deck from the same format tab (Standard picks only Standard decks).
+  // PoryZero plays a deck from the same format tab (Standard picks only Standard decks).
   const fmtNow = inFormat(deckKey, deckFormat) ? deckFormat : formatOf(deckKey);
   const others = Object.keys(DECKS).filter((k) => k !== deckKey && inFormat(k, fmtNow));
   const oppDeck = opp || (oppChoice !== 'random' && oppChoice !== deckKey && inFormat(oppChoice, fmtNow) ? oppChoice : others[Math.floor(Math.random() * others.length)]);
@@ -4790,7 +4790,7 @@ function renderDeckChoices() {
 let deckLoading = false;
 function renderStartBar() {
   if (oppChoice !== 'random' && !DECKS[oppChoice]) { oppChoice = 'random'; if (oppMode === 'choose') oppMode = 'random'; }
-  // Gary's decks grouped like the deck chooser (same group names and order), so same-named decks are told apart.
+  // PoryZero's decks grouped like the deck chooser (same group names and order), so same-named decks are told apart.
   const eligible = Object.entries(DECKS).filter(([k]) => k !== selectedDeck && inFormat(k, deckFormat));
   const groups = groupsFor(deckFormat);
   const byGroup = groups.map((g) => [g, eligible.filter(([, d]) => d.group === g)]);
@@ -4801,7 +4801,7 @@ function renderStartBar() {
     .map(([g, l]) => `<optgroup label="${esc(g ? t('deckgroup.' + g) : t('ui.otherDecks'))}">${l.map(([k, d]) => option(k, d.name)).join('')}</optgroup>`).join('');
   const mine = selectedDeck ? DECKS[selectedDeck].name : t('ui.pickFirst');
   const theirs = oppChoice === 'random' ? t('ui.oppRandom') : DECKS[oppChoice]?.name || '';
-  // Gary's side of the matchup is the deck picker itself.
+  // PoryZero's side of the matchup is the deck picker itself.
   $('#match-you').innerHTML = `<small>${esc(t('pl.0'))}</small><b>${esc(mine)}</b>`;
   $('#match-you').classList.toggle('empty', !selectedDeck);
   $('#opt-opp').title = theirs;
@@ -4834,23 +4834,23 @@ function renderPlayPanel() {
   renderModes();
 }
 
-// Right side of the Play page: Online (host / join a room) or Local (vs Gary or yourself, with the opponent's deck).
+// Right side of the Play page: Online (host / join a room) or Local (vs PoryZero or yourself, with the opponent's deck).
 function renderModes() {
   document.querySelectorAll('.pp-where button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.where === playWhere)));
   document.querySelectorAll('.pp-pane').forEach((p) => { p.hidden = p.dataset.pane !== playWhere; });
   document.querySelectorAll('#pp-who button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === oppWho)));
   document.querySelectorAll('#pp-oppdeck button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === oppMode)));
-  const who = oppWho === 'me' ? 'The other side plays' : 'Gary plays';
+  const who = oppWho === 'me' ? 'The other side plays' : 'PoryZero plays';
   const note = $('#pp-oppnote');
   const mine = selectedDeck ? `<b>${esc(DECKS[selectedDeck].name)}</b>` : 'your deck';
-  if (oppMode === 'mirror') note.innerHTML = oppWho === 'me' ? `Both sides play ${mine}.` : `Gary plays ${mine} too.`;
+  if (oppMode === 'mirror') note.innerHTML = oppWho === 'me' ? `Both sides play ${mine}.` : `PoryZero plays ${mine} too.`;
   else if (oppMode === 'choose' && DECKS[oppChoice]) note.innerHTML = `${who} <b>${esc(DECKS[oppChoice].name)}</b>. <button class="pp-link pp-change" id="pp-change">Change</button>`;
   else note.textContent = `${who} a random Standard deck.`;
   const ch = $('#pp-change');
   if (ch) ch.onclick = () => openDeckPicker('opp');
 }
 let playWhere = 'local';   // 'online' | 'local'
-let oppWho = 'cpu';        // 'cpu' (Gary) | 'me' (you play both sides)
+let oppWho = 'cpu';        // 'cpu' (PoryZero) | 'me' (you play both sides)
 let oppMode = 'random';    // 'random' | 'choose' | 'mirror'
 let pickFor = 'mine';      // which deck the picker window sets
 try {
@@ -4865,7 +4865,7 @@ function saveLocalOpts() {
 }
 function openDeckPicker(forWhom) {
   pickFor = forWhom;
-  $('#picker-title').textContent = forWhom === 'opp' ? (oppWho === 'me' ? "Choose your opponent's deck" : "Choose Gary's deck") : 'Choose your deck';
+  $('#picker-title').textContent = forWhom === 'opp' ? (oppWho === 'me' ? "Choose your opponent's deck" : "Choose PoryZero's deck") : 'Choose your deck';
   renderDeckChoices();
   $('#deck-picker').hidden = false;
   $('#deck-picker .dialog').scrollTop = 0;
@@ -5480,7 +5480,7 @@ $('#rules-close').onclick = () => { $('#rules').hidden = true; };
 $('#rules').onclick = (e) => { if (e.target.id === 'rules') $('#rules').hidden = true; };
 applyStaticText();
 inspect(null);
-// Know which engine Gary uses before a saved game picks up again (until then he and the Professor use the CPU engine).
+// Know which engine PoryZero uses before a saved game picks up again (until then it and the Professor use the CPU engine).
 await Promise.race([refreshEngine(), new Promise((r) => setTimeout(r, 1500))]);
 await refreshMe();
 await loadUserDecks();
@@ -5525,8 +5525,8 @@ function showYourTurn() {
   setTimeout(() => el.remove(), 1400);
 }
 
-// ---------------- Comments on Gary's play (saved with the game log) ----------------
-// A note box, bottom left of the board. Notes are kept per turn; the box empties when Gary's turn starts. Each game is saved to feedback/ by the server.
+// ---------------- Comments on PoryZero's play (saved with the game log) ----------------
+// A note box, bottom left of the board. Notes are kept per turn; the box empties when PoryZero's turn starts. Each game is saved to feedback/ by the server.
 var fbEntries = [];   // [{ turn, text }]
 var fbCurrent = null; // the entry the box is editing
 var fbSaved = true;   // the current game has been written out
@@ -5548,7 +5548,7 @@ $('#comment-text').addEventListener('input', () => {
   if (!fbCurrent) { fbCurrent = { turn: game?.turn ?? 0, text: '' }; fbEntries.push(fbCurrent); }
   fbCurrent.text = text;
 });
-// Gary's turn starts: the box empties; what was written stays in fbEntries.
+// PoryZero's turn starts: the box empties; what was written stays in fbEntries.
 function fbNewTurn() { fbCurrent = null; $('#comment-text').value = ''; }
 function fbReset() { fbEntries = []; fbCurrent = null; fbSaved = false; $('#comment-text').value = ''; setComment(false); fbSync(); }
 function fbPayload(result) {

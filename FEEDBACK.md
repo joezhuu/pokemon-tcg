@@ -8,8 +8,8 @@ Repo: `C:\Users\joezh\Documents\Projects\pokemon-tcg`. `feedback/` is not in git
 
 ## The file
 
-- `decks`: `[{key, name}, ...]`. Player 0 is the owner, player 1 is the computer (Gary).
-- `result`: `you`, `gary`, `quit` or similar. `turns`: how many turns.
+- `decks`: `[{key, name}, ...]`. Player 0 is the owner, player 1 is the computer (PoryZero).
+- `result`: `you`, `poryzero`, `quit` or similar. `turns`: how many turns.
 - `comments`: `[{turn, text}]`. What the owner thinks was wrong (or good) about the computer's play on that turn.
 - `log`: the game log, in order. Use it to see what the computer did on each commented turn.
 

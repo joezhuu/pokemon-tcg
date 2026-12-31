@@ -28,7 +28,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/board.webp" alt="A game in progress: your Pokémon at the bottom, Gary's at the top, the move list with the Professor's ratings on the right" width="100%">
+  <img src="docs/screenshots/board.webp" alt="A game in progress: your Pokémon at the bottom, PoryZero's at the top, the move list with the Professor's ratings on the right" width="100%">
 </p>
 
 ## Install
@@ -63,7 +63,7 @@ npm start        # → http://localhost:8787
 ## Features
 
 - **Real decks, real rules.** 26 classic decks from 1999–2000 are played with the rules of that era. 83 modern decks, up to the newest Mega Evolution decks, are played with today's rules. Every card works as printed.
-- **Gary, your opponent.** Gary plays every move against you, with the decision engine you choose.
+- **PoryZero, your opponent.** PoryZero plays every move against you, with the decision engine you choose.
 - **The Professor, your coach.** The Professor rates your options while you play and marks the best one. After each move you get a comment, and the Professor tracks your chances of winning.
 - **Learn as you go.**
   - Hover over any card to see what it does in plain words.
@@ -79,8 +79,8 @@ npm start        # → http://localhost:8787
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/home.webp" alt="Home screen: pick Classic or Modern, a deck, and Gary's deck"><br><sub><b>Pick a deck.</b> Classic or Modern; the rules that change are listed under the tabs.</sub></td>
-    <td width="50%"><img src="docs/screenshots/card-help.webp" alt="Pointing at Gary's Abra: its HP and Energy right now, Weakness, Retreat cost and what its Psyshock attack does"><br><sub><b>Every card explained.</b> Point at any card for its HP, Weakness, Retreat and attacks in plain words.</sub></td>
+    <td width="50%"><img src="docs/screenshots/home.webp" alt="Home screen: pick Classic or Modern, a deck, and PoryZero's deck"><br><sub><b>Pick a deck.</b> Classic or Modern; the rules that change are listed under the tabs.</sub></td>
+    <td width="50%"><img src="docs/screenshots/card-help.webp" alt="Pointing at PoryZero's Abra: its HP and Energy right now, Weakness, Retreat cost and what its Psyshock attack does"><br><sub><b>Every card explained.</b> Point at any card for its HP, Weakness, Retreat and attacks in plain words.</sub></td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/attack.webp" alt="Attack arena: Charmander uses Scratch on Meowth"><br><sub><b>Attack arena.</b> Both Active Pokémon meet in the middle of the board.</sub></td>
@@ -88,13 +88,13 @@ npm start        # → http://localhost:8787
   </tr>
   <tr>
     <td><img src="docs/screenshots/board-ja.webp" alt="A modern game in Japanese with the Professor's suggestions"><br><sub><b>日本語 · Modern rules.</b> The Charizard ex League deck against an Inteleon VMAX.</sub></td>
-    <td><img src="docs/screenshots/settings.webp" alt="Settings: decision engine, local models, the Professor and display options"><br><sub><b>Settings.</b> Choose Gary's engine and download local models.</sub></td>
+    <td><img src="docs/screenshots/settings.webp" alt="Settings: decision engine, local models, the Professor and display options"><br><sub><b>Settings.</b> Choose PoryZero's engine and download local models.</sub></td>
   </tr>
 </table>
 
 ## Decision engines
 
-Gary and the Professor think with the engine you pick in **Settings** (the gear button, or the engine badge under the title).
+PoryZero and the Professor think with the engine you pick in **Settings** (the gear button, or the engine badge under the title).
 
 | Engine | What it is | Needs |
 | --- | --- | --- |
@@ -116,7 +116,7 @@ The first time you pick a Kev model, the game clones and installs Kev and shows 
 - The weights stay in the Hugging Face cache, so the web version and the app share them.
 - Laya runs through `uvx`.
 
-While a model is downloading or loading, Gary plays with the CPU engine.
+While a model is downloading or loading, PoryZero plays with the CPU engine.
 
 ## Decks and rules
 
@@ -190,7 +190,7 @@ One codebase, three targets: a change in `public/` reaches the dev server, the a
 | Path | What it does |
 | --- | --- |
 | `public/engine*.js` | Rules engine and card effects for each era |
-| `public/ai.js` | Gary's controller: the CPU engine, and the state and questions sent to a decision model |
+| `public/ai.js` | PoryZero's controller: the CPU engine, and the state and questions sent to a decision model |
 | `public/ui.js` | Board, hand, move list, coach, animations and Settings |
 | `public/rps.js` | The anime-style Rock-Paper-Scissors stage for Dan |
 | `public/i18n.js`, `public/i18n/*.js` | `t()` and every string in four languages, including the How to play pages |

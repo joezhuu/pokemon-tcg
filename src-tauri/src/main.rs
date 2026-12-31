@@ -4,7 +4,7 @@
 //   GET  /api/engine       the decision engine settings and the local model's status
 //   POST /api/engine       choose cpu / jev / local (and a model), or save the Jev key
 //   POST /api/engine/stop  stop the local model server
-//   POST /api/decide       one decision for Gary or the Professor, from Jev or the local model
+//   POST /api/decide       one decision for PoryZero or the Professor, from Jev or the local model
 // The Jev API key lives in the macOS Keychain. Without internet Jev is off; the CPU engine (in the page) and local
 // models (Kev or Laya, run with uv; their weights stay in the Hugging Face cache) keep working.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]

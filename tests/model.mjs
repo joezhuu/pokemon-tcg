@@ -1,4 +1,4 @@
-// Full games with a decision model as the opponent (Gary). Player 0 is the CPU engine (standing in for you,
+// Full games with a decision model as the opponent (PoryZero). Player 0 is the CPU engine (standing in for you,
 // with some random moves to reach unusual situations).
 // Model: Kev, the local model server (LOCAL_PORT, default 8009 — the one the game server starts), called directly so
 // the app's saved engine setting isn't touched. DECIDER=server uses the game server's /api/decide (the engine chosen in
