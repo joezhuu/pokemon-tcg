@@ -356,8 +356,10 @@ export class Game {
       Array.from({ length: max + 1 }, (_, n) => ({ id: String(n), label: { key: 'opt.n', params: { n } }, en: `${n}`, ai: ai(n) })), { params, en });
     return Math.max(0, Math.min(max, Number(id) || 0));
   }
-  shuffleHandIn(p) { p.deck.push(...p.hand); p.hand = []; shuffle(p.deck); }
-  searchDeck(p, card) { p.deck.splice(p.deck.indexOf(card), 1); shuffle(p.deck); return card; }
+  shuffleHandIn(p) { p.deck.push(...p.hand); p.hand = []; this.shuffleDeck(p); }
+  // Every deck shuffle counts up p.shuffles, so the UI can play the shuffle animation.
+  shuffleDeck(p) { shuffle(p.deck); p.shuffles = (p.shuffles || 0) + 1; }
+  searchDeck(p, card) { p.deck.splice(p.deck.indexOf(card), 1); this.shuffleDeck(p); return card; }
   // Take a Pokémon and everything attached out of play (to the deck, the hand or the discard pile).
   wildGrowthOn(m) { const q = this.ownerOf(m); return !!q && this.allMons(q).some((x) => x.card.powerKind === 'wildGrowth' && this.powerOn(x)); }
   removeFromPlay(p, m) {
@@ -465,7 +467,7 @@ export class Game {
         await this.hooks.onMulligan?.(p, mulligans[p.idx]);
         p.deck.push(...p.hand);
         p.hand = [];
-        shuffle(p.deck);
+        this.shuffleDeck(p);
       }
     }
     if (mulligans[0] || mulligans[1]) this.learn('mulligan');
@@ -554,7 +556,7 @@ export class Game {
       stadium: this.stadium && { card: card(this.stadium.card), owner: this.stadium.owner },
       players: this.players.map((p) => ({
         deckKey: p.deckKey, flags: p.flags, until: p.until, koTurn: p.koTurn, vstarUsed: p.vstarUsed, gxUsed: p.gxUsed, deck: p.deck.map(card), hand: p.hand.map(card), discard: p.discard.map(card), lost: (p.lost || []).map(card),
-        prizes: p.prizes.map(card), active: mon(p.active), bench: p.bench.map(mon),
+        prizes: p.prizes.map(card), active: mon(p.active), bench: p.bench.map(mon), shuffles: p.shuffles || 0,
       })),
     };
   }
@@ -575,7 +577,7 @@ export class Game {
     };
     data.players.forEach((d, i) => Object.assign(g.players[i], {
       flags: { ...d.flags, powers: d.flags.powers || {} }, until: d.until || {}, koTurn: d.koTurn ?? -9, vstarUsed: !!d.vstarUsed, gxUsed: !!d.gxUsed, deck: d.deck.map(card), hand: d.hand.map(card), discard: d.discard.map(card), lost: (d.lost || []).map(card),
-      prizes: d.prizes.map(card), active: mon(d.active), bench: d.bench.map(mon),
+      prizes: d.prizes.map(card), active: mon(d.active), bench: d.bench.map(mon), shuffles: d.shuffles || 0,
     }));
     g.stadium = data.stadium ? { card: card(data.stadium.card), owner: data.stadium.owner } : null;
     Object.assign(g, { turn: data.turn, phase: data.phase, current: g.players[data.current], first: g.players[data.first], learned: new Set(data.learned) });
@@ -1417,7 +1419,7 @@ export class Game {
           const tr = q.hand.filter((x) => x.kind === 'trainer');
           q.hand = q.hand.filter((x) => x.kind !== 'trainer');
           q.deck.push(...tr);
-          shuffle(q.deck);
+          this.shuffleDeck(q);
           this.plog(q, 'log.t.lassEach', { n: tr.length });
         }
         break;
@@ -1446,7 +1448,7 @@ export class Game {
         const got = p.deck.find((x) => String(x.uid) === id) || p.deck[0];
         p.deck.splice(p.deck.indexOf(got), 1);
         p.hand.push(got);
-        shuffle(p.deck);
+        this.shuffleDeck(p);
         L('search', { a: dropped[0], b: dropped[1], got: this.secret(p, C(got)) });
         break;
       }
@@ -1518,7 +1520,7 @@ export class Game {
         const get = await this.pickCard(p, 'search', p.deck.filter(isPoke), 'prompt.q.searchPokemon', { c: C(c) }, 'Choose a Pokémon card from your deck to take instead.', { ai: pokeAi });
         if (get) p.hand.push(p.deck.splice(p.deck.indexOf(get), 1)[0]);
         if (give) p.deck.push(this.takeFromHand(p, give));
-        shuffle(p.deck);
+        this.shuffleDeck(p);
         L('trade', { a: C(give), got: C(get) });
         break;
       }
@@ -1735,7 +1737,7 @@ export class Game {
       case 'fuchsia':
         if (await this.flip('trainer', { c: C(s) }, [{ key: 'coin.o.shuffleIn', params: { m: m.name } }, { key: 'coin.o.nothing', params: {} }])) {
           p.deck.push(...this.removeFromPlay(p, m));
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           this.plog(p, 'log.s.fuchsia', { m: m.name, c: C(s) });
           await this.refillActive();
         }
@@ -1948,7 +1950,7 @@ export class Game {
       const copied = last && last.turn === this.turn - 1 && !last.gx ? (last.atk ? [last.atk] : CARDS[last.id]?.attacks.filter((x) => x.name === last.name) || []) : [];
       // Haughty Order: the attacks of the PokAcmon among the top 10 cards of the opponent's deck (then those cards are shuffled back).
       const topMons = fx.copyOppDeckTop ? o.deck.slice(-fx.copyOppDeckTop).filter((x) => x.kind === 'pokemon') : [];
-      if (fx.copyOppDeckTop) { this.plog(o, 'log.t.sawHand', { list: o.deck.slice(-fx.copyOppDeckTop).map((x) => x.name).join(', '), c: atk.name }); shuffle(o.deck); }
+      if (fx.copyOppDeckTop) { this.plog(o, 'log.t.sawHand', { list: o.deck.slice(-fx.copyOppDeckTop).map((x) => x.name).join(', '), c: atk.name }); this.shuffleDeck(o); }
       const list = (fx.copyOppDeckTop ? topMons.flatMap((x) => x.attacks || []) : fx.copyLastAttack ? copied : fx.copyBenchTag ? p.bench.filter((x) => x.card.tags?.includes(fx.copyBenchTag)).flatMap((x) => this.attacksOf(x)) : fx.copyBenchPrefix ? p.bench.filter((x) => x.name.startsWith(fx.copyBenchPrefix)).flatMap((x) => this.attacksOf(x)) : this.attacksOf(o.active))
         .filter((x) => !x.fx.metronome && !x.fx.flipMetronome && !x.fx.copyBenchTag && !x.fx.copyBenchPrefix && !x.fx.copyLastAttack && !x.fx.gx);
       if (!list.length) return fail();
@@ -2294,7 +2296,7 @@ export class Game {
       const ok = fx.callFamily ? (x) => isBasic(x) && family.names.includes(x.name) : (x) => isBasic(x) && x.name.includes(family.who);
       const got = await this.pickCard(p, 'search', p.deck.filter(ok), 'prompt.q.callFamily', { c: atk.name }, 'Choose a Basic Pokémon from your deck to put onto your Bench.', { ai: (x) => x.hp, none: !!fx.callFriend });
       if (got) { p.bench.push(new Mon(this.searchDeck(p, got), this.turn)); this.plog(p, 'log.bench', { c: C(got) }); }
-      else shuffle(p.deck);
+      else this.shuffleDeck(p);
     }
     if (fx.searchAttach) {
       const en = p.deck.find((x) => x.kind === 'energy' && x.energyType === fx.searchAttach && !x.special);
@@ -2358,7 +2360,7 @@ export class Game {
     const shuffleIn = fx.shuffleSelf || (fx.flipShuffleSelf && (await this.flip('attack', { atk: '' }, [{ key: 'coin.o.shuffleIn', params: { m: a.name } }, { key: 'coin.o.nothing', params: {} }])));
     if (shuffleIn) {
       p.deck.push(...this.removeFromPlay(p, a));
-      shuffle(p.deck);
+      this.shuffleDeck(p);
       this.plog(p, 'log.shuffledIn', { m: a.name });
     } else if (fx.fadeOut && !(this.modern && this.noHandReturn(p))) { // Mentally Calm stops it
       const tools = a.tools.map((x) => x.card);

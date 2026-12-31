@@ -728,17 +728,12 @@ function placeTableCard(el) {
   const handImg = document.querySelector('#hand img');
   const ch = handImg?.offsetHeight || h; // offsetHeight: not scaled up by a hover
   el.style.height = `${ch}px`;
-  // Halfway between the right end of your Bench and your Deck/Discard, level with the middle of your side.
-  const bench = document.querySelector('#you-bench')?.getBoundingClientRect();
-  const piles = document.querySelector('#you-piles')?.getBoundingClientRect();
-  const top = img ? img.getBoundingClientRect().top : r.top;
-  const ar = (img || act).getBoundingClientRect();
-  // While a search is parked (Show board), the card sits tilted in the open space right of your Active Pokémon.
-  const tilt = el.classList.contains('tilted') && piles;
-  const cx = tilt ? (ar.right + piles.left) / 2 : bench && piles ? (bench.right + piles.left) / 2 : r.right + h;
-  const cy = tilt ? top + h * .38 : bench ? (top + bench.bottom) / 2 : top + h / 2;
-  el.style.left = `${cx - (ch * 63 / 88) / 2}px`;
-  el.style.top = `${cy - ch / 2}px`;
+  // One fixed spot for every played card: right of your Active, past the room an info panel
+  // (Retreat, Crispin: 24 px gap + 240 px wide) takes, level with the top of your Active.
+  const ar = (act.querySelector('.top-card') || img || act).getBoundingClientRect();
+  const cw = ch * 63 / 88;
+  el.style.left = `${Math.round(Math.min(innerWidth - cw - 8, ar.right + 24 + 240 + 16))}px`;
+  el.style.top = `${Math.round(ar.top)}px`;
   // An info panel on the board (Retreat, Crispin) must not cover it: then it sits right of the panel.
   const panel = document.getElementById('tp-float');
   if (panel) {
@@ -1524,6 +1519,21 @@ function flyToDeck(list) {
   drawChain = drawChain.then(() => landed);
   discardChain = Promise.all([discardChain, landed]);
 }
+// A deck search (Crispin, Ultra Ball, Cyrano...) ends with a shuffle: the engine counts each one in
+// p.shuffles, and the deck plays its riffle shuffle once. Cards flying back from a hand shuffle there already.
+let seenShuffles = null; // { id: gameId, counts: [player 0, player 1] }
+function shuffleOnSearch(toDeck) {
+  const now = game.players.map((p) => p.shuffles || 0);
+  const was = seenShuffles?.id === gameId ? seenShuffles.counts : null;
+  seenShuffles = { id: gameId, counts: now };
+  if (!was) return; // a game just opened: nothing new
+  game.players.forEach((p, i) => {
+    const side = p.idx === view ? 'you' : 'opp';
+    if (now[i] <= was[i] || toDeck.some((x) => x.side === side)) return;
+    if (document.getElementById(`${side}-piles`)?.classList.contains('shuffling')) return;
+    track(shuffleDeckAnim(side));
+  });
+}
 const arrivingCards = new Set();   // uids still flying into your hand
 
 // Overlap hand cards when they don't fit, instead of scrolling.
@@ -1790,6 +1800,7 @@ function render() {
   } catch (err) { console.error('render: hand step failed', err); }
   flyDiscards(discards);
   flyToDeck(toDeck);
+  shuffleOnSearch(toDeck);
   flyNewCards(you, opp, newCards);
 
   const cur = game.current;

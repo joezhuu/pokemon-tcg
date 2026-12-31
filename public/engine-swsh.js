@@ -75,7 +75,7 @@ export function installSwsh(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
         case 'capaciousBucket': {
           let n = 0;
           for (let k = 0; k < 2; k++) if (await take((y) => y.kind === 'energy' && y.energyType === 'Water', 'prompt.q.searchEnergyAny', 'Choose a Water Energy card.', { of: 2, none: true, ai: () => 1 })) n++;
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           L('gotN', { n });
           break;
         }
@@ -98,7 +98,7 @@ export function installSwsh(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
           L('dan', { n, won: beats[mine] === theirs ? 1 : 0 });
           break;
         }
-        case 'evolutionIncense': { const x = await take(evolution, 'prompt.q.searchPokemon', 'Choose an Evolution Pokémon.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
+        case 'evolutionIncense': { const x = await take(evolution, 'prompt.q.searchPokemon', 'Choose an Evolution Pokémon.'); this.shuffleDeck(p); if (x) L('got', { got: C(x) }); break; }
         case 'hop': L('drew', { n: this.draw(p, 3) }); break;
         case 'leon': p.flags.leon = true; this.plog(p, 'log.leon', { c: C(c) }); break;
         case 'metalSaucer': await this.attachFromDiscard(p, p.bench.filter((x) => x.card.type === 'Metal'), 1, ofType('Metal'), c.name); break;
@@ -123,11 +123,11 @@ export function installSwsh(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
           let n = 0;
           if (id === 'pokemon' || id === 'both') n += await shuffleBack((x) => x.kind === 'pokemon', 2);
           if (id === 'energy' || id === 'both') n += await shuffleBack(basicEnergy, 2);
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           L('shuffledBack', { n });
           break;
         }
-        case 'pokeKid': { const x = await take((y) => y.kind === 'pokemon', 'prompt.q.searchPokemon', 'Choose a Pokémon.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
+        case 'pokeKid': { const x = await take((y) => y.kind === 'pokemon', 'prompt.q.searchPokemon', 'Choose a Pokémon.'); this.shuffleDeck(p); if (x) L('got', { got: C(x) }); break; }
         case 'pokemonCatcher': {
           if (!(await coin('gust'))) { L('nothing'); break; }
           const t = await this.pickMon(p, 'lure', o.bench, 'prompt.lure.text', {}, "Choose one of the opponent's Benched Pokémon to switch into the Active Spot.", (x) => -x.hpLeft / 10 + (x.card.prizes ? 40 : 0));
@@ -151,7 +151,7 @@ export function installSwsh(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
             : hasMon ? 'pokemon' : 'energy';
           let n = 0;
           for (let k = 0; k < 2; k++) if (await take(id === 'pokemon' ? isBasic : basicEnergy, id === 'pokemon' ? 'prompt.q.searchPokemon' : 'prompt.q.searchEnergy', 'Choose a card.', { of: 2, none: true, ai: id === 'pokemon' ? pokeAi : () => 1 })) n++;
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           L('gotN', { n });
           break;
         }
@@ -274,7 +274,7 @@ export function installSwsh(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       // Cotton Ride: on heads the opponent shuffles their Active Pokémon and everything on it into their deck.
       if (fx.flipShuffleDef && dActive && (await this.flip('attack', { atk: atk.name }, [{ key: 'coin.o.shuffleIn', params: { m: d.name } }, { key: 'coin.o.nothing', params: {} }]))) {
         o.deck.push(...this.removeFromPlay(o, d));
-        shuffle(o.deck);
+        this.shuffleDeck(o);
         this.log('log.shuffledIntoDeck', { m: d.name }, 'status');
         await this.refillActive();
       }

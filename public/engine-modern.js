@@ -219,7 +219,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         }
         case 'nestBall': {
           const x = await this.pickCard(p, 'search', p.deck.filter(isBasic), 'prompt.q.callFamily', { c: C(c) }, 'Choose a Basic Pokémon from your deck to put onto your Bench.', { ai: pokeAi });
-          if (x) await benchFromDeck(x); else shuffle(p.deck);
+          if (x) await benchFromDeck(x); else this.shuffleDeck(p);
           break;
         }
         case 'buddyPoffin': {
@@ -234,7 +234,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
               const x = p.deck.find((y) => String(y.uid) === id && ok(y));
               if (x && p.bench.length < this.benchMax(p)) await benchFromDeck(x);
             }
-            shuffle(p.deck);
+            this.shuffleDeck(p);
             break;
           }
         }
@@ -245,7 +245,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             if (!x) break;
             await benchFromDeck(x);
           }
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           break;
         case 'ultraBall': {
           for (let k = 0; k < 2; k++) {
@@ -261,7 +261,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           const ok = c.tkind === 'greatBall' ? (x) => x.kind === 'pokemon' : (x) => x.ttype === 'supporter';
           const x = await this.pickCard(p, 'search', top.filter(ok), c.tkind === 'greatBall' ? 'prompt.q.searchPokemon' : 'prompt.q.searchSupporter', { c: C(c) }, 'Choose a card from the top of your deck to put into your hand.', { look: top, none: true, unique: false, ai: pokeAi });
           if (x) { p.deck.splice(p.deck.indexOf(x), 1); p.hand.push(x); L('got', { got: hide(x) }); } else L('nothing');
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           break;
         }
         case 'palPad': case 'superRod': {
@@ -273,7 +273,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             if (!x) break;
             p.deck.push(this.pullFromDiscard(p, x)); n++;
           }
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           L('shuffledBack', { n });
           break;
         }
@@ -296,7 +296,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             if (!x) break;
             p.hand.push(p.deck.splice(p.deck.indexOf(x), 1)[0]); n++;
           }
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           L('energiesN', { n });
           break;
         }
@@ -311,7 +311,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             t.energy.push(en); n++;
           }
           p.deck.push(...top);
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           L('energiesN', { n });
           break;
         }
@@ -352,7 +352,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           const got = await this.pickEach(p, want.map(([k, ok]) => ({ label: { text: LABEL[k] }, ok, none: false, ai: (y) => (y.tkind === 'rareCandy' ? 3 : y.tkind === 'ultraBall' ? 2 : 1) })),
             want.length > 1 ? 'prompt.q.searchEach' : 'prompt.q.searchTrainer', { c: C(c) }, 'Choose a Trainer card from your deck to put into your hand.');
           for (const x of got) if (x) { toHand(x); L('got', { got: C(x) }); }
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           break;
         }
         case 'jacq': case 'clavell': case 'trProton': {
@@ -364,7 +364,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             if (!x) break;
             p.hand.push(p.deck.splice(p.deck.indexOf(x), 1)[0]); got++;
           }
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           L('gotN', { n: got });
           break;
         }
@@ -547,7 +547,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: en });
             t.energy.push(p.deck.splice(p.deck.indexOf(en), 1)[0]);
           }
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           this.plog(p, 'log.energiesFound', { n: fires.length });
           break;
         }
@@ -562,7 +562,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             t.energy.push(en);
           }
           p.deck.push(...top);
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           this.plog(p, 'log.energiesFound', { n: found.length });
           break;
         }
@@ -827,7 +827,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'runAwayDraw': { // Dudunsparce: draw 3, then this Pokémon and its cards go into the deck
           const n = this.draw(p, 3);
           this.plog(p, 'log.t.drewN', { n });
-          if (n) { p.deck.push(...this.removeFromPlay(p, m)); shuffle(p.deck); this.plog(p, 'log.s.fuchsia', { m: m.name, c: power.name }); await this.refillActive(); }
+          if (n) { p.deck.push(...this.removeFromPlay(p, m)); this.shuffleDeck(p); this.plog(p, 'log.s.fuchsia', { m: m.name, c: power.name }); await this.refillActive(); }
           break;
         }
         case 'fanCall': { // Fan Rotom: up to 3 Colorless Pokémon with 100 HP or less into the hand
@@ -838,7 +838,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             if (!x) break;
             p.hand.push(this.searchDeck(p, x)); n++;
           }
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           if (n) this.plog(p, 'log.t.drewN', { n });
           break;
         }
@@ -861,7 +861,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             p.bench.push(new Mon(this.searchDeck(p, x), this.turn));
             this.plog(p, 'log.bench', { c: C(x) });
           }
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           break;
         case 'psychicEmbrace': {
           const en = p.discard.findLast((x) => basicEnergy(x) && x.energyType === 'Psychic');
@@ -918,7 +918,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'championsCall': {
           const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'pokemon' && y.name.startsWith("Cynthia's")), 'prompt.q.searchPokemon', { c: power.name }, "Choose a Cynthia's PokAcmon.", { ai: (y) => y.stage + (y.prizes || 0) });
           if (x) { p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.t.got', { c: power.name, got: C(x) }); }
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           break;
         }
         case 'goldenFlame': {
@@ -930,7 +930,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           }
           break;
         }
-        case 'bondedJourney': { const x = p.deck.find((y) => y.name === "Ethan's Adventure"); if (x) { p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.t.got', { c: power.name, got: C(x) }); } shuffle(p.deck); break; }
+        case 'bondedJourney': { const x = p.deck.find((y) => y.name === "Ethan's Adventure"); if (x) { p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.t.got', { c: power.name, got: C(x) }); } this.shuffleDeck(p); break; }
         case 'lookForPrey': { // Mandibuzz: a Basic PokAcmon with 70 HP or less from the opponent's hand onto their Bench
           this.plog(p, 'log.t.sawHand', { list: o.hand.map((x) => x.name).join(', ') || '-', c: power.name });
           const x = await this.pickCard(p, 'search', o.hand.filter((y) => isBasic(y) && y.hp <= 70), 'prompt.q.darkInvitation', { c: power.name }, "Choose a Basic PokAcmon (70 HP or less) from the opponent's hand to put onto their Bench.", { look: o.hand, unique: false, ai: (y) => -y.hp });
@@ -953,13 +953,13 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'evolutionaryGuidance': { // Dragonair: an Evolution Pokémon from the deck into the hand
           const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'pokemon' && y.stage > 0), 'prompt.q.searchPokemon', { c: power.name }, 'Choose an Evolution Pokémon from your deck.', { ai: (y) => (this.allMons(p).some((z) => z.name === y.evolvesFrom) ? 5 : 0) + (y.prizes ? 4 : 0) });
           if (x) { p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.t.got', { c: power.name, got: C(x) }); }
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           break;
         }
         case 'mammothHauler': { // Mamoswine ex: a Pokémon from the deck into the hand
           const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.kind === 'pokemon'), 'prompt.q.searchPokemon', { c: power.name }, 'Choose a Pokémon from your deck.', { ai: (y) => (y.stage > 0 ? 5 : 0) + (y.prizes ? 4 : 0) });
           if (x) { p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.t.got', { c: power.name, got: C(x) }); }
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           break;
         }
         case 'confectionaryGift': { // Alcremie ex: heal 30 damage from 1 of your Pokémon
@@ -974,7 +974,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             if (!x) break;
             p.hand.push(this.searchDeck(p, x)); n++;
           }
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           this.plog(p, 'log.t.drewN', { n });
           break;
         }
@@ -1008,7 +1008,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'callABuddy': {
           const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.ttype === 'supporter'), 'prompt.q.searchAny', { c: power.name }, 'Choose a Supporter card from your deck.', { ai: () => 1 });
           if (x) { p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.t.got', { c: power.name, got: C(x) }); }
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           break;
         }
         case 'washOut': { // Dewgong: a Water Energy from a Benched Pokémon to the Active, as often as you like
@@ -1058,7 +1058,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           const top = p.deck.slice(-6);
           const x = await this.pickCard(p, 'search', top.filter((y) => y.ttype === 'supporter'), 'prompt.q.searchSupporter', { c: power.name }, 'Choose a Supporter from the top of your deck.', { look: top, none: true, unique: false, ai: () => 1 });
           if (x) { p.deck.splice(p.deck.indexOf(x), 1); p.hand.push(x); this.plog(p, 'log.t.got', { c: power.name, got: C(x) }); }
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           break;
         }
         case 'shiveryChill': {
@@ -1068,7 +1068,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             if (!en) break;
             p.hand.push(p.deck.splice(p.deck.indexOf(en), 1)[0]); n++;
           }
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           this.plog(p, 'log.energiesFound', { n });
           break;
         }
@@ -1091,7 +1091,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (act.stadium === 'artazon') {
         const x = await this.pickCard(p, 'search', p.deck.filter((y) => isBasic(y) && !ruleBox(y)), 'prompt.q.callFamily', { c: C(s) }, 'Choose a Basic Pokémon to put onto your Bench.', { ai: (y) => y.hp });
         if (x) { p.bench.push(new Mon(this.searchDeck(p, x), this.turn)); this.plog(p, 'log.bench', { c: C(x) }); }
-        else shuffle(p.deck);
+        else this.shuffleDeck(p);
       }
       if (act.stadium === 'trFactory') this.plog(p, 'log.t.drewN', { n: this.draw(p, 2) });
       return this.megaUseStadium(p, act); // true when the Stadium ends the turn (Jubilife Village)
@@ -1245,7 +1245,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const bugs = low.filter((y) => y.kind === 'pokemon' && y.attacks?.some((x) => x.name === 'Bug Out'));
         p.discard.push(...low.filter((y) => !bugs.includes(y)));
         p.deck.push(...bugs);
-        shuffle(p.deck);
+        this.shuffleDeck(p);
         this.plog(p, 'log.bugOut', { list: low.map((y) => y.name).join(', ') || '-', n: bugs.length });
         bonus += fx.bugOut * bugs.length;
       }
@@ -1254,7 +1254,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const fut = top.filter((y) => y.tags?.includes('Future') || y.tag === 'Future');
         p.discard.push(...fut);
         p.deck.push(...top.filter((y) => !fut.includes(y)));
-        shuffle(p.deck);
+        this.shuffleDeck(p);
         this.plog(p, 'log.futurePress', { list: top.map((y) => y.name).join(', ') || '-', n: fut.length });
         bonus += fx.futurePress.n * fut.length;
       }
@@ -1294,7 +1294,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           const en = await this.pickCard(p, 'discard', a.energy, 'prompt.q.energyToDeck', { c: atk.name }, 'Choose an Energy to shuffle into your deck.', { unique: false, ai: (x) => (x.special ? -1 : 0) });
           p.deck.push(...a.energy.splice(a.energy.indexOf(en), 1));
         }
-        shuffle(p.deck);
+        this.shuffleDeck(p);
         const t = await this.pickMon(p, 'snipe', o.bench, 'prompt.q.snipe', { c: atk.name, n: fx.pumpShuffle.snipe }, `Do ${fx.pumpShuffle.snipe} damage to which Benched Pokémon?`, (x) => (x.hpLeft <= fx.pumpShuffle.snipe ? 50 : 0) + (x.card.prizes || 1) * 5);
         if (t) { await this.spread(a, [[t, fx.pumpShuffle.snipe]]); this.log('log.benchSnipe', { n: fx.pumpShuffle.snipe, list: t.name }, 'dmg'); }
       }
@@ -1327,7 +1327,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           t.energy.push(...top.splice(top.indexOf(en), 1));
           this.plog(p, 'log.energy', { c: C(en), m: t.name });
         }
-        p.deck.push(...top); shuffle(p.deck);
+        p.deck.push(...top); this.shuffleDeck(p);
       }
       if (fx.defToHp && d && o.active === d && d.hpLeft > fx.defToHp && !this.effectsBlocked(d)) { const n = d.hpLeft - fx.defToHp; await this.spread(a, [[d, n]], { counters: true }); this.log('log.counters', { n: n / 10, list: d.name }, 'dmg'); } // Chi-Atsu
       if (fx.snipePerEnergy) { // Thunderburst Storm: 30 per Energy on this Pokémon to 1 of the opponent's Pokémon
@@ -1344,7 +1344,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.oppNoSupporter) { o.until.noSupporter = this.turn + 1; this.log('log.noSupporter', { P: PL(o) }, 'status'); } // Scream
       if (fx.shuffleOwnBench && p.bench.length) { // Homeward Chime: 1 of your Benched Pokémon and its cards into your deck
         const t = await this.pickMon(p, 'promote', p.bench, 'prompt.q.shuffleOwn', { c: atk.name }, 'Shuffle which of your Benched Pokémon into your deck?', (x) => x.damage - x.energy.length * 5);
-        if (t) { p.deck.push(...this.removeFromPlay(p, t)); shuffle(p.deck); this.plog(p, 'log.shuffledIn', { m: t.name }); }
+        if (t) { p.deck.push(...this.removeFromPlay(p, t)); this.shuffleDeck(p); this.plog(p, 'log.shuffledIn', { m: t.name }); }
       }
       if (fx.reBrew) { // Re-Brew: 2 damage counters per Basic Grass Energy in the discard pile on 1 Pokémon, then those Energy go into the deck
         const ens = p.discard.filter((x) => basicEnergy(x) && x.energyType === 'Grass');
@@ -1353,12 +1353,12 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           const t = await this.pickMon(p, 'snipe', this.allMons(o).filter((x) => !this.effectsBlocked(x)), 'prompt.q.counters', { c: atk.name, n: n / 10 }, `Put ${n / 10} damage counters on which of the opponent's Pokémon?`, (x) => (x.hpLeft <= n ? 60 : 0) + (x.card.prizes ? 10 : 0) - x.hpLeft / 10);
           if (t) { await this.spread(a, [[t, n]], { counters: true }); this.log('log.counters', { n: n / 10, list: t.name }, 'dmg'); }
           for (const x of ens) p.deck.push(this.pullFromDiscard(p, x));
-          shuffle(p.deck);
+          this.shuffleDeck(p);
         }
       }
       if (fx.shuffleOppBench && o.bench.length) { // Slowing Perfume: 1 of the opponent's Benched Pokémon and its cards into their deck
         const t = await this.pickMon(p, 'snipe', o.bench, 'prompt.q.shuffleOpp', { c: atk.name }, "Shuffle which of the opponent's Benched Pokémon into their deck?", (x) => (x.card.prizes || 1) * 10 + x.energy.length * 5 + x.card.stage * 3);
-        if (t) { o.deck.push(...this.removeFromPlay(o, t)); shuffle(o.deck); this.plog(o, 'log.shuffledIn', { m: t.name }); }
+        if (t) { o.deck.push(...this.removeFromPlay(o, t)); this.shuffleDeck(o); this.plog(o, 'log.shuffledIn', { m: t.name }); }
       }
       if (fx.pokemonFromDiscard) { // Recovery Net: up to N Pokémon from the discard pile into the hand
         let n = 0;
@@ -1383,7 +1383,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           t.energy.push(this.searchDeck(p, en));
           this.plog(p, 'log.energy', { c: C(en), m: t.name });
         }
-        shuffle(p.deck);
+        this.shuffleDeck(p);
       }
       if (fx.benchFromTop && p.deck.length && p.bench.length < this.benchMax(p)) { // Cinnabar Lure: any number of Basic Pokémon from the top N onto the Bench
         const top = p.deck.splice(-fx.benchFromTop);
@@ -1393,7 +1393,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           top.splice(top.indexOf(x), 1);
           const nm = new Mon(x, this.turn); p.bench.push(nm); this.plog(p, 'log.bench', { c: C(x) }); await this.modernBenched(p, nm);
         }
-        p.deck.push(...top); shuffle(p.deck);
+        p.deck.push(...top); this.shuffleDeck(p);
       }
       if (fx.benchNamed && p.bench.length < this.benchMax(p)) { // Familial March: Maushold / Maushold ex from the deck straight onto the Bench
         for (let k = 0; k < fx.benchNamed.n && p.bench.length < this.benchMax(p); k++) {
@@ -1401,7 +1401,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           if (!x) break;
           await this.benchFromDeck(p, x);
         }
-        shuffle(p.deck);
+        this.shuffleDeck(p);
       }
       if (fx.noWeaknessNext && this.allMons(p).includes(a)) a.effects.noWeakness = { expires: this.turn + 1 }; // Metal Defender
       if (fx.swingingSphene) { // heads: KO the opponent's Active Basic; tails: KO 1 of their Benched Basic
@@ -1455,7 +1455,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           t.energy.push(this.searchDeck(p, en));
           this.plog(p, 'log.energy', { c: C(en), m: t.name });
         }
-        shuffle(p.deck);
+        this.shuffleDeck(p);
       }
       if (fx.flipSearchAttachAny) { // Kaleidowaltz: N coins, up to K Basic Energy from the deck per heads, onto your Pokémon in any way
         const sp = fx.flipSearchAttachAny;
@@ -1469,7 +1469,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           t.energy.push(this.searchDeck(p, en));
           this.plog(p, 'log.energy', { c: C(en), m: t.name });
         }
-        shuffle(p.deck);
+        this.shuffleDeck(p);
       }
       if (fx.winIfOnePrize && p.prizes.length === 1) return this.setWinner(p, 'reason.victorySymbol', { P: PL(p) }); // Victory Symbol
       if (fx.oppShuffleFromHand && o.hand.length) { // Cursed Words: the opponent chooses cards from their hand and shuffles them into their deck
@@ -1480,7 +1480,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           if (!x) break;
           o.deck.push(...o.hand.splice(o.hand.indexOf(x), 1)); n++;
         }
-        shuffle(o.deck);
+        this.shuffleDeck(o);
         this.plog(o, 'log.shuffledFromHand', { n });
       }
       if (fx.tailsCooldown && !(await this.flip('attack', { atk: atk.name }, [{ key: 'coin.o.nothing', params: {} }, { key: 'coin.o.cooldown', params: {} }]))) {
@@ -1498,7 +1498,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           if (!x) break;
           p.hand.push(this.searchDeck(p, x)); n++;
         }
-        shuffle(p.deck);
+        this.shuffleDeck(p);
         this.plog(p, 'log.t.drewN', { n });
       }
       if (fx.bothHeadsHealAll) { // Bellyful of Milk: 2 coins; both heads heal all damage from 1 of your PokAcmon
@@ -1586,7 +1586,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.searchTType && p.deck.some((y) => y.ttype === fx.searchTType)) { // Procurement: an Item card from the deck
         const x = await this.pickCard(p, 'search', p.deck.filter((y) => y.ttype === fx.searchTType), 'prompt.q.searchAny', { c: atk.name }, 'Choose a card from your deck.', { ai: () => 1 });
         if (x) { p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.t.got', { c: atk.name, got: C(x) }); }
-        shuffle(p.deck);
+        this.shuffleDeck(p);
       }
       if (fx.statusIfAnyHeads && this.multiHeads > 0 && d && o.active === d && !this.effectsBlocked(d)) this.applyStatus(d, fx.statusIfAnyHeads); // Double Freeze
       if (fx.scoopBench && p.bench.length) { // Happy Return: a Benched PokAcmon and its cards back to the hand
@@ -1609,7 +1609,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       }
       if (fx.randomOppHandToDeck && o.hand.length) { // Paw-cket Pilfer
         const x = o.hand.splice(Math.floor(Math.random() * o.hand.length), 1)[0];
-        o.deck.push(x); shuffle(o.deck);
+        o.deck.push(x); this.shuffleDeck(o);
         this.plog(o, 'log.handShuffled', { n: 1 });
       }
       if (fx.bothTailsSelf && this.allMons(p).includes(a)) { // Reckless Abandon: 2 coins, both tails hurts this PokAcmon
@@ -1646,7 +1646,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           const evo = options.length > 1 ? await this.pickCard(p, 'search', options, 'prompt.q.searchPokemon', { c: atk.name }, 'Choose the Evolution card.', { ai: (y) => y.hp }) : options[0];
           await this.evolveMon(p, b, evo, { fromDeck: true });
         }
-        shuffle(p.deck);
+        this.shuffleDeck(p);
       }
       if (fx.attachDiscardSelf && this.allMons(p).includes(a)) await this.attachFromDiscard(p, [a], fx.attachDiscardSelf.n, (y) => basicEnergy(y) && y.energyType === fx.attachDiscardSelf.type, atk.name, { upTo: true }); // Regi Charge
       if (fx.healOwnAll) for (const x of this.allMons(p)) await this.heal(x, fx.healOwnAll); // Shining Feathers
@@ -1657,7 +1657,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           if (!x) break;
           p.hand.push(this.searchDeck(p, x)); n++;
         }
-        shuffle(p.deck);
+        this.shuffleDeck(p);
         this.plog(p, 'log.t.drewN', { n });
       }
       if (fx.healOwnBasics) for (const x of this.allMons(p).filter((y) => y.card.stage === 0)) await this.heal(x, fx.healOwnBasics); // Healing Wrapping
@@ -1672,7 +1672,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.searchNamedAll) { // Dream Calling: any number of cards with that name
         const got = p.deck.filter((y) => y.name === fx.searchNamedAll);
         for (const y of got) p.hand.push(this.searchDeck(p, y));
-        shuffle(p.deck);
+        this.shuffleDeck(p);
         this.plog(p, 'log.t.drewN', { n: got.length });
       }
       if (fx.moveOppEnergy && this.allMons(o).length > 1 && this.allMons(o).some((x) => x.energy.length)) { // Slight Shift
@@ -1696,7 +1696,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         if (x) {
           const old = a.stack.splice(0, a.stack.length, this.searchDeck(p, x));
           p.deck.push(...old);
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           this.log('log.transformed', { m: old.at(-1).name, to: a.name }, 'status');
         }
       }
@@ -1718,7 +1718,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         while (heads < 20 && (await this.flip('untilTails', { atk: atk.name, so: heads }, [{ key: 'coin.o.handShuffle', params: {} }, { key: 'coin.o.stop', params: {} }]))) heads++;
         let n = 0;
         for (let k = 0; k < heads && o.hand.length; k++) { o.deck.push(...o.hand.splice(Math.floor(Math.random() * o.hand.length), 1)); n++; }
-        if (n) { shuffle(o.deck); this.plog(o, 'log.handShuffled', { n }); }
+        if (n) { this.shuffleDeck(o); this.plog(o, 'log.handShuffled', { n }); }
       }
       if (fx.incisors && d && this.allMons(o).includes(d) && !this.effectsBlocked(d)) d.effects.incisors = { expires: this.turn + 1 }; // Electrified Incisors
       if (fx.countersPerHand && o.active && !this.effectsBlocked(o.active)) { // Powerful Hand: damage counters, not damage
@@ -1733,7 +1733,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           m.energy.push(this.searchDeck(p, en));
           this.plog(p, 'log.energy', { c: C(en), m: m.name });
         }
-        shuffle(p.deck);
+        this.shuffleDeck(p);
       }
       if (fx.searchCombo) { // Traverse Time: up to N cards, any mix of PokAcmon of a type and Stadiums
         const ok = (y) => (y.kind === 'pokemon' && y.type === fx.searchCombo.type) || (fx.searchCombo.stadium && y.ttype === 'stadium');
@@ -1743,7 +1743,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           if (!x) break;
           p.hand.push(this.searchDeck(p, x)); n++;
         }
-        shuffle(p.deck);
+        this.shuffleDeck(p);
         this.plog(p, 'log.t.drewN', { n });
       }
       if (fx.flipShuffleOpp && this.allMons(o).length && (await this.flip('attack', { atk: atk.name }, [{ key: 'coin.o.shuffleOpp', params: {} }, { key: 'coin.o.nothing', params: {} }]))) {
@@ -1751,7 +1751,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const t = await this.pickMon(p, 'snipe', this.allMons(o), 'prompt.q.shuffleOpp', { c: atk.name }, "Shuffle which of the opponent's PokAcmon into their deck?", (x) => (x.card.prizes || 1) * 10 + x.energy.length * 5 + x.card.stage * 3);
         if (t) {
           o.deck.push(...this.removeFromPlay(o, t));
-          shuffle(o.deck);
+          this.shuffleDeck(o);
           this.plog(o, 'log.shuffledIn', { m: t.name });
           await this.refillActive();
         }
@@ -1764,11 +1764,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           m.energy.push(this.searchDeck(p, en));
           this.plog(p, 'log.energy', { c: C(en), m: m.name });
         }
-        shuffle(p.deck);
+        this.shuffleDeck(p);
       }
       if (fx.rewarm) { // Rewarm: the counted Energy go back into the deck
         const back = p.discard.filter((x) => basicEnergy(x) && x.energyType === fx.rewarm.type);
-        if (back.length) { for (const x of back) p.discard.splice(p.discard.indexOf(x), 1); p.deck.push(...back); shuffle(p.deck); this.plog(p, 'log.rewarm', { n: back.length }); }
+        if (back.length) { for (const x of back) p.discard.splice(p.discard.indexOf(x), 1); p.deck.push(...back); this.shuffleDeck(p); this.plog(p, 'log.rewarm', { n: back.length }); }
       }
       if (fx.noAttackDef && d && this.allMons(o).includes(d) && !this.effectsBlocked(d)) { d.effects.noAttackAll = { expires: this.turn + 1 }; this.log('log.noAttackAll', { m: d.name }, 'status'); }
       if (fx.shieldEffects) { a.effects.noEffects = { expires: this.turn + 1 }; this.log('log.noEffectsOn', { m: a.name }, 'status'); }
@@ -1780,7 +1780,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           await this.benchFromDeck(p, x);
           p.flags.calledNow = true; // Strike and Run: switch only if Pokémon were benched
         }
-        shuffle(p.deck);
+        this.shuffleDeck(p);
       }
       if (fx.healAny) {
         const hurt = this.allMons(p).filter((x) => x.damage);
@@ -1799,10 +1799,10 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           if (!x) break;
           await this.benchFromDeck(p, x);
         }
-        shuffle(p.deck);
+        this.shuffleDeck(p);
       }
       if (fx.koOppHpLE) for (const x of this.allMons(o).filter((y) => y.hpLeft <= fx.koOppHpLE && !this.effectsBlocked(y))) { x.damage = Math.max(x.damage, x.maxHp); this.log('log.terminalPeriod', { m: x.name }, 'dmg'); } // Soul Destroyer
-      if (fx.shuffleAllEnergySelf && this.allMons(p).includes(a) && a.energy.length) { const n = a.energy.length; p.deck.push(...a.energy.splice(0)); shuffle(p.deck); this.plog(p, 'log.t.shuffledBack', { c: atk.name, n }); } // Sonic Ripper
+      if (fx.shuffleAllEnergySelf && this.allMons(p).includes(a) && a.energy.length) { const n = a.energy.length; p.deck.push(...a.energy.splice(0)); this.shuffleDeck(p); this.plog(p, 'log.t.shuffledBack', { c: atk.name, n }); } // Sonic Ripper
       if (fx.koExtraPrize && d && d.damage >= d.maxHp) d.extraPrize = fx.koExtraPrize; // Mysterious Signal: KO'd by this attack's damage
       if (fx.devolveOppAll) for (const x of this.allMons(o).filter((y) => y.stack.length > 1 && !this.effectsBlocked(y))) { // Miraculous Shine
         const top = x.stack.pop(); o.hand.push(top); x.status = {};
@@ -1831,7 +1831,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           if (!en) break;
           p.hand.push(p.deck.splice(p.deck.indexOf(en), 1)[0]); n++;
         }
-        shuffle(p.deck);
+        this.shuffleDeck(p);
         this.plog(p, 'log.energiesFound', { n });
       }
       if (fx.searchAttach && typeof fx.searchAttach === 'object') {
@@ -1864,7 +1864,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           await this.hooks.onAttach?.({ p: p.idx, mon: b.id, card: en });
           b.energy.push(this.searchDeck(p, en));
         }
-        shuffle(p.deck);
+        this.shuffleDeck(p);
       }
       if (fx.moveEnergyToBench && p.bench.length && this.allMons(p).includes(a)) {
         const pick = fx.moveEnergyToBench.all ? [...a.energy] : a.energy.filter((en) => !fx.moveEnergyToBench.type || en.energyType === fx.moveEnergyToBench.type).slice(0, fx.moveEnergyToBench.n);
@@ -1946,7 +1946,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           const evo = options.length > 1 ? await this.pickCard(p, 'search', options, 'prompt.q.searchPokemon', { c: atk.name }, 'Choose the Evolution card.', { ai: (y) => y.hp }) : options[0];
           await this.evolveMon(p, b, evo, { fromDeck: true });
         }
-        shuffle(p.deck);
+        this.shuffleDeck(p);
       }
       if (fx.tmDevolution) {
         for (const x of this.allMons(o)) {
@@ -2006,7 +2006,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           if (!x) break;
           q.hand.push(this.searchDeck(q, x)); n++;
         }
-        shuffle(q.deck);
+        this.shuffleDeck(q);
         if (n) this.plog(q, 'log.t.drewN', { n });
       }
       this.megaOnKO(q, m);

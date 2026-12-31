@@ -90,7 +90,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
           if (!x) break;
           await this.benchFromDeck(p, x);
         }
-        shuffle(p.deck);
+        this.shuffleDeck(p);
       }
       await this.oldCemetery(m);
       this.naturalCure(m);
@@ -188,7 +188,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
           const x = await this.pickCard(p, 'search', top.filter((y) => y.kind === 'trainer'), 'prompt.q.searchTrainer', { c: power.name }, 'Choose a Trainer card to keep.', { look: top, none: true, unique: false, ai: (y) => (y.ttype === 'supporter' ? 3 : y.tkind === 'quickBall' ? 2 : 1) });
           if (x) { top.splice(top.indexOf(x), 1); p.hand.push(x); }
           p.deck.push(...top);
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           this.plog(p, 'log.t.got', { c: power.name, got: x ? (this.secret(p, C(x))) : '—' });
           this.applyStatus(m, 'asleep');
           break;
@@ -206,7 +206,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
           for (let k = 0; k < 2; k++) { const d = await pickHand('prompt.q.discardK', () => true, (y) => (y.kind === 'energy' ? 1 : 0)); if (d) p.discard.push(this.takeFromHand(p, d)); }
           const x = p.deck.find((y) => y.name === 'Galarian Perrserker');
           if (x) { p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.t.got', { c: power.name, got: C(x) }); }
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           break;
         }
         case 'iceDance': {
@@ -220,7 +220,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
           p.flags.rapidStrikeSearch = true;
           const x = await this.pickCard(p, 'search', p.deck.filter((y) => tag(y, 'Rapid Strike')), 'prompt.q.searchAny', { c: power.name }, 'Choose a Rapid Strike card.', { ai: (y) => (y.kind === 'pokemon' ? 2 + (y.prizes || 0) : y.ttype === 'supporter' ? 2 : 1) });
           if (x) { p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.t.got', { c: power.name, got: this.secret(p, C(x)) }); }
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           break;
         }
         case 'singleStrikeRoar': {
@@ -228,7 +228,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
           const t = await this.pickMon(p, 'attachTo', this.allMons(p).filter((x) => tag(x.card, 'Single Strike')), 'prompt.q.attachTo', { c: power.name }, 'Attach the Single Strike Energy to which Pokémon?', (x) => (x.hpLeft > 40 ? 2 : -5) + (x === p.active ? 1 : 0) + (x.card.prizes || 0));
           await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: en });
           t.energy.push(this.searchDeck(p, en));
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           this.plog(p, 'log.energy', { c: C(en), m: t.name });
           await this.spread(m, [[t, 20]], { counters: true });
           counterLog(this, t, 20);
@@ -280,7 +280,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
           p.hand.push(this.searchDeck(p, x)); got++;
         }
         if (got) { say(); this.plog(p, 'log.t.drewN', { n: got }); }
-        shuffle(p.deck);
+        this.shuffleDeck(p);
         return true;
       }
       return this.smOnEvolve(p, m);
@@ -362,7 +362,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
           if (d) p.discard.push(this.takeFromHand(p, d));
           const en = await this.pickCard(p, 'search', p.deck.filter(basicEnergy), 'prompt.q.searchEnergy', { c: C(s) }, 'Choose a basic Energy from your deck.', { ai: () => 1 });
           if (en) { p.hand.push(this.searchDeck(p, en)); this.plog(p, 'log.t.got', { c: C(s), got: C(en) }); }
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           break;
         }
         default: return this.smUseStadium(p, act);
@@ -440,7 +440,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
           if (!x) break;
           await this.benchFromDeck(p, x); n++;
         }
-        shuffle(p.deck);
+        this.shuffleDeck(p);
         return n;
       };
       const m = act.target;
@@ -486,14 +486,14 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
             if (!en) break;
             p.deck.splice(p.deck.indexOf(en), 1); p.hand.push(en); n++;
           }
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           L('gotN', { n });
           break;
         }
         case 'lady': {
           let n = 0;
           for (let k = 0; k < 4; k++) if (await take(basicEnergy, 'prompt.q.searchEnergy', 'Choose a basic Energy.', { of: 4, none: true, ai: () => 1 })) n++;
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           L('gotN', { n });
           break;
         }
@@ -515,7 +515,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
             t.energy.push(this.searchDeck(p, en)); n++;
             this.plog(p, 'log.energy', { c: C(en), m: t.name });
           }
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           break;
         }
         case 'guzmaHala': {
@@ -527,7 +527,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
           if (paid) kinds.push({ label: { text: 'Pokémon Tool' }, ok: (x) => x.ttype === 'tool', ai: () => 1 }, { label: { text: 'Special Energy' }, ok: (x) => x.kind === 'energy' && x.special, ai: () => 1 });
           const got = await this.pickEach(p, kinds, kinds.length > 1 ? 'prompt.q.searchEach' : 'prompt.q.searchTrainer', { c: C(c) }, 'Choose a card of each kind.');
           for (const x of got) if (x) p.hand.push(p.deck.splice(p.deck.indexOf(x), 1)[0]);
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           L('played');
           break;
         }
@@ -544,20 +544,20 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
           break;
         }
         case 'battleVipPass': L('benched', { n: await benchBasics(2) }); break;
-        case 'quickBall': { await discardOther(1, 1); const x = await take(isBasic, 'prompt.q.searchPokemon', 'Choose a Basic Pokémon.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
-        case 'levelBall': { const x = await take((y) => y.kind === 'pokemon' && y.hp <= 90, 'prompt.q.searchPokemon', 'Choose a Pokémon with 90 HP or less.'); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
-        case 'fogCrystal': { const x = await take((y) => ofType('Psychic')(y) || (isBasic(y) && y.type === 'Psychic'), 'prompt.q.searchAny', 'Choose a basic Psychic Energy or a Basic Psychic Pokémon.', { ai: (y) => (y.kind === 'pokemon' ? 2 : 1) }); shuffle(p.deck); if (x) L('got', { got: C(x) }); break; }
+        case 'quickBall': { await discardOther(1, 1); const x = await take(isBasic, 'prompt.q.searchPokemon', 'Choose a Basic Pokémon.'); this.shuffleDeck(p); if (x) L('got', { got: C(x) }); break; }
+        case 'levelBall': { const x = await take((y) => y.kind === 'pokemon' && y.hp <= 90, 'prompt.q.searchPokemon', 'Choose a Pokémon with 90 HP or less.'); this.shuffleDeck(p); if (x) L('got', { got: C(x) }); break; }
+        case 'fogCrystal': { const x = await take((y) => ofType('Psychic')(y) || (isBasic(y) && y.type === 'Psychic'), 'prompt.q.searchAny', 'Choose a basic Psychic Energy or a Basic Psychic Pokémon.', { ai: (y) => (y.kind === 'pokemon' ? 2 : 1) }); this.shuffleDeck(p); if (x) L('got', { got: C(x) }); break; }
         case 'energySpinner': {
           let n = 0;
           for (let k = 0; k < (this.turn === 2 ? 3 : 1); k++) if (await take(basicEnergy, 'prompt.q.searchEnergy', 'Choose a basic Energy.', { of: (this.turn === 2 ? 3 : 1), none: true, ai: () => 1 })) n++;
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           L('gotN', { n });
           break;
         }
         case 'tagCall': {
           let n = 0;
           for (let k = 0; k < 2; k++) if (await take((x) => tag(x, 'TAG TEAM'), 'prompt.q.searchAny', 'Choose a TAG TEAM card.', { of: 2, none: true, ai: (x) => (x.kind === 'pokemon' ? 2 : 1) })) n++;
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           L('gotN', { n });
           break;
         }
@@ -572,7 +572,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
             const mons = top.filter((x) => x.kind === 'pokemon');
             q.hand.push(...mons);
             q.deck.push(...top.filter((x) => x.kind !== 'pokemon'));
-            shuffle(q.deck);
+            this.shuffleDeck(q);
             this.plog(q, 'log.lureModule', { n: mons.length, list: mons.map((x) => x.name).join(', ') || '—' });
           }
           break;
@@ -582,7 +582,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
           if (await coin('search')) {
             const x = await take(() => true, 'prompt.q.searchAny', 'Choose any card from your deck.', { ai: (y) => (y.ttype === 'supporter' ? 4 : y.kind === 'pokemon' && y.prizes ? 3 : 1) });
             if (x) L('got', { got: this.secret(p, C(x)) });
-            shuffle(p.deck);
+            this.shuffleDeck(p);
           } else L('nothing');
           break;
         }
@@ -605,7 +605,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
         case 'urnOfVitality': {
           let n = 0;
           for (let k = 0; k < 2; k++) { const en = p.discard.find((x) => x.special === 'singleStrike'); if (!en) break; p.deck.push(this.pullFromDiscard(p, en)); n++; }
-          shuffle(p.deck);
+          this.shuffleDeck(p);
           L('shuffledBack', { n });
           break;
         }
@@ -744,7 +744,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
           t.energy.push(this.searchDeck(p, en));
           this.plog(p, 'log.energy', { c: C(en), m: t.name });
         }
-        shuffle(p.deck);
+        this.shuffleDeck(p);
       }
       // Crescent Glow / Synthesis: Energy of a type from the deck, all onto 1 of your Pokémon.
       if (fx.searchAttachOne) {
@@ -760,7 +760,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
             this.plog(p, 'log.energy', { c: C(en), m: t.name });
           }
         }
-        shuffle(p.deck);
+        this.shuffleDeck(p);
       }
       if (fx.attachDiscardOne && p.discard.some(ofType(fx.attachDiscardOne.type))) {
         const t = await this.pickMon(p, 'attachTo', this.allMons(p), 'prompt.q.attachTo', { c: atk.name }, 'Attach the Energy to which Pokémon?', (x) => -this.energyGap(x) * -1);
@@ -798,7 +798,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
           if (!x) break;
           p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.t.got', { c: atk.name, got: C(x) });
         }
-        shuffle(p.deck);
+        this.shuffleDeck(p);
       }
       if (fx.shadowMist) { o.until.noSpecialStadium = this.turn + 1; this.plog(o, 'log.shadowMist', {}); }
       if (fx.selfBenchAll && p.bench.length) {
@@ -816,7 +816,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
       if (fx.shuffleSelfMay && inPlay && p.bench.length &&
         (await this.yesNo(p, 'prompt.q.shuffleSelf', { c: atk.name, m: a.name }, `Shuffle ${a.name} and all attached cards into your deck?`, a.hpLeft <= 60 ? 1 : -1))) {
         p.deck.push(...this.removeFromPlay(p, a));
-        shuffle(p.deck);
+        this.shuffleDeck(p);
         this.plog(p, 'log.shuffledSelf', { m: a.name });
         await this.refillActive();
       }
