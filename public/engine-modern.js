@@ -1428,6 +1428,10 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           p.flags.supporter = saved;
         }
       }
+      if (fx.onyx && this.allMons(p).includes(a)) { // Onyx (Umbreon ex, PRE): discard all Energy from this Pokémon and take a Prize card
+        if (a.energy.length) { const n = a.energy.length; p.discard.push(...a.energy.splice(0)); this.log('log.discardedAll', { m: a.name, n }, 'status'); }
+        if (p.prizes.length) { await this.takePrize(p); if (!p.prizes.length) this.setWinner(p, 'reason.prizes', { P: PL(p), L: PL(o) }); }
+      }
       if (fx.snipeAnySelfCounters && this.allMons(p).includes(a) && a.counters) { // Roaring Scream (Scream Tail, PRE): per damage counter on this Pokémon
         const n0 = fx.snipeAnySelfCounters * a.counters;
         const t = await this.pickMon(p, 'snipe', this.allMons(o), 'prompt.q.snipeAny', { c: atk.name, n: n0 }, `Choose any of the opponent's Pokémon to take ${n0} damage.`, (x) => (x.hpLeft <= n0 ? 50 : 0) - x.hpLeft / 10);
