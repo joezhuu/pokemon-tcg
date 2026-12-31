@@ -173,6 +173,8 @@ aside { min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 #log .you { border-left: 3px solid var(--you); }
 #log .opp { border-left: 3px solid var(--opp); }
 #log .turn { font-weight: 800; background: #e6ebf7; margin-top: 4px; color: var(--navy); }
+#log.desc .turn { margin-top: 0; margin-bottom: 4px; }
+#log .coin { width: auto; height: auto; transform-style: flat; } /* not the coin picture's .coin size */
 #log .rule { background: #fff7d6; border-left: 3px solid var(--yellow); }
 #log .coach { background: #eef6ff; }
 #log .ko { color: var(--opp); font-weight: 800; }
@@ -1408,6 +1410,11 @@ div.set-row { cursor: default; }
 .set-row input[role=switch]:checked { background: var(--yellow); }
 .set-row input[role=switch]:checked::after { transform: translateX(16px); background: #1d2a5a; }
 .set-row input[role=switch]:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+.set-row .seg { flex: none; display: inline-flex; padding: 2px; border-radius: 999px; background: rgba(255,255,255,.18); }
+.set-row .seg button { border: 0; border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 13px; color: rgba(255,255,255,.75); background: none; cursor: pointer; }
+.set-row .seg button:hover { color: #fff; }
+.set-row .seg button[aria-checked="true"] { background: var(--blue); color: #fff; font-weight: 700; }
+.set-row .seg button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 
 /* Damage dice: the two real dice; the chosen one is lit and underlined. */
 .dice-pick { display: flex; gap: 6px; flex: none; }

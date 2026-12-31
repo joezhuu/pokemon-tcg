@@ -2906,12 +2906,21 @@ function log(e) {
   if (e.kind === 'rule') return; // the how-to-play notes are not part of the game log
   if (e.kind === 'ko' && e.key === 'log.ko') { koStamp(); recentKOs.push(t(e.key, e.params)); }
   logEntries.push(e);
-  $('#log').append(logLine(e));
-  $('#log').scrollTop = $('#log').scrollHeight;
+  if (logDesc()) $('#log').prepend(logLine(e)); else $('#log').append(logLine(e));
+  logScrollNewest();
 }
 function renderLog() {
-  $('#log').replaceChildren(...logEntries.filter((e) => e.kind !== 'rule').map(logLine));
-  $('#log').scrollTop = $('#log').scrollHeight;
+  const lines = logEntries.filter((e) => e.kind !== 'rule').map(logLine);
+  if (logDesc()) lines.reverse();
+  $('#log').replaceChildren(...lines);
+  logScrollNewest();
+}
+// Settings > General > Log Display: 'desc' (default) puts the newest line at the top, 'asc' at the bottom.
+function logDesc() { try { return localStorage.getItem('opt-logorder') !== 'asc'; } catch { return true; } }
+function logScrollNewest() {
+  const el = $('#log');
+  el.classList.toggle('desc', logDesc());
+  el.scrollTop = logDesc() ? 0 : el.scrollHeight;
 }
 
 function oppStatus(key = '', params = {}, thinking = false) {
@@ -5344,7 +5353,7 @@ $('#btn-home-full').onclick = () => $('#btn-full').click();
 function setLog(open) {
   document.body.classList.toggle('log-open', open);
   $('#btn-log').setAttribute('aria-pressed', String(open));
-  if (open) $('#log').scrollTop = $('#log').scrollHeight;
+  if (open) logScrollNewest();
 }
 $('#btn-log').onclick = () => setLog(!document.body.classList.contains('log-open'));
 $('#btn-settings').onclick = () => openSettings('settings');
@@ -5390,6 +5399,15 @@ for (const id of ['opt-anim', 'opt-evo', 'opt-oppcard', 'opt-showmyprizes', 'opt
   try { const v = localStorage.getItem(id); if (v != null) $('#' + id).checked = v === '1'; } catch { /* storage unavailable */ }
   $('#' + id).addEventListener('change', (e) => { if (id.startsWith('opt-show')) { try { render(); } catch { /* no game yet */ } } try { localStorage.setItem(id, e.target.checked ? '1' : '0'); } catch { /* ignore */ } });
 }
+// Log Display: two buttons, one picked. Saved like the switches above.
+function syncLogOrder() {
+  const v = logDesc() ? 'desc' : 'asc';
+  for (const b of document.querySelectorAll('#opt-logorder button')) b.setAttribute('aria-checked', String(b.dataset.v === v));
+}
+for (const b of document.querySelectorAll('#opt-logorder button')) {
+  b.onclick = () => { try { localStorage.setItem('opt-logorder', b.dataset.v); } catch { /* ignore */ } syncLogOrder(); renderLog(); };
+}
+syncLogOrder();
 // The rules page highlights the rules you are playing with (or the tab picked on the start screen).
 $('#btn-rules').onclick = $('#start-rules').onclick = () => {
   if (!$('#settings').hidden) closeSettings(); // How to play now opens from Settings
