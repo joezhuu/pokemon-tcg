@@ -1639,6 +1639,16 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           t.energy.push(...o.discard.splice(o.discard.indexOf(en), 1)); this.plog(o, 'log.energy', { c: C(en), m: t.name });
         }
       }
+      if (fx.searchToTop && p.deck.length) { // Time Manipulation (Dialga SSP): N cards from the deck go on top after a shuffle; the first pick is drawn first
+        const got = [];
+        for (let k = 0; k < fx.searchToTop && p.deck.length; k++) {
+          const x = await this.pickCard(p, 'search', p.deck, 'prompt.q.searchAny', { c: atk.name }, 'Choose a card to put on top of your deck.', { of: fx.searchToTop, unique: false, ai: (y) => (y.ttype === 'supporter' ? 3 : y.kind === 'pokemon' ? 2 : 1) });
+          if (!x) break;
+          got.push(p.deck.splice(p.deck.indexOf(x), 1)[0]);
+        }
+        this.shuffleDeck(p); p.deck.push(...got.reverse());
+        if (got.length) this.plog(p, 'log.stackedTop', { n: got.length });
+      }
       if (fx.bothKO) { // Destined Fight (Annihilape SSP): both Active Pokémon are Knocked Out
         if (o.active && !this.effectsBlocked(o.active)) o.active.damage = Math.max(o.active.damage, o.active.maxHp);
         a.damage = Math.max(a.damage, a.maxHp);
