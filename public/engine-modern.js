@@ -70,6 +70,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (tool(a, 'lightBall') && a.name === 'Pikachu ex' && d?.card.tags?.includes('ex') && o?.active === d) n += 50; // Light Ball
       if (q?.flags.kieran && (d?.card.tags?.includes('ex') || d?.card.tags?.includes('V')) && o?.active === d) n += 30; // Kieran
       if (a.card.powerKind === 'adrenaPower' && this.powerOn(a) && a.energyTypes.some((t) => t === 'Darkness' || t === 'Any')) n += 100; // Adrena-Power (Okidogi)
+      if (a.card.powerKind === 'compoundEyes' && this.powerOn(a) && d && o?.active === d && d.card.power?.ability) n += 50; // Compound Eyes (Galvantula SFA)
       if (q && d && o?.active === d && d.card.stage > 0) n += 30 * this.allMons(q).filter((x) => x.card.powerKind === 'primalKnowledge' && this.powerOn(x)).length; // Primal Knowledge (Carracosta SCR): vs an Evolution Pokémon
       return n + this.megaAttackBonus(a, q);
     },
