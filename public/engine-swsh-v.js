@@ -44,6 +44,7 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
     // Returns false when it is prevented: Wave Veil protects the Bench, Infiltrator flips.
     async swshBenchShield(q, m, src, n) {
       if (q.bench.includes(m) && this.allMons(q).some((x) => x.card.powerKind === 'waveVeil' && this.powerOn(x))) { this.log('log.waveVeil', { m: m.name }, 'status'); return false; }
+      if (q.bench.includes(m) && !m.card.ruleBox && this.allMons(q).some((x) => x.card.powerKind === 'flowerCurtain' && this.powerOn(x))) { this.log('log.waveVeil', { m: m.name }, 'status'); return false; } // Flower Curtain (Shaymin, DRI): no Rule Box only
       if (n > 0 && m.card.powerKind === 'infiltrator' && this.powerOn(m)) {
         this.log('log.power.auto', { m: m.name, pw: m.card.power.name }, 'status');
         if (await this.flip('power', { pw: m.card.power.name }, [{ key: 'coin.o.preventDamage', params: {} }, { key: 'coin.o.nothing', params: {} }])) return false;
