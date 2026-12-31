@@ -1049,6 +1049,7 @@ export class Game {
       if (fx.timesDefCounters) base = fx.timesDefCounters * d.counters; // Follow-Up Claw
       if (fx.timesOppEnergyAll) base = fx.timesOppEnergyAll * (foe ? this.allMons(foe).reduce((t, x) => t + x.energyTypes.length, 0) : 0); // Energy Crush
       if (fx.bonusIfStadiumName && this.stadium?.card.name.includes(fx.bonusIfStadiumName.name)) base += fx.bonusIfStadiumName.n; // Brutal Lands ("Legendary") // Bug Out: the damage comes from the reveal (modernPreDamage)
+      if (fx.timesBenchMega && me) base = fx.timesBenchMega * me.bench.filter((x) => x.card.tags?.includes('Mega')).length; // Sage's Command
       if (fx.plusAllBench) base += fx.plusAllBench * this.players.reduce((t, q) => t + q.bench.length, 0);
       if (fx.plusTypeEnergyAll && me) base += fx.plusTypeEnergyAll.n * this.allMons(me).reduce((t, x) => t + x.energyTypes.filter((y) => isType(y, fx.plusTypeEnergyAll.type)).length, 0);
       if (fx.timesAttachedNameAll) base = fx.timesAttachedNameAll.n * (me ? this.allMons(me).reduce((t, x) => t + x.energy.filter((en) => en.name === fx.timesAttachedNameAll.name).length, 0) : 0);

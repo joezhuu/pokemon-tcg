@@ -1823,6 +1823,12 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           o.hand.splice(o.hand.indexOf(x), 1); const nm = new Mon(x, this.turn); o.bench.push(nm); this.plog(o, 'log.bench', { c: C(x) }); await this.modernBenched(o, nm);
         }
       }
+      if (fx.reorderEitherTop) { // Future Sight: the top N of either deck, put back in any order
+        const q = (await this.yesNo(p, 'prompt.q.futureSightOwn', { c: atk.name }, "Look at your own deck? (No: the opponent's deck)", 1)) ? p : o;
+        const top = q.deck.splice(-Math.min(fx.reorderEitherTop, q.deck.length)), order = [];
+        while (top.length > 1) { const x = await this.pickCard(p, 'search', top, 'prompt.q.reorderTop', { c: atk.name, k: order.length + 1 }, 'Choose the card to put back next (the last one you choose ends up on top).', { look: top, unique: false, ai: () => 1 }); order.push(...top.splice(top.indexOf(x || top[0]), 1)); }
+        order.push(...top); q.deck.push(...order);
+      }
       if (fx.koOppHpLE) for (const x of this.allMons(o).filter((y) => y.hpLeft <= fx.koOppHpLE && !this.effectsBlocked(y))) { x.damage = Math.max(x.damage, x.maxHp); this.log('log.terminalPeriod', { m: x.name }, 'dmg'); } // Soul Destroyer
       if (fx.shuffleAllEnergySelf && this.allMons(p).includes(a) && a.energy.length) { const n = a.energy.length; p.deck.push(...a.energy.splice(0)); this.shuffleDeck(p); this.plog(p, 'log.t.shuffledBack', { c: atk.name, n }); } // Sonic Ripper
       if (fx.koExtraPrize && d && d.damage >= d.maxHp) d.extraPrize = fx.koExtraPrize; // Mysterious Signal: KO'd by this attack's damage

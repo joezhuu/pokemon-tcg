@@ -608,7 +608,7 @@ export function installSm(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH })
       }
       if (fx.eruption) {
         let n = 0;
-        for (const q of [p, o]) if (q.deck.length) { const x = q.deck.pop(); q.discard.push(x); this.plog(q, 'log.milledCard', { c: C(x) }); if (x.kind === 'energy') n++; }
+        for (const q of [p, o]) if (q.deck.length) { const x = q.deck.pop(); q.discard.push(x); this.plog(q, 'log.milledCard', { c: C(x) }); if (x.kind === (fx.eruptionKind || 'energy')) n++; } // eruptionKind: Magic Tentacle counts Trainers
         bonus += fx.eruption * n;
       }
       // Swim: if any of the opponent's Pokémon has Water Energy, the damage may go to a Benched Pokémon instead.
