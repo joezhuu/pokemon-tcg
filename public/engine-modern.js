@@ -1767,11 +1767,15 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       }
       if (fx.attachHandTypeN) { // Full Heart: up to N Basic Energy of a type from the hand to your Pokémon in any way
         for (let k = 0; k < fx.attachHandTypeN.n; k++) {
-          const en = await this.pickCard(p, 'discard', p.hand.filter((x) => basicEnergy(x) && x.energyType === fx.attachHandTypeN.type), 'prompt.q.energyFromHand', { c: atk.name }, `You may attach a Basic ${fx.attachHandTypeN.type} Energy from your hand.`, { of: fx.attachHandTypeN.n, none: true, unique: false, ai: () => 1 });
+          const en = await this.pickCard(p, 'discard', p.hand.filter((x) => basicEnergy(x) && (!fx.attachHandTypeN.type || x.energyType === fx.attachHandTypeN.type)), 'prompt.q.energyFromHand', { c: atk.name }, `You may attach a Basic ${fx.attachHandTypeN.type || ''} Energy from your hand.`, { of: fx.attachHandTypeN.n, none: true, unique: false, ai: () => 1 });
           if (!en) break;
           const t = await this.pickMon(p, 'attachTo', this.allMons(p), 'prompt.q.attachTo', { c: atk.name }, `Attach ${en.name} to which Pokémon?`, (x) => (x.card.attacks.some((y) => y.cost.includes(en.energyType)) ? 2 : 0) - x.energy.length * 0.3);
           await this.attachHandCard(p, en, t);
         }
+      }
+      if (fx.attachHandSelfHeal && p.hand.some((x) => x.kind === 'energy') && this.allMons(p).includes(a)) { // But First, Food (Snorlax TWM): an Energy card from the hand onto this Pokémon; then heal
+        const en = await this.pickCard(p, 'discard', p.hand.filter((x) => x.kind === 'energy'), 'prompt.q.energyFromHand', { c: atk.name }, 'Attach an Energy card from your hand to this Pokémon.', { unique: false, ai: () => 1 });
+        if (en) { await this.attachHandCard(p, en, a); if (a.damage) await this.heal(a, fx.attachHandSelfHeal); }
       }
       if (fx.frigidFangs) { o.until.frigidFangs = this.turn + 1; this.log('log.frigidFangs', { P: PL(o) }, 'status'); } // Frigid Fangs
       if (fx.statusIfDefType && d && o.active === d && d.card.type === fx.statusIfDefType.type && !this.effectsBlocked(d)) this.applyStatus(d, fx.statusIfDefType.s); // Ice Age
