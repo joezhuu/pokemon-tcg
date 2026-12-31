@@ -210,7 +210,15 @@ export function cpuScore(game, p, a) {
       const m = a.target, before = energyProgress(m), after = energyProgress(m, [...m.payTypes, a.card.energyType]);
       const gain = after - before;
       const enablesNow = m === me && m.card.attacks.some((x) => !canPay(m.payTypes, x.cost) && canPay([...m.payTypes, a.card.energyType], x.cost));
-      return (enablesNow ? 92 : 45) + gain * 40 + (m === me ? 6 : 0);
+      // A small, non-lethal hit does not need this turn's Energy: hold it for a benched Pokémon that will attack later.
+      let chip = false;
+      if (enablesNow) {
+        const pay = [...m.payTypes, a.card.energyType];
+        const outs = game.attacksOf(m).map((x, i) => [x, i]).filter(([x]) => !canPay(m.payTypes, x.cost) && canPay(pay, x.cost)).map(([, i]) => attackOutcome(game, p, i));
+        chip = outs.length > 0 && outs.every((r) => r.min < them.hpLeft && r.avg <= 80)
+          && p.bench.some((b) => energyProgress(b) < 1 && energyProgress(b, [...b.payTypes, a.card.energyType]) > energyProgress(b));
+      }
+      return (enablesNow ? (chip ? 40 : 92) : 45) + gain * 40 + (m === me ? 6 : 0);
     }
     case 'retreat': {
       const stuck = me.status.asleep || me.status.paralyzed || me.status.confused;

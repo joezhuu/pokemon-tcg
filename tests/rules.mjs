@@ -1495,5 +1495,17 @@ const sm = (c) => /^sm\d|^smp|^sm75|^sm35/.test(c.set || '');
   const withNeed = cpuScore(g, me, mk());
   me.active.energy = [en('Metal'), en('Metal'), en('Metal')];
   const noNeed = cpuScore(g, me, mk());
-  check('Night Stretcher: high score when it gets the Energy for an attack', withNeed > 50 && noNeed < 50, `${withNeed} ${noNeed}`);}console.log(`scenario checks: ${passed} passed, ${failed} failed`);
+  check('Night Stretcher: high score when it gets the Energy for an attack', withNeed > 50 && noNeed < 50, `${withNeed} ${noNeed}`);}{ // Feedback: a non-lethal small hit does not need this turn's attachment; hold it for a benched Pokemon
+  const { cpuScore } = await import('../public/ai.js');
+  const g = newGame(['swsh-charizard', 'swsh-zacian']);
+  const [me, op] = g.players;
+  me.active = mon(g, 'Bronzor', { pick: (c) => c.set === 'sv3' });
+  me.bench = [mon(g, 'Zacian V')];
+  op.active = mon(g, 'Muk');
+  const e = en('Metal');
+  me.hand = [e];
+  const sc = (target) => cpuScore(g, me, { kind: 'energy', card: e, target });
+  const act = sc(me.active), ben = sc(me.bench[0]);
+  check('Energy: hold the attachment for the bench when the Active only chips', ben > act, `active ${act} bench ${ben}`);
+}console.log(`scenario checks: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
