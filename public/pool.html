@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -38,6 +38,7 @@
     #big img { max-height: 88vh; max-width: 80vw; border-radius: 14px; }
     #big .big-rules { width: 42vw; max-width: 560px; max-height: 70vh; overflow: auto; margin: 0; font-size: 18px; line-height: 1.5; padding: 14px; }
     #big .big-admin, #big .big-rules { display: none !important; }
+    #big .big-en { width: 36vw; max-width: 460px; max-height: 70vh; overflow: auto; margin: 0; font-size: 18px; line-height: 1.5; padding: 14px; white-space: pre-wrap; background: #0f1c40; color: #fff; border-radius: 10px; font-family: inherit; }
     #big .big-x { position: absolute; top: 10px; right: 12px; border: 0; background: none; color: #fff; font-size: 20px; cursor: pointer; }
     #big .big-box { position: relative; }
     #big textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,.2); background: #0f1c40; color: #fff; }
@@ -75,6 +76,7 @@
       <div class="big-row">
         <img alt="">
         <pre class="big-rules rules" hidden></pre>
+        <pre class="big-en" hidden></pre>
       </div>
       <div class="big-admin">
         <textarea id="big-note" rows="3" placeholder="Comment for the card (needed for rework)"></textarea>
@@ -166,7 +168,7 @@ const stdSel = document.getElementById('std');
     new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) more(); }, { rootMargin: '600px' }).observe(end);
     function cardsHtml(rows) {
       return rows.map((c) => '<div class="card" data-id="' + c.id + '">'
-        + (c.pic ? '<img loading="lazy" src="' + esc(c.pic) + '" alt="" data-big="' + esc(c.pic) + '" data-rules="' + esc(isAdmin ? (c.rules || 'No rules text yet.') : '') + '" data-code="' + esc(isAdmin ? codeText(c.code) : '') + '">' : '<div style="min-height:200px"></div>')
+        + (c.pic ? '<img loading="lazy" src="' + esc(c.pic) + '" alt="" data-big="' + esc(c.pic) + '" data-rules="' + esc(isAdmin ? (c.rules || 'No rules text yet.') : '') + '" data-code="' + esc(isAdmin ? codeText(c.code) : '') + '" data-en="' + esc(c.en || '') + '">' : '<div style="min-height:200px"></div>')
         + '<b>' + esc(c.name) + '</b><small>' + esc(c.set_code) + ' #' + esc(c.number) + ' · ' + esc(c.set_name || '') + ' · ' + esc(c.lang) + '</small><br>'
         
         + (c.review_note ? '<p class="note">Feedback: ' + esc(c.review_note) + '</p>' : '')
@@ -197,6 +199,9 @@ const stdSel = document.getElementById('std');
       rules.textContent = img.dataset.rules || '';
       rules.textContent = img.dataset.code || 'No code yet.';
       rules.hidden = !img.dataset.rules;
+      const en = big.querySelector('.big-en');
+      en.textContent = img.dataset.en ? 'English translation (fan translation)\n\n' + img.dataset.en : '';
+      en.hidden = !img.dataset.en;
       big.querySelector('#big-note').value = '';
       big.querySelector('.big-admin').style.display = isAdmin ? 'block' : 'none';
       big.style.display = 'flex';

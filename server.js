@@ -22,6 +22,51 @@ import { db } from './db.js';
 const run = promisify(execFile);
 if (existsSync('.env')) process.loadEnvFile('.env');
 
+// The English text of a card as separate lines (name, ability, attacks, weakness...). The saved text is one run-on
+// string, so it is split here; a card that does not fit the pattern (a Trainer, say) keeps its plain text.
+function enLines(rules, codeJson, name) {
+  if (!rules) return undefined;
+  try {
+    const code = codeJson ? JSON.parse(codeJson) : {};
+    const h = /^(.*?) - (.*?) - (\d+) HP Pok.mon - (.*)$/s.exec(rules);
+    const t = /\s*Weakness: (.*?) Resistance: (.*?) Retreat: (\S+)(?: Illustrated by (.*))?$/s.exec(rules);
+    const tr = /^(.*?)\s*Trainer - (Supporter|Item|Stadium|Pok.mon Tool|Tool) (.*?)(?: Illustrated by (.*))?$/s.exec(rules);
+    if (!h && tr) return [`${tr[1] || name} - Trainer - ${tr[2]}`, '', tr[3], ...(tr[4] ? ['', 'Illustrated by ' + tr[4]] : [])].join('\n');
+    if (!h || !t) return rules;
+    let body = h[4].slice(0, h[4].length - (rules.length - t.index) + (h.index || 0));
+    body = rules.slice(rules.indexOf(h[4]), t.index);
+    const parts = body.split(/(?:^|\s)([GRWLPFDMNC]+)\s+(?=[A-Z])/);
+    let head = parts[0].trim();
+    const out = [];
+    let stage = head, evo = '';
+    const ev = /^(.*?) - Evolves from (.*)$/s.exec(head);
+    if (ev) { stage = ev[1]; evo = ev[2]; head = ''; }
+    if (!ev && parts.length > 1) head = '';
+    if (!ev && parts.length === 1) { const a = /^(Basic|Stage \d)\b\s*(.*)$/s.exec(head); stage = a ? a[1] : head; head = a ? a[2] : ''; }
+    let abilityText = '';
+    if (parts.length > 1 && !ev) { const a = /^(Basic|Stage \d)\b\s*(.*)$/s.exec(parts[0].trim()); if (a) { stage = a[1]; abilityText = a[2]; } }
+    else if (ev) abilityText = '';
+    out.push(`${h[1]} - ${h[2]} - ${h[3]} HP - ${stage}${evo ? ' (evolves from ' + evo + ')' : ''}`);
+    if (abilityText) {
+      const ai = code.abilityInfo;
+      const txt = ai?.text && abilityText.includes(ai.text) ? ai.text : '';
+      out.push('', 'Ability: ' + (ai?.name || abilityText.replace(/^Ability:\s*/, '')) + (txt ? '\n' + txt : ''));
+    } else if (head) out.push('', head);
+    const names = (code.attacks || []).map((a) => String(a.name).replace(/\s+[\d×x+-]+$/, ''));
+    for (let i = 1; i < parts.length; i += 2) {
+      let seg = (parts[i + 1] || '').trim();
+      const nm = names[(i - 1) / 2];
+      let title = '', rest = seg;
+      if (nm && seg.startsWith(nm)) { title = nm; rest = seg.slice(nm.length).trim(); }
+      const dmg = /^(\d+[+×x-]?)\s*/.exec(rest);
+      if (dmg) { title += ' ' + dmg[1]; rest = rest.slice(dmg[0].length); }
+      out.push('', `[${parts[i]}] ${title.trim() || seg}` + (rest ? '\n' + rest : ''));
+    }
+    out.push('', 'Weakness: ' + t[1], 'Resistance: ' + t[2], 'Retreat: ' + t[3]);
+    if (t[4]) out.push('', 'Illustrated by ' + t[4]);
+    return out.join('\n');
+  } catch { return rules; }
+}
 const { PORT = 8787, LOCAL_PORT = 8009 } = process.env;
 const KEV_DIR = resolve(process.env.KEV_DIR || join(import.meta.dirname, '..', 'kev'));
 const HF_HUB = join(process.env.HF_HOME || join(homedir(), '.cache', 'huggingface'), 'hub');
@@ -324,7 +369,7 @@ const server = createServer(async (req, res) => {
       ${from}
       ORDER BY c.set_date IS NULL, c.set_date DESC, c.set_code, c.lang, CAST(c.number AS INTEGER), c.id LIMIT ${PAGE} OFFSET ?`).all(q, set, set, offset);
     const total = db.prepare(`SELECT COUNT(*) AS n ${from}`).get(q, set, set).n;
-    const cards = rows.map((r) => ({ ...r, pic: r.local_img || r.img, rules: isAdmin ? r.rules : undefined, code: isAdmin && r.code ? JSON.parse(r.code) : undefined }));
+    const cards = rows.map((r) => ({ ...r, pic: r.local_img || r.img, rules: isAdmin ? r.rules : undefined, en: r.lang === 'JP' ? enLines(r.rules, r.code, r.name) : undefined, code: isAdmin && r.code ? JSON.parse(r.code) : undefined }));
     return send(res, 200, { cards, total, offset, next: offset + rows.length < total ? offset + rows.length : null });
   }
   // Admin review: approve, or send back for rework with a note.
