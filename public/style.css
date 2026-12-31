@@ -1582,6 +1582,14 @@ body #modal .dialog.sheet.big { width: 96vw !important; max-width: none !importa
 .pk-slot img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; }
 .pk-slot-label { position: absolute; bottom: -2px; left: 50%; transform: translate(-50%, 100%); font-size: 11px; font-weight: 700; color: rgba(255,255,255,.75); white-space: nowrap; }
 .pk-slot:has(.pk-slot-label) { margin-bottom: 14px; }
+/* Glass Trumpet: the Pokémon you picked, each with a box under it for the Energy dragged onto it. */
+.pk-mon { position: relative; width: 140px; display: flex; flex-direction: column; align-items: center; border-radius: 8px; }
+.pk-mon-img { width: 140px; aspect-ratio: 63 / 88; object-fit: cover; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+.pk-mon-drop { position: relative; margin-top: -44px; width: 72px; aspect-ratio: 63 / 88; border: 2px dashed rgba(255,255,255,.7); border-radius: 6px; background: rgba(10,20,50,.7); }
+.pk-mon-drop img { width: 100%; height: 100%; object-fit: cover; border-radius: 4px; display: block; }
+.pk-mon.full .pk-mon-drop { border: 2px solid var(--yellow); background: none; cursor: pointer; }
+.pk-mon.drop .pk-mon-img { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.pk-mon.drop .pk-mon-drop { border-color: var(--yellow); background: rgba(255,203,5,.2); }
 .pk-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px; padding: 6px 4px 10px; align-content: start; }
 .pk-card { position: relative; border-radius: 7px; }
 .pk-card img { width: 100%; display: block; border-radius: 7px; box-shadow: 0 6px 16px rgba(0,0,0,.5); }
@@ -1871,6 +1879,7 @@ button.pp-link.danger { color: #ff8d8d; }
 .mon.tp-target .top-card, #hand .hcard.tp-target { cursor: pointer; outline: 3px solid rgba(255, 203, 5, .55); outline-offset: 2px; border-radius: 8px; animation: tp-glow 1.4s ease-in-out infinite; }
 .mon.tp-on .top-card, #hand .hcard.tp-on { outline: 4px solid #ffcb05; animation: none; box-shadow: 0 0 18px rgba(255, 203, 5, .8); }
 #hand .hcard.tp-on { transform: translateY(calc(var(--lift, 0px) - 16px)) rotate(var(--rot, 0deg)); }
+.mon .tp-badge { right: auto; left: -8px; z-index: 30; } /* a Pokémon's HP sits top right: the tick goes top left */
 .tp-badge { position: absolute; top: -8px; right: -8px; z-index: 5; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; background: #ffcb05; color: #2a2a2a; font-weight: 800; font-size: 13px; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
 @keyframes tp-glow { 50% { outline-color: rgba(255, 203, 5, .15); } }
 @media (prefers-reduced-motion: reduce) { .mon.tp-target .top-card, #hand .hcard.tp-target { animation: none; } }

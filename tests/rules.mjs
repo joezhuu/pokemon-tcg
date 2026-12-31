@@ -1347,6 +1347,29 @@ const sm = (c) => /^sm\d|^smp|^sm75|^sm35/.test(c.set || '');
     check('Cyrano: the 3 picks are in the hand', [exs[0], exs[1], exs[3]].every((x) => me.hand.includes(x)));
     delete g.controllers[0].chooseMany;
   }
+}{ // Glass Trumpet: one answer picks the Pokémon and the Energy for each (a player's screen: board, then a window)
+  const g = newGame(['swsh-charizard', 'swsh-zacian']);
+  const [me] = g.players;
+  const gt0 = Object.values(CARDS).find((x) => x.tkind === 'glassTrumpet') || { id: 'SCR-135', name: 'Glass Trumpet', kind: 'trainer', trainer: 'item', ttype: 'item', tkind: 'glassTrumpet', set: 'sv7' };
+  const gt = { ...gt0, uid: uid++ };
+  if (!gt) check('Glass Trumpet card found', false);
+  else {
+    me.active = mon(g, 'Muk');
+    me.active.stack[0] = { ...me.active.stack[0], tera: true };
+    const col = () => { const m = mon(g, 'Pawmi'); m.stack[0] = { ...m.stack[0], type: 'Colorless' }; return m; };
+    const [a, b, c] = [col(), col(), col()];
+    me.bench = [a, b, c];
+    const e1 = card('Basic Fire Energy') || card('Fire Energy'), e2 = card('Basic Water Energy') || card('Water Energy');
+    me.discard = [e1, e2].filter(Boolean);
+    me.hand = [gt];
+    let asked = null;
+    g.controllers[0].attachStage = async (gg, pp, pr) => { asked = pr; return [{ uid: String(e2.uid), to: c.id }, { uid: String(e1.uid), to: a.id }]; };
+    const act = g.legalActions(me).find((x) => x.kind === 'trainer' && x.card === gt);
+    if (act) await g.perform(me, act);
+    check('Glass Trumpet: one window for up to 2 of 3 Colorless Pokémon', asked?.max === 2 && asked?.mons.length === 3, `${asked?.max} ${asked?.mons?.length}`);
+    check('Glass Trumpet: each Pokémon gets the Energy dragged onto it', c.energy[0] === e2 && a.energy[0] === e1 && !b.energy.length && !me.discard.some((x) => x === e1 || x === e2), `${a.energy.length} ${b.energy.length} ${c.energy.length}`);
+    delete g.controllers[0].attachStage;
+  }
 }{ // Iron Leaves ex (Rapid Vernier): switch in, then one answer moves the chosen Energy from any of your Pokémon
   const g = newGame(['swsh-charizard', 'swsh-zacian'], { answers0: ['yes'] });
   const [me] = g.players;

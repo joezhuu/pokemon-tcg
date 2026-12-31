@@ -1202,6 +1202,25 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         }
         case 'friendsInPaldea': L('drew', { n: this.draw(p, 3) }); break;
         case 'glassTrumpet': {
+          // A player's screen: pick up to 2 Pokémon on the board first, then drag an Energy from the discard pile onto each.
+          const ctl = this.controllers[p.idx];
+          const bench = p.bench.filter((x) => x.card.type === 'Colorless');
+          const max = Math.min(2, bench.length, p.discard.filter(basicEnergy).length);
+          if (ctl.attachStage && max > 0) {
+            const ans = (await ctl.attachStage(this, p, { title: 'prompt.gen.title', text: 'prompt.q.trumpetMons', drag: 'prompt.q.trumpetDrag',
+              params: { c: C(c) }, mons: bench, energy: p.discard.filter(basicEnergy), pool: [...p.discard], max })) || [];
+            const done = new Set();
+            for (const { uid, to } of ans) {
+              const t = bench.find((m) => String(m.id) === String(to));
+              const en = p.discard.find((x) => String(x.uid) === String(uid) && basicEnergy(x));
+              if (!t || !en || done.has(t) || done.size >= max) continue;
+              done.add(t);
+              await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: en });
+              t.energy.push(this.pullFromDiscard(p, en));
+              this.plog(p, 'log.energy', { c: C(en), m: t.name });
+            }
+            break;
+          }
           const used = [];
           for (let k = 0; k < 2 && p.discard.some(basicEnergy); k++) {
             const pool = p.bench.filter((x) => x.card.type === 'Colorless' && !used.includes(x));

@@ -3828,6 +3828,22 @@ class HumanController {
     return energyStage(prompt);
   }
 
+  // Glass Trumpet: pick up to prompt.max Pokémon on the board, then a window shows them on top and your discard
+  // pile below; drag a Basic Energy onto each. Answer: [{ uid, to }] (the Energy, the Pokémon it goes on).
+  async attachStage(g, p, prompt) {
+    if (this.myGame !== gameId) return stale();
+    await handoff(p);
+    if (this.myGame !== gameId) return stale();
+    const targets = prompt.mons.map((m) => ({ id: String(m.id), mon: m }));
+    const picked = await chooseOnTable(prompt, { targets, max: prompt.max, noneOk: true });
+    const mons = (Array.isArray(picked) ? picked : []).map((id) => prompt.mons.find((m) => String(m.id) === id)).filter(Boolean);
+    if (!mons.length || this.myGame !== gameId) return [];
+    return openPicker({ prompt: { ...prompt, text: prompt.drag, en: '', min: mons.length },
+      slots: mons.map((m) => ({ mon: m, label: m.name })), noneOk: false,
+      picks: prompt.energy.map((c) => ({ id: String(c.uid), card: c })), pool: prompt.pool || prompt.energy,
+      done: (ids) => ids.map((uid, i) => uid && { uid, to: mons[i].id }).filter(Boolean) });
+  }
+
   // Pick up to prompt.max cards in one window (Buddy-Buddy Poffin: up to 2). Every copy can be picked.
   chooseMany(g, p, prompt) {
     if (this.myGame !== gameId) return stale();
@@ -3929,6 +3945,11 @@ function openPicker({ prompt, slots, picks, pool, noneOk, words = [], done }) {
     const draw = () => {
       root.querySelector('.pk-slots').innerHTML = slots.map((sl, i) => {
         const f = filled[i];
+        // A Pokémon to drop a card on (Glass Trumpet): its picture, with the card tucked under its bottom edge.
+        if (sl.mon) {
+          return `<div class="pk-mon ${f ? 'full' : ''}" data-slot="${i}"><img class="pk-mon-img" src="${sl.mon.card.img}" alt="${esc(sl.mon.name)}" draggable="false">
+            <div class="pk-mon-drop">${f ? `<img src="${f.card.img}" alt="${esc(cardName(f.card))}" draggable="false">` : ''}</div></div>`;
+        }
         return `<div class="pk-slot ${f ? 'full' : ''}" data-slot="${i}">${f ? `<img src="${f.card.img}" alt="${esc(cardName(f.card))}" data-inspect="c${f.card.uid}">` : ''}
           ${sl.label ? `<span class="pk-slot-label">${esc(sl.label)}</span>` : ''}</div>`;
       }).join('');
@@ -3991,14 +4012,14 @@ function openPicker({ prompt, slots, picks, pool, noneOk, words = [], done }) {
       });
       root.addEventListener('dragover', (e) => {
         const sl = e.target.closest('[data-slot]');
-        root.querySelectorAll('.pk-slot.drop').forEach((x) => x !== sl && x.classList.remove('drop'));
+        root.querySelectorAll('[data-slot].drop').forEach((x) => x !== sl && x.classList.remove('drop'));
         if (!sl) return;
         e.preventDefault();
         sl.classList.add('drop');
       });
       root.addEventListener('drop', (e) => {
         const sl = e.target.closest('[data-slot]');
-        root.querySelectorAll('.pk-slot.drop').forEach((x) => x.classList.remove('drop'));
+        root.querySelectorAll('[data-slot].drop').forEach((x) => x.classList.remove('drop'));
         if (!sl) return;
         e.preventDefault();
         const s = stacks[Number(e.dataTransfer.getData('text/plain'))], i = Number(sl.dataset.slot);
@@ -4854,6 +4875,7 @@ class RemoteController {
   chooseGroups(g, p, prompt) { return this.ask('groups', g, p, prompt); }
   chooseMany(g, p, prompt) { return this.ask('many', g, p, prompt); }
   energyStage(g, p, prompt) { return this.ask('energyStage', g, p, prompt); }
+  attachStage(g, p, prompt) { return this.ask('attachStage', g, p, prompt); }
   setupBench(g, p, basics) { return this.ask('bench', g, p, basics); }
 }
 
@@ -5000,6 +5022,7 @@ async function onRoomMessage(m) {
     else if (m.kind === 'groups') ans = await guestCtl.chooseGroups(g, p, dec(g, m.payload));
     else if (m.kind === 'many') ans = await guestCtl.chooseMany(g, p, dec(g, m.payload));
     else if (m.kind === 'energyStage') ans = await guestCtl.energyStage(g, p, dec(g, m.payload));
+    else if (m.kind === 'attachStage') ans = await guestCtl.attachStage(g, p, dec(g, m.payload));
     else if (m.kind === 'bench') ans = await guestCtl.setupBench(g, p, dec(g, m.payload));
     if (cut !== guestCut) return; // an undo cancelled this decision
     roomSend({ t: 'answer', id: m.id, value: enc(ans) });
