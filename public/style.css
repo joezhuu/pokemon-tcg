@@ -1324,6 +1324,9 @@ html.in-app header:not(.start-hero) { padding-left: 92px; -webkit-user-select: n
 html.in-app .start-lang { top: 12px; }
 html.in-app body { -webkit-user-select: none; user-select: none; } /* an app, not a document: no text selection while dragging cards */
 html.in-app input, html.in-app textarea { -webkit-user-select: text; user-select: text; }
+/* The game table in a browser too: a press-and-drag on a card or an Energy must not paint the board blue. */
+#table, #table *, .pay-fly { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
+#table input, #table textarea, #log, #log * { -webkit-user-select: text; user-select: text; }
 
 /* Japanese: the Latin display fonts have no kana/kanji, so the system's Japanese fonts take over. */
 html:lang(ja) { font-family: Nunito, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", ui-sans-serif, system-ui, sans-serif; }
