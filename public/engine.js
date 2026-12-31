@@ -2353,6 +2353,7 @@ export class Game {
     const O = (key, params = {}) => ({ key: 'coin.o.' + key, params });
     const flip = (heads, tails) => this.flip('attack', { atk: atk.name }, [heads, tails]);
     const recoil = async (n) => { await this.hit(null, a, n); a.damage += n; this.log('log.recoil', { m: a.name, n }, 'dmg'); };
+    if (fx.healIfHeads && heads1 && this.allMons(p).includes(a) && a.damage) await this.heal(a, fx.healIfHeads); // Magical Leaf (Floragato, JTG)
     if (fx.healAll && a.damage) await this.heal(a, a.damage);
     if (fx.healIfDamage && dealt > 0) await this.heal(a, fx.healIfDamage);
     if (fx.heal) await this.heal(a, fx.heal);
@@ -2588,7 +2589,8 @@ export class Game {
       if (m.status.poisoned) { const pd = (typeof m.status.poisoned === 'number' ? 10 * m.status.poisoned : 10) + (this.modern && this.stadiumIs('perilousJungle') && m.card.type !== 'Darkness' ? 20 : 0) + (this.modern && this.opp(q).active?.card.powerKind === 'toxicSubjugation' && this.powerOn(this.opp(q).active) ? 50 : 0); /* Perilous Jungle: 2 more on non-Darkness; Toxic Subjugation (Pecharunt Active): 5 more */ await this.hit(null, m, pd, ['poison']); m.damage += pd; any = true; this.log('log.poison', { m: m.name, n: pd }, 'status'); }
       if (m.status.burned) {
         any = true;
-        await this.hit(null, m, 20, ['burn']); m.damage += 20;
+        const bd = 20 + (this.modern && this.allMons(this.opp(q)).some((x) => x.card.powerKind === 'magmaSurge' && this.powerOn(x)) ? 30 : 0); // Magma Surge (Magmortar, JTG)
+        await this.hit(null, m, bd, ['burn']); m.damage += bd;
         this.log('log.burn', { m: m.name }, 'status');
         if (await this.flip('burn', { m: m.name }, [{ key: 'coin.o.unburn', params: {} }, { key: 'coin.o.stillBurned', params: {} }])) { delete m.status.burned; this.log('log.unburned', { m: m.name }, 'status'); }
       }
