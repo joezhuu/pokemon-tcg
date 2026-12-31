@@ -692,8 +692,8 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
       if (fx.discardTypeTimes) {
         const types = fx.discardTypeTimes.types.filter((t) => a.energy.some((en) => !en.special && en.energyType === t));
         if (types.length) {
-          const t = types.length === 1 ? types[0] : await this.pick(p, 'type', 'prompt.gen.title', 'prompt.q.whichType', types.map((x) => ({ id: x, label: { key: 'type.' + x }, en: x, ai: a.energy.filter((en) => en.energyType === x).length })), { params: { c: atk.name }, en: 'Discard which type of Energy?' });
-          const pool = a.energy.filter((en) => !en.special && en.energyType === (types.includes(t) ? t : types[0]));
+          const t = types.length === 1 || fx.discardTypeTimes.anyBasic ? types[0] : await this.pick(p, 'type', 'prompt.gen.title', 'prompt.q.whichType', types.map((x) => ({ id: x, label: { key: 'type.' + x }, en: x, ai: a.energy.filter((en) => en.energyType === x).length })), { params: { c: atk.name }, en: 'Discard which type of Energy?' });
+          const pool = a.energy.filter((en) => !en.special && (fx.discardTypeTimes.anyBasic || en.energyType === (types.includes(t) ? t : types[0]))); // anyBasic: Voltaic Hammer
           const n = await this.pickNumber(p, 'drawN', Math.min(fx.discardTypeTimes.max, pool.length), 'prompt.q.discardSelfHowMany', { c: atk.name, n: fx.discardTypeTimes.n }, `How many do you discard (${fx.discardTypeTimes.n} more damage each)?`, (k) => k);
           for (const en of pool.slice(0, n)) p.discard.push(...a.energy.splice(a.energy.indexOf(en), 1));
           bonus += fx.discardTypeTimes.n * n;

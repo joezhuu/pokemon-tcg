@@ -671,6 +671,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
             case 'torrentialHeart': if (usable(mon) && p.active === mon && mon.hpLeft > 50 && !mon.effects.boost) A('put 5 damage counters on this Pokémon: its attacks do 120 more damage to the Active Pokémon this turn. Once per turn.'); break; // Feraligatr (offered only while Active)
             case 'unitySquad': if (usable(mon) && p.active === mon && p.bench.some((x) => x.name.includes('Falinks')) && p.deck.some((x) => basicEnergy(x) && x.energyType === 'Fighting')) A('attach a Basic Fighting Energy from your deck to each of your Benched Falinks. Once per turn, only while Active.'); break; // Falinks (M7)
             case 'aerialDraw': if (usable(mon) && p.deck.length) A('draw a card. Once per turn.'); break; // Toucannon
+            case 'buddyBoost': if (usable(mon) && p.hand.some((x) => basicEnergy(x) && (x.energyType === 'Fire' || x.energyType === 'Lightning'))) A('attach a Basic Fire and/or a Basic Lightning Energy from your hand to your Electivire and Magmortar. Once per turn.'); break; // Magmortar (DLR)
             case 'slipperyOil': if (usable(mon) && o.active && o.bench.length) A("switch out the opponent's Active Pokémon to the Bench (they choose the new Active). Once per turn."); break; // Arboliva (DLR)
             case 'bigBonus': if (usable(mon) && p.deck.length && this.allMons(p).filter((x) => this.attacksOf(x).some((a) => a.name === 'Pay Day')).length >= 2) A('draw 2 cards (2 or more of your Pokémon have Pay Day). Once per turn.'); break; // Persian (M7)
         case 'waveSeeker': if (usable(mon) && p.active === mon && p.deck.some((x) => x.ttype === 'supporter')) A('take a Supporter card from your deck. Once per turn, only while Active.'); break; // Mega Lucario Z ex (M7)
@@ -1022,6 +1023,16 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           for (const t of p.bench.filter((x) => x.name.includes('Falinks'))) { const en = p.deck.find((x) => basicEnergy(x) && x.energyType === 'Fighting'); if (!en) break; await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: en }); t.energy.push(this.searchDeck(p, en)); this.plog(p, 'log.energy', { c: C(en), m: t.name }); }
           shuffle(p.deck); break;
         case 'aerialDraw': this.plog(p, 'log.t.drewN', { n: this.draw(p, 1) }); break;
+        case 'buddyBoost': { // Magmortar (DLR): a Basic Fire and/or a Basic Lightning Energy from the hand to Electivire / Magmortar
+          const targets = this.allMons(p).filter((x) => x.name === 'Electivire' || x.name === 'Magmortar');
+          for (const ty of ['Fire', 'Lightning']) {
+            const en = await this.pickCard(p, 'discard', p.hand.filter((x) => basicEnergy(x) && x.energyType === ty), 'prompt.q.energyFromHand', { c: power.name }, `Attach a Basic ${ty} Energy from your hand?`, { none: true, unique: false, ai: () => 1 });
+            if (!en) continue;
+            const t = await this.pickMon(p, 'attachTo', targets, 'prompt.q.attachTo', { c: power.name }, `Attach ${en.name} to which Pokémon?`, (x) => (x === p.active ? 2 : 0) + (x.card.type === ty ? 1 : 0));
+            if (t) await this.attachHandCard(p, en, t);
+          }
+          break;
+        }
         case 'slipperyOil': { // Arboliva: the opponent picks their new Active
           const oo = this.opp(p), d = oo.active;
           const t = await this.pickMon(oo, 'whirlwind', oo.bench, 'prompt.whirlwind.text', {}, 'Your Active Pokémon is switched out: choose which Benched Pokémon becomes Active.', (x) => x.hpLeft / 10);

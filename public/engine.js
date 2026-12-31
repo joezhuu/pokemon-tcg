@@ -2324,6 +2324,7 @@ export class Game {
     if (fx.flipHeal && a.damage && (await flip(O('heal', { n: fx.flipHeal }), O('nothing')))) await this.heal(a, fx.flipHeal);
     if (fx.draw) this.plog(p, 'log.t.drewN', { n: this.draw(p, fx.draw) });
     if (fx.flipDraw && (await flip(O('draw', { n: fx.flipDraw }), O('nothing')))) this.plog(p, 'log.t.drewN', { n: this.draw(p, fx.flipDraw) });
+    if (fx.bothHandReset) for (const q of [p, o]) { this.shuffleHandIn(q); this.plog(q, 'log.t.newHand', { n: this.draw(q, fx.bothHandReset) }); } // Make Waves
     if (fx.handReset) { this.shuffleHandIn(p); this.plog(p, 'log.t.newHand', { n: this.draw(p, fx.handReset) }); }
     if (fx.handResetOppHand) { const n = this.opp(p).hand.length; this.shuffleHandIn(p); this.plog(p, 'log.t.newHand', { n: this.draw(p, n) }); } // Mimic: draw 1 for each card in the opponent's hand
     const family = fx.callFamily || fx.callFriend;
