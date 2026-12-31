@@ -2596,6 +2596,8 @@ export class Game {
     if (this.modern && p.flags.amarys && p.hand.length >= 5) { const n = p.hand.length; p.discard.push(...p.hand.splice(0)); this.plog(p, 'log.amarys', { n }); }
     // Permeating Chill: at the end of this player's turn, damage counters on the marked Pokémon.
     if (this.modern) for (const m of this.allMons(p)) if (m.effects.chill?.expires === this.turn) { const n = m.effects.chill.n; delete m.effects.chill; await this.spread(null, [[m, n]], { counters: true }); this.log('log.counters', { n: n / 10, list: m.name }, 'dmg'); }
+    // Slow Crunch (Pinsir TWM): the marked Pokémon is Knocked Out at the end of its owner's turn.
+    if (this.modern) for (const m of this.allMons(p)) if (m.effects.doom?.expires === this.turn) { delete m.effects.doom; m.damage = Math.max(m.damage, m.maxHp); this.log('log.doomKO', { m: m.name }, 'dmg'); }
     if (this.modern) for (const m of this.allMons(p)) if (m.effects.corrosive?.expires === this.turn) { p.discard.push(...this.removeFromPlay(p, m)); this.plog(p, 'log.fossilDiscarded', { m: m.name }); await this.refillActive(); }
     // Sand Stream (Team Rocket's Tyranitar in the Active Spot): 2 damage counters on each of the opponent's Basic PokAcmon.
     if (this.modern) for (const q of this.players) {

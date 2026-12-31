@@ -1701,6 +1701,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         if (o.active && !this.effectsBlocked(o.active)) o.active.damage = Math.max(o.active.damage, o.active.maxHp);
         a.damage = Math.max(a.damage, a.maxHp);
       }
+      if (fx.doomDef && d && o.active === d && !this.effectsBlocked(d)) { d.effects.doom = { expires: this.turn + 1 }; this.log('log.doomSet', { m: d.name }, 'status'); } // Slow Crunch (Pinsir TWM)
       if (fx.koIfDefSpecial && d && o.active === d && !this.effectsBlocked(d) && d.energy.some((en) => en.special)) { d.damage = Math.max(d.damage, d.maxHp); this.log('log.hydraBreath', { m: d.name }, 'dmg'); } // Bring Down the Axe (Haxorus SFA)
       if (fx.countersOnDamaged) { // Corrosive Winds (Yveltal SFA): damage counters on each of the opponent's damaged Pokémon
         const hits = this.allMons(o).filter((x) => x.damage && !this.effectsBlocked(x));
