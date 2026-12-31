@@ -691,7 +691,7 @@ export class Game {
 
     const d = o.active;
     const blockedBy = a?.effects.noAttack;
-    const modernBlock = a && (a.effects.cooldownAll || a.effects.noAttackAll ||
+    const modernBlock = a && (a.effects.cooldownAll || a.effects.noAttackAll || p.until.teamNoAttack === this.turn || // Unleash Lightning (Electivire SCR): none of your Pokémon
       (p.until.frigidFangs === this.turn && a.energy.length <= 2) || // Frigid Fangs (Walrein)
       (a.card.powerKind === 'bornToSlack' && this.powerOn(a) && !this.allMons(this.opp(p)).some((x) => x.card.tags?.includes('ex') || x.card.tags?.includes('V'))) || // Born to Slack (Slaking ex)
       (a.card.powerKind === 'powerSaver' && this.allMons(p).filter((x) => x.name.startsWith("Team Rocket's")).length < 4) ||
@@ -1998,9 +1998,10 @@ export class Game {
     if (a.status.confused) {
       this.learn('status.confused');
       if (!(await this.flip('confused', { m: a.name }, [O('attackGoes'), O('confusedHit')]))) {
-        await this.hit(null, a, 30);
-        a.damage += 30;
-        this.log('log.confusedHit', { m: a.name }, 'dmg');
+        const cn = typeof a.status.confused === 'number' ? a.status.confused : 30; // Disorienting Flash (Lanturn SCR): 80
+        await this.hit(null, a, cn);
+        a.damage += cn;
+        this.log('log.confusedHit', { m: a.name, n: cn }, 'dmg');
         return;
       }
     }

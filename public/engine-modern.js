@@ -1647,6 +1647,9 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           t.energy.push(...o.discard.splice(o.discard.indexOf(en), 1)); this.plog(o, 'log.energy', { c: C(en), m: t.name });
         }
       }
+      if (fx.teamLockout) p.until.teamNoAttack = this.turn + 2; // Unleash Lightning: during your next turn, your Pokémon can't attack
+      if (fx.confuseHeavy && d && o.active === d && !this.effectsBlocked(d)) { this.applyStatus(d, 'confused'); if (d.status.confused) d.status.confused = fx.confuseHeavy; } // Disorienting Flash: 8 counters instead of 3
+      if (fx.statusIfPrizes && d && o.active === d && !this.effectsBlocked(d) && p.prizes.length === fx.statusIfPrizes.n) this.applyStatus(d, fx.statusIfPrizes.status); // Electrifying Chance (Togedemaru SCR)
       if (fx.searchToTop && p.deck.length) { // Time Manipulation (Dialga SSP): N cards from the deck go on top after a shuffle; the first pick is drawn first
         const got = [];
         for (let k = 0; k < fx.searchToTop && p.deck.length; k++) {

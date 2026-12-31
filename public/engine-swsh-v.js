@@ -744,12 +744,14 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
       }
       // Ultimate Ray / Call to Muster: basic Energy from the deck, attached to your Pokémon in any way.
       if (fx.searchAttachAny) {
+        const quota = fx.searchAttachAny.types ? { ...fx.searchAttachAny.types } : null; // Jolting Charge (Joltik SCR): up to 2 of each named type
         for (let k = 0; k < fx.searchAttachAny.n; k++) {
-          const en = await this.pickCard(p, 'search', p.deck.filter(basicEnergy), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose a basic Energy to attach.', { of: fx.searchAttachAny.n, none: true, ai: () => 1 });
+          const en = await this.pickCard(p, 'search', p.deck.filter((x) => basicEnergy(x) && (!quota || quota[x.energyType] > 0)), 'prompt.q.searchEnergy', { c: atk.name }, 'Choose a basic Energy to attach.', { of: fx.searchAttachAny.n, none: true, ai: () => 1 });
           if (!en) break;
           const t = await this.pickMon(p, 'attachTo', this.allMons(p), 'prompt.q.attachTo', { c: atk.name }, `Attach ${en.name} to which Pokémon?`, (x) => -this.energyGap(x) * -1);
           await this.hooks.onAttach?.({ p: p.idx, mon: t.id, card: en });
           t.energy.push(this.searchDeck(p, en));
+          if (quota) quota[en.energyType]--;
           this.plog(p, 'log.energy', { c: C(en), m: t.name });
         }
         this.shuffleDeck(p);

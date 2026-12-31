@@ -278,7 +278,7 @@ export const STRINGS = {
   'log.status': '{m} is now {s}!',
   'log.coin': 'Coin flip: {h}.',
   'log.attack': "{P}: {m} used {atk}!",
-  'log.confusedHit': '{m} hurt itself in its confusion and took 30 damage!',
+  'log.confusedHit': '{m} hurt itself in its confusion and took {n} damage!',
   'log.sandMiss': "{m}'s attack missed because of Sand-attack!",
   'log.failed': '{atk} did nothing.',
   'log.lure': '{m} was lured into the Active Spot!',
