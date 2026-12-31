@@ -981,7 +981,8 @@ export class Game {
       if (fx.plusDiscardEnergy && me) base += fx.plusDiscardEnergy * me.discard.filter((x) => x.kind === 'energy').length; // Abyssal Flames
       if (fx.plusDiscardAncient && me) base += fx.plusDiscardAncient * me.discard.filter((x) => x.tags?.includes('Ancient') || x.tag === 'Ancient').length; // Vengeance Fletching
       if (fx.bonusIfDefTera && d.card.tera) base += fx.bonusIfDefTera; // Jewel Breaker
-      if (fx.needsBenchNames && me && !fx.needsBenchNames.every((nm) => me.bench.some((x) => x.name === nm))) return [0, 0];
+      if (fx.needsBenchCount && me && me.bench.length < fx.needsBenchCount) return [0, 0]; // V-Force (Victini, BLK)
+    if (fx.needsBenchNames && me && !fx.needsBenchNames.every((nm) => me.bench.some((x) => x.name === nm))) return [0, 0];
       if (fx.plusOppCountersAll && foe) base += fx.plusOppCountersAll * this.allMons(foe).reduce((t, x) => t + x.counters, 0); // Neurokinesis
       if (fx.bonusIfDefStatus && d.status[fx.bonusIfDefStatus.s]) base += fx.bonusIfDefStatus.n; // Mental Crush
       if (fx.needsHandExactly != null && me && me.hand.length !== fx.needsHandExactly) return [0, 0];
@@ -2019,6 +2020,7 @@ export class Game {
     }
     if (fx.needsBenchName && !p.bench.some((x) => x.name === fx.needsBenchName)) return fail();
     if (fx.needsHandExactly != null && p.hand.length !== fx.needsHandExactly) return fail(); // Trio-Cheehoo
+    if (fx.needsBenchCount && p.bench.length < fx.needsBenchCount) return fail(); // V-Force (Victini, BLK)
     if (fx.needsBenchNames && !fx.needsBenchNames.every((nm) => p.bench.some((x) => x.name === nm))) return fail(); // Guardian Burst (Uxie and Azelf)
     if (fx.discard) await this.discardEnergyOfType(p, a, fx.discard.type, fx.discard.n, fx.discard.strict);
     if (fx.oncePerPlay) a.used[atk.name] = true;
