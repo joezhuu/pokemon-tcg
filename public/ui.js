@@ -1436,6 +1436,88 @@ function flyDiscards(list) {
   discardChain = Promise.all([discardChain, landed]);
   setTimeout(() => list.forEach(({ c }) => discardFlying.delete(c.uid)), 4000); // never hide a card on the pile for good
 }
+
+// A riffle shuffle on a deck pile: the deck lifts, splits into two halves, the halves riffle back together
+// card by card, then the deck squares up and settles. The real pile is hidden meanwhile.
+async function shuffleDeckAnim(side) {
+  const piles = document.getElementById(`${side}-piles`);
+  const top = piles?.querySelector('.stack.deck img.top');
+  if (!top || !animOn()) return;
+  const b = layoutBox(top), w = b.width, h = b.height;
+  const wrap = document.createElement('div');
+  wrap.className = 'shuf';
+  Object.assign(wrap.style, { left: `${b.left}px`, top: `${b.top}px`, width: `${w}px`, height: `${h}px` });
+  const N = 14;
+  const cards = Array.from({ length: N }, (_, i) => {
+    const im = document.createElement('img');
+    im.src = CARD_BACK; im.alt = ''; im.style.zIndex = i;
+    wrap.append(im);
+    return im;
+  });
+  document.body.append(wrap);
+  piles.classList.add('shuffling');
+  const jit = (i, k) => ((Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1);
+  const move = (el, to, opt) => { const from = el._t || 'none'; el._t = to; return el.animate([{ transform: from }, { transform: to }], { fill: 'forwards', ...opt }).finished; };
+  // About 0.5 s in all: lift + split (110 ms), riffle (~260 ms), square up + set down (110 ms).
+  const lift = 'translateY(-12px) scale(1.35)';
+  try {
+    await Promise.all([
+      wrap.animate([{ transform: 'none' }, { transform: lift }], { duration: 110, easing: 'ease-out', fill: 'forwards' }).finished,
+      // Split: even cards to the left half, odd cards to the right half, each half fanned a little.
+      ...cards.map((el, i) => {
+        const s = i % 2 ? 1 : -1, k = i >> 1;
+        return move(el, `translate(${s * w * 0.62}px, ${-k * 1.1}px) rotate(${s * 9}deg)`, { duration: 110, easing: 'cubic-bezier(.3,.7,.3,1)' });
+      }),
+    ]);
+    // Riffle: the halves drop in turn, bottom card first, leaning in as they meet.
+    await Promise.all(cards.map((el, i) => {
+      const s = i % 2 ? 1 : -1;
+      return move(el, `translate(${(jit(i, 0) * 5).toFixed(1)}px, ${(-i * 0.5).toFixed(1)}px) rotate(${(s * 2 + jit(i, 2) * 3).toFixed(1)}deg)`,
+        { duration: 90, delay: i * 13, easing: 'cubic-bezier(.5,0,.6,1)' });
+    }));
+    // Square up the deck while it is set down.
+    await Promise.all([
+      ...cards.map((el, i) => move(el, `translate(0px, ${(-i * 0.3).toFixed(1)}px)`, { duration: 110, easing: 'ease-out' })),
+      wrap.animate([{ transform: lift }, { transform: 'none' }], { duration: 110, easing: 'ease-in', fill: 'forwards' }).finished,
+    ]);
+  } catch { /* the tab was hidden or the page re-rendered: just end */ } finally {
+    wrap.remove();
+    piles.classList.remove('shuffling');
+  }
+}
+
+// Cards shuffled from a hand back into the deck (Judge, Iono, a mulligan) fly from the hand to the deck,
+// turning face down on the way, then the deck is riffle shuffled. Read before the hand is redrawn.
+function handToDeck() {
+  const out = [];
+  if (!animateDraws || !animOn()) return out;
+  for (const p of game.players) {
+    const mine = p.idx === view;
+    const was = mine ? seenHand : seenOppHandUids;
+    const cards = p.deck.filter((c) => was.has(c.uid));
+    if (!cards.length) continue;
+    const back = document.querySelector('#opp-hand .ocard:last-child img') || $('#opp-hand');
+    for (const c of cards) {
+      const el = mine ? document.querySelector(`#hand [data-uids~="${c.uid}"]`) : back;
+      if (!el) continue;
+      const box = mine ? layoutBox(el) : cardBox(el.getBoundingClientRect());
+      out.push({ c, mine, side: mine ? 'you' : 'opp', from: { getBoundingClientRect: () => box } });
+    }
+  }
+  return out;
+}
+function flyToDeck(list) {
+  if (!list.length) return;
+  const deckOf = (side) => () => document.querySelector(`#${side}-piles [data-pile="deck"]`);
+  const flights = list.map(({ c, mine, side, from }, i) =>
+    fly(from, deckOf(side), { front: mine ? c.img : null, faceUp: true, toBack: mine, delay: i * 70 }));
+  const sides = [...new Set(list.map((x) => x.side))];
+  const all = track(Promise.all(flights).then(() => Promise.all(sides.map((side) => shuffleDeckAnim(side)))));
+  // Cards drawn right after (Judge, Iono) wait until the shuffle is done.
+  const landed = Promise.race([all, sleep(3500)]);
+  drawChain = drawChain.then(() => landed);
+  discardChain = Promise.all([discardChain, landed]);
+}
 const arrivingCards = new Set();   // uids still flying into your hand
 
 // Overlap hand cards when they don't fit, instead of scrolling.
@@ -1484,7 +1566,7 @@ function layoutBox(el) {
 // The flight is driven frame by frame and re-reads the target's position every frame, so if the hand
 // re-arranges while the card is in the air (another card played, a card added), it still lands exactly
 // on its card. Your cards flip face up on the way; Gary's stay face down.
-function fly(from, to, { front = null, delay = 0, rot = 0, offsetY = 0, faceUp = false, spin = 0 } = {}) {
+function fly(from, to, { front = null, delay = 0, rot = 0, offsetY = 0, faceUp = false, spin = 0, toBack = false } = {}) {
   const getTarget = typeof to === 'function' ? to : () => to;
   let tEl = getTarget();
   if (!from || !tEl) return Promise.resolve();
@@ -1521,6 +1603,8 @@ function fly(from, to, { front = null, delay = 0, rot = 0, offsetY = 0, faceUp =
       el.style.visibility = 'visible';
       el.style.transform = `translate(${x - w / 2}px, ${y - h / 2}px) rotate(${r}deg) scale(${scale})`;
       if (front && !faceUp) inner.style.transform = `rotateY(${p < 0.18 ? 180 : p > 0.7 ? 0 : 180 * (1 - (p - 0.18) / 0.52)}deg)`;
+      // toBack: starts face up (your hand) and turns face down before it lands (back into the deck).
+      if (front && toBack) inner.style.transform = `rotateY(${p < 0.25 ? 0 : p > 0.75 ? 180 : 180 * ((p - 0.25) / 0.5)}deg)`;
       if (p < 1) requestAnimationFrame(frame); else finish();
     };
     requestAnimationFrame(frame);
@@ -1652,6 +1736,7 @@ function render() {
   inspectables = new Map();
   const you = game.players[view], opp = game.players[1 - view];
   const discards = handDiscards(); // before the hands are redrawn
+  const toDeck = handToDeck();
   for (const [p, key] of [[you, 'you'], [opp, 'opp']]) {
     put($(`#${key}-prizes`), prizesHtml(p));
     put($(`#${key}-piles`), pilesHtml(p));
@@ -1696,6 +1781,7 @@ function render() {
     dropStalePreview();
   } catch (err) { console.error('render: hand step failed', err); }
   flyDiscards(discards);
+  flyToDeck(toDeck);
   flyNewCards(you, opp, newCards);
 
   const cur = game.current;

@@ -132,6 +132,10 @@ header nav { display: flex; gap: 8px; align-items: center; }
 .fly-inner img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 6px; backface-visibility: hidden; box-shadow: 0 8px 18px rgba(0,0,0,.5); }
 .fly-inner img.fb { transform: rotateY(180deg); }
 .fly-inner.back-only img.fb { transform: none; }
+/* Riffle shuffle on a deck pile (shuffleDeckAnim) */
+.shuf { position: fixed; z-index: 36; pointer-events: none; transform-origin: 50% 50%; }
+.shuf img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,.45); will-change: transform; }
+.shuffling .stack.deck { visibility: hidden; }
 
 /* ---------- Sidebar ---------- */
 aside { min-height: 0; display: flex; flex-direction: column; gap: 8px; }
