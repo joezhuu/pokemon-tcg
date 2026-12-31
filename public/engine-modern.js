@@ -2029,6 +2029,11 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           o.discard.push(...d.energy.splice(d.energy.indexOf(x), 1)); this.log('log.toolOff', { m: d.name, c: C(x) }, 'status');
         }
       }
+      if (fx.flipMillOpp && o.deck.length) { // Snip Snip (Crawdaunt TWM): N coins, the top card of the opponent's deck per heads
+        let heads = 0;
+        for (let k = 0; k < fx.flipMillOpp; k++) if (await this.flip('multi', { atk: atk.name, i: k + 1, n: fx.flipMillOpp, so: heads }, [{ key: 'coin.o.millOpp', params: {} }, { key: 'coin.o.nothing', params: {} }])) heads++;
+        if (heads) for (const x of o.deck.splice(-Math.min(heads, o.deck.length))) { o.discard.push(x); this.plog(o, 'log.milledCard', { c: C(x) }); }
+      }
       if (fx.flipUntilTailsMillOpp && o.deck.length) { // Wreak Havoc: the top card of the opponent's deck per heads
         let heads = 0;
         while (heads < 20 && (await this.flip('untilTails', { atk: atk.name, so: heads }, [{ key: 'coin.o.millOpp', params: {} }, { key: 'coin.o.stop', params: {} }]))) heads++;
@@ -2101,6 +2106,10 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           if (!x) break;
           await this.benchFromDeck(p, x);
           p.flags.calledNow = true; // Strike and Run: switch only if Pokémon were benched
+          if (fx.callAny.moveEnergy && a.energy.length && this.allMons(p).includes(a)) { // Inviting Kiss (Jynx TWM): an Energy from this Pokémon to the new one
+            const nb = p.bench[p.bench.length - 1], en = await this.chooseEnergy(p, a, a.energy, 'prompt.q.removeWhichEnergy', 'Which Energy do you move to the new Benched Pokémon?');
+            if (en && nb) { nb.energy.push(...a.energy.splice(a.energy.indexOf(en), 1)); this.log('log.energyMoved', { a: a.name, b: nb.name, t: { $type: en.energyType } }); }
+          }
         }
         this.shuffleDeck(p);
       }
