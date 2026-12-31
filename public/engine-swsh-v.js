@@ -78,9 +78,15 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
       this.plog(p, 'log.energy', { c: C(en), m: t.name });
       await this.oldCemetery(t);
       this.naturalCure(t);
+      await this.autoHeal(p, t);
+    },
+    // Auto Heal (Magearna, JTG): while it is Active, an Energy attached from the hand heals 90 from that Pokémon.
+    async autoHeal(p, t) {
+      if (t?.damage && p.active?.card.powerKind === 'autoHeal' && this.powerOn(p.active)) { this.log('log.power.auto', { m: p.active.name, pw: p.active.card.power.name }, 'status'); await this.heal(t, 90); }
     },
     // After the once-per-turn Energy attachment: Aurora Energy's cost, Old Cemetery.
     async swshAttached(p, c, m) {
+      await this.autoHeal(p, m);
       if (c.special === 'aurora' && p.hand.length) {
         const d = await this.pickCard(p, 'discard', p.hand, 'prompt.q.discard1', { c: C(c) }, 'Aurora Energy: discard another card from your hand.', { unique: false, ai: (x) => (x.kind === 'energy' ? 1 : x.kind === 'pokemon' ? 0 : -1) });
         if (d) p.discard.push(this.takeFromHand(p, d));
@@ -763,8 +769,8 @@ export function installSwshV(Game, { Mon, shuffle, C, isBasic, isType, MAX_BENCH
         }
         this.shuffleDeck(p);
       }
-      if (fx.attachDiscardOne && p.discard.some(ofType(fx.attachDiscardOne.type))) {
-        const t = await this.pickMon(p, 'attachTo', this.allMons(p), 'prompt.q.attachTo', { c: atk.name }, 'Attach the Energy to which Pokémon?', (x) => -this.energyGap(x) * -1);
+      if (fx.attachDiscardOne && p.discard.some(ofType(fx.attachDiscardOne.type)) && this.allMons(p).some((x) => !fx.attachDiscardOne.toType || x.card.type === fx.attachDiscardOne.toType)) { // toType: Dragon's Fury (Druddigon, JTG)
+        const t = await this.pickMon(p, 'attachTo', this.allMons(p).filter((x) => !fx.attachDiscardOne.toType || x.card.type === fx.attachDiscardOne.toType), 'prompt.q.attachTo', { c: atk.name }, 'Attach the Energy to which Pokémon?', (x) => -this.energyGap(x) * -1);
         await this.attachFromDiscard(p, [t], fx.attachDiscardOne.n, ofType(fx.attachDiscardOne.type), atk.name, { upTo: /up to/i.test(atk.text || '') });
       }
       if (fx.benchCounters && o.bench.length) {

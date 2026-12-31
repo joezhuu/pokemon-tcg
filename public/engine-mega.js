@@ -279,6 +279,11 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
         }
         return true;
       }
+      if (k === 'spikeClad') { // Lycanroc (JTG): up to 2 Spiky Energy from the discard pile onto this Pokémon
+        if (!p.discard.some((y) => y.special === 'spiky') || !(await this.yesNo(p, 'prompt.q.wickedTail', { c: m.card.power.name }, 'Use Spike-Clad?', 1))) return true;
+        say(); await this.attachFromDiscard(p, [m], 2, (y) => y.kind === 'energy' && y.special === 'spiky', m.card.power.name, { upTo: true });
+        return true;
+      }
       if (k === 'greedyOrder') { // Arven's Greedent: up to 2 Arven's Sandwich from the discard pile to the hand
         const got = p.discard.filter((y) => y.name === "Arven's Sandwich").slice(0, 2);
         if (got.length) { for (const y of got) p.hand.push(this.pullFromDiscard(p, y)); say(); }
