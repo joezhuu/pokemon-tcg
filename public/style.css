@@ -2118,6 +2118,29 @@ body.log-open .undo-split { visibility: hidden; }
 #mon-zoom .mz-free { font-style: normal; font-size: .8em; background: #1e5bd8; color: #fff; border-radius: 6px; padding: 1px 6px; margin-left: 6px; }
 
 /* Deck draw: cards wait face up in the middle of the board before going to the hand. */
+/* Energy drag stage (move or discard Energy on your Pokémon in play): a box at the top of the board, over Gary's Bench. */
+#es-float { position: fixed; z-index: 70; width: min(460px, 92vw); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 12px;
+  background: rgba(8, 14, 34, .95); color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.5), 0 0 0 2px rgba(59, 130, 246, .7); }
+#es-float .tp-title { font-weight: 800; font-size: 16px; color: #fff; }
+#es-float .tp-text { margin: 0; font-size: 13px; line-height: 1.35; }
+#es-float .tp-btns { display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
+#es-float .tp-count { margin-right: auto; font-size: 12px; opacity: .8; }
+#es-float [data-es-ok] { padding: 8px 22px; font-weight: 800; border-radius: 10px; }
+#es-float .es-slots { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+#es-float .es-slot { width: 52px; aspect-ratio: 1 / 1.396; border-radius: 6px; border: 2px dashed rgba(255,255,255,.35); background: rgba(255,255,255,.05); box-sizing: border-box; }
+#es-float .es-slot.full { border: 0; cursor: pointer; }
+#es-float .es-slot img { width: 100%; height: 100%; display: block; border-radius: 6px; box-shadow: 0 3px 8px rgba(0,0,0,.5); }
+#es-float.es-hot .es-slot:not(.full) { border-color: #3b82f6; background: rgba(59, 130, 246, .18); }
+#es-float .es-slot.es-over, #es-float.es-over { box-shadow: 0 0 0 3px #3b82f6; }
+.es-mon .en-row { flex-wrap: wrap !important; pointer-events: auto; }
+.es-mon .en-row .es-drag { cursor: grab; touch-action: none; transition: transform .12s; }
+.es-mon .en-row .es-drag:hover { transform: scale(1.15); }
+.es-ghost { position: fixed; left: 0; top: 0; z-index: 80; width: 64px; pointer-events: none; transform-origin: 50% 50%; }
+.es-ghost img { width: 100%; display: block; border-radius: 5px; box-shadow: 0 10px 24px rgba(0,0,0,.6); }
+body.es-dragging, body.es-dragging * { cursor: grabbing !important; user-select: none; }
+.mon.es-dim { filter: brightness(.35) saturate(.4); transition: filter .15s; }
+.mon.es-ok .top-card { box-shadow: 0 0 0 3px #3b82f6; border-radius: 6px; }
+.mon.es-over .top-card { box-shadow: 0 0 0 4px #60a5fa, 0 0 18px rgba(96, 165, 250, .8); }
 .draw-dim { position: fixed; inset: 0; z-index: 33; background: rgba(4, 8, 20, .62); opacity: 0; transition: opacity .25s ease; pointer-events: none; }
 .draw-dim.on { opacity: 1; }
 .draw-row { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 12px; z-index: 34; pointer-events: none; }

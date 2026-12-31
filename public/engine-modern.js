@@ -585,12 +585,14 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         // the Energy cards moved (any number, from any of your other Pokémon). Bots answer one Pokémon at a time below.
         const sources = this.allMons(p).filter((x) => x !== m && x.energy.length);
         const ctl = this.controllers[p.idx];
-        if (sources.length && ctl.moveEnergy) {
-          const ids = (await ctl.moveEnergy(this, p, { title: m.card.power.name, target: m, sources })) || [];
-          for (const id of ids) {
-            const x = sources.find((y) => y.energy.some((c) => String(c.uid) === String(id)));
+        if (sources.length && ctl.energyStage) {
+          const ans = (await ctl.energyStage(this, p, { mode: 'move', title: m.card.power.name, text: 'prompt.es.moveTo', params: { m: m.name },
+            sources, targets: [m], energy: sources.flatMap((x) => x.energy) })) || [];
+          for (const { uid, to } of ans) {
+            if (String(to) !== String(m.id)) continue;
+            const x = sources.find((y) => y.energy.some((c) => String(c.uid) === String(uid)));
             if (!x) continue;
-            m.energy.push(...x.energy.splice(x.energy.findIndex((c) => String(c.uid) === String(id)), 1));
+            m.energy.push(...x.energy.splice(x.energy.findIndex((c) => String(c.uid) === String(uid)), 1));
             moved++;
           }
           if (moved) this.plog(p, 'log.energyMovedN', { n: moved, m: m.name });
@@ -877,8 +879,28 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         case 'restart': this.plog(p, 'log.t.drewN', { n: this.draw(p, Math.max(0, 3 - p.hand.length)) }); break;
         case 'solarTransfer': {
           p.flags.powers[m.id] = false; // as often as you like (capped at 10 a turn so a bot can't loop)
-          (p.flags.solar ||= {})[m.id] = (p.flags.solar[m.id] || 0) + 1;
           const g = (en) => basicEnergy(en) && en.energyType === 'Grass';
+          const ctl = this.controllers[p.idx];
+          if (ctl.energyStage) {
+            // A player's screen: drag Grass Energy between your Pokémon, as many moves as you like, then Confirm.
+            const used = p.flags.solar?.[m.id] || 0, left = Math.max(1, 10 - used);
+            const srcs = this.allMons(p).filter((x) => x.energy.some(g));
+            const ans = (await ctl.energyStage(this, p, { mode: 'move', title: power.name, text: 'prompt.es.moveAny', params: { t: { $type: 'Grass' } },
+              sources: srcs, targets: this.allMons(p), energy: srcs.flatMap((x) => x.energy.filter(g)), max: left })) || [];
+            let n = 0;
+            for (const { uid, to } of ans.slice(0, left)) {
+              const from = this.allMons(p).find((x) => x.energy.some((c) => String(c.uid) === String(uid)));
+              const dest = this.allMons(p).find((x) => String(x.id) === String(to));
+              const i = from ? from.energy.findIndex((c) => String(c.uid) === String(uid)) : -1;
+              if (!from || !dest || from === dest || i < 0 || !g(from.energy[i])) continue;
+              dest.energy.push(...from.energy.splice(i, 1));
+              n++;
+              this.log('log.energyMoved', { a: from.name, b: dest.name, t: { $type: 'Grass' } });
+            }
+            (p.flags.solar ||= {})[m.id] = used + Math.max(1, n);
+            break;
+          }
+          (p.flags.solar ||= {})[m.id] = (p.flags.solar[m.id] || 0) + 1;
           const from = await this.pickMon(p, 'chargeFrom', this.allMons(p).filter((x) => x.energy.some(g)), 'prompt.q.moveFrom', { c: power.name }, 'Move a basic Grass Energy away from which PokAcmon?', (x) => (x === p.active ? -1 : 1));
           const to = await this.pickMon(p, 'sabrinaTo', this.allMons(p).filter((x) => x !== from), 'prompt.q.moveTo', { c: power.name }, 'Move it onto which PokAcmon?', (x) => (x === p.active ? 5 : 0));
           if (!from || !to) break;
@@ -1097,8 +1119,22 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         if (id === 'yes') { p.discard.push(...a.energy.splice(-fx.optionalDiscardBonus.n)); bonus += fx.optionalDiscardBonus.bonus; }
       }
       if (fx.hailBlade) {
-        const all = this.allMons(p).flatMap((m) => m.energy.filter((en) => (fx.hailBlade.type ? en.energyType === fx.hailBlade.type : !en.special)).map((en) => [m, en]));
-        const n = await this.pickNumber(p, 'drawN', Math.min(all.length, fx.hailBlade.max ?? 99), 'prompt.q.discardHowMany', { c: atk.name, t: { $type: fx.hailBlade.type } }, `How many ${fx.hailBlade.type} Energy do you discard (${fx.hailBlade.n} damage each)?`, (k) => k);
+        const fits = (en) => (fx.hailBlade.type ? en.energyType === fx.hailBlade.type : !en.special);
+        const all = this.allMons(p).flatMap((m) => m.energy.filter(fits).map((en) => [m, en]));
+        const cap = Math.min(all.length, fx.hailBlade.max ?? 99);
+        const ctl = this.controllers[p.idx];
+        // A player's screen: drag the Energy to discard from your Pokémon into the boxes, then Confirm.
+        const staged = cap && ctl.energyStage ? (await ctl.energyStage(this, p, { mode: 'discard', title: atk.name,
+          text: fx.hailBlade.type ? 'prompt.es.discardType' : 'prompt.es.discardBasic', params: { t: { $type: fx.hailBlade.type || 'Colorless' }, n: fx.hailBlade.n },
+          sources: this.allMons(p).filter((m) => m.energy.some(fits)), energy: all.map(([, en]) => en), max: cap })) || [] : null;
+        const n = staged ? 0 : await this.pickNumber(p, 'drawN', cap, fx.hailBlade.type ? 'prompt.q.discardHowMany' : 'prompt.q.discardHowManyBasic', { c: atk.name, t: { $type: fx.hailBlade.type || 'Colorless' } }, `How many ${fx.hailBlade.type || 'Basic'} Energy do you discard (${fx.hailBlade.n} damage each)?`, (k) => k);
+        let done = 0;
+        for (const id of (staged || []).slice(0, cap)) {
+          const m = this.allMons(p).find((x) => x.energy.some((c) => String(c.uid) === String(id) && fits(c)));
+          if (!m) continue;
+          p.discard.push(...m.energy.splice(m.energy.findIndex((c) => String(c.uid) === String(id)), 1));
+          done++;
+        }
         // The player picks where each one comes from (the AI takes them from the Bench first, keeping the attacker's).
         for (let k = 0; k < n; k++) {
           const from = this.allMons(p).filter((m) => m.energy.some((en) => (fx.hailBlade.type ? en.energyType === fx.hailBlade.type : !en.special)));
@@ -1107,7 +1143,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           const en = m.energy.findLast((y) => (fx.hailBlade.type ? y.energyType === fx.hailBlade.type : !y.special));
           p.discard.push(...m.energy.splice(m.energy.indexOf(en), 1));
         }
-        bonus += fx.hailBlade.n * n;
+        bonus += fx.hailBlade.n * (n + done);
       }
       if (fx.discardBenchEnergyBonus) {
         const all = p.bench.flatMap((m) => m.energy.filter((en) => !fx.discardBenchEnergyBonus.basic || basicEnergy(en)).map((en) => [m, en])); // basic: Flashing Spear (Basic Energy only)

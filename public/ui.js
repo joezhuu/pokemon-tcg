@@ -2716,126 +2716,178 @@ function chooseOnTable(prompt, { targets, max = 1, noneOk = false, words = [], i
     panel.querySelectorAll('[data-word]').forEach((b) => (b.onclick = () => finish({ word: b.dataset.word })));
   });
 }
-// Move Energy onto one Pokémon (Rapid Vernier). Click one of your Pokémon with Energy: its Energy cards come off and
-// lie between your Active Pokémon and your deck. Drag them (or click them) onto the target. Click another Pokémon and
-// whatever was not dragged goes back to the one before. Done answers the uids of every Energy moved.
-function moveEnergyStage({ title, target, sources }) {
+// Energy on your Pokémon in play, moved or discarded by dragging (Rapid Vernier, Solar Transfer, Bellowing Thunder).
+// A box at the top of the board, over Gary's Bench, says what to do and has Confirm. Press on an Energy symbol under
+// one of your Pokémon: it turns into its Energy card under the pointer. Let go on a Pokémon it may go to (every other
+// card is dimmed while you drag) and it moves there; let go anywhere else and it goes back where it started.
+// Discard: the box has one slot per Energy you may discard. Drop Energy in a slot (or just click its symbol: it goes
+// to the next empty slot); click a full slot to put it back.
+//   prompt: { mode: 'move' | 'discard', title, text, params, sources: [Mon], energy: [card], targets?: [Mon], max? }
+//   answer: move: [{ uid, to }] (to: the id of the Pokémon it ends on); discard: [uid]
+function energyStage(prompt) {
   return new Promise((resolve) => {
     try { render(); } catch { /* drawn again later */ }
     inspect(null);
-    const moved = []; // Energy cards dragged onto the target, in order
-    let open = null; // the Pokémon whose Energy is laid out
-    const left = (x) => x.energy.filter((c) => !moved.includes(c));
-    const monEl = (x) => document.querySelector(`.mon[data-mon="${x.id}"]`);
+    const { mode, sources = [], targets = [] } = prompt;
+    const allowed = new Map((prompt.energy || []).map((c) => [String(c.uid), c]));
+    const home = new Map(); // uid -> the Pokémon it started on
+    for (const m of sources) for (const c of m.energy) if (allowed.has(String(c.uid))) home.set(String(c.uid), m);
+    for (const u of [...allowed.keys()]) if (!home.has(u)) allowed.delete(u);
+    const at = new Map(home); // move: uid -> the Pokémon it is on now
+    const slots = mode === 'discard' ? Array.from({ length: Math.min(prompt.max ?? allowed.size, allowed.size) }, () => null) : [];
+    const mons = [...new Set([...sources, ...targets])];
+    const monEl = (m) => document.querySelector(`.mon[data-mon="${m.id}"]`);
+    const moves = () => [...at].filter(([u, m]) => home.get(u) !== m);
+    const inSlot = (u) => slots.some((s) => s && String(s.uid) === u);
+
     const box = document.createElement('div');
-    box.id = 'em-float';
-    box.innerHTML = `<div class="tp-title">${esc(title)}</div>
-      <p class="tp-text">Click a Pokémon with Energy. Drag its Energy onto ${esc(target.name)}.</p>
-      <div class="em-tray"></div><p class="tp-count"></p>
-      <div class="tp-btns"><button class="primary" data-em-ok>${esc(t('ui.confirm'))}</button></div>`;
+    box.id = 'es-float';
+    box.innerHTML = `<div class="tp-title">${esc(t(prompt.title, prompt.params))}</div>
+      <p class="tp-text">${esc(t(prompt.text, prompt.params))}</p>
+      ${slots.length ? `<div class="es-slots">${slots.map((_, i) => `<div class="es-slot" data-slot="${i}"></div>`).join('')}</div>` : ''}
+      <div class="tp-btns"><span class="tp-count"></span><button class="primary" data-es-ok>${esc(t('ui.confirm'))}</button></div>`;
     document.body.append(box);
-    // Between your Active Pokémon and your deck; the middle of the screen if there is no room.
+    // At the top of the board, over Gary's Bench, so your own Pokémon stay in view.
     const place = () => {
-      const a = document.querySelector('#you-active .top-card')?.getBoundingClientRect();
-      const d = document.querySelector('#you-piles [data-pile="deck"]')?.getBoundingClientRect();
-      // As wide as the gap allows (180-300 px), so it covers neither card.
-      const gap = a && d && d.left > a.right ? d.left - a.right - 24 : 300;
-      box.style.width = `${Math.round(Math.max(180, Math.min(300, gap)))}px`;
-      const w = box.offsetWidth, h = box.offsetHeight;
-      let x = (innerWidth - w) / 2, y = (innerHeight - h) / 2;
-      if (a) {
-        x = d && d.left > a.right ? a.right + (d.left - a.right - w) / 2 : a.right + 24;
-        y = a.top + a.height / 2 - h / 2;
-      }
+      const b = document.querySelector('#opp-bench')?.getBoundingClientRect();
+      const w = box.offsetWidth;
+      const x = b ? b.left + b.width / 2 - w / 2 : (innerWidth - w) / 2;
       box.style.left = `${Math.round(Math.max(8, Math.min(x, innerWidth - w - 8)))}px`;
-      box.style.top = `${Math.round(Math.max(8, Math.min(y, innerHeight - h - 8)))}px`;
+      box.style.top = `${Math.round(Math.max(8, b ? b.top : 8))}px`;
     };
-    const icons = (cards) => enIcons(cards);
+
+    // One symbol per Energy card; the ones you may drag are marked.
+    const icon = (c) => energyIcon(String(c.energyType || 'Colorless').split('|')[0])
+      .replace('<span class="ei', `<span data-euid="${c.uid}" class="${allowed.has(String(c.uid)) ? 'es-drag ' : ''}ei`);
+    const shownOn = (m) => {
+      const own = m.energy.filter((c) => {
+        const u = String(c.uid);
+        if (!allowed.has(u)) return true;
+        return mode === 'move' ? at.get(u) === m : !inSlot(u);
+      });
+      const came = mode === 'move' ? [...at].filter(([u, x]) => x === m && home.get(u) !== m).map(([u]) => allowed.get(u)) : [];
+      return [...own, ...came];
+    };
     const draw = () => {
-      for (const x of sources) {
-        const el = monEl(x);
+      for (const m of mons) {
+        const el = monEl(m);
         if (!el) continue;
-        el.classList.toggle('tp-target', left(x).length > 0);
-        el.classList.toggle('tp-on', x === open);
-        // Energy laid out on the table, or already moved, is no longer shown under this Pokémon.
-        const gone = new Set([...moved, ...(x === open ? x.energy : [])].map((c) => String(c.uid)));
-        el.querySelectorAll('.tucked[data-cuid]').forEach((tk) => { tk.style.visibility = gone.has(tk.dataset.cuid) ? 'hidden' : ''; });
-        const row = el.querySelector('.en-row');
-        if (row) row.innerHTML = icons(x.energy.filter((c) => !gone.has(String(c.uid))));
-      }
-      const tEl = monEl(target);
-      if (tEl) {
-        tEl.classList.add('em-drop');
-        const host = tEl.querySelector('.top-card') || tEl;
+        el.classList.add('es-mon');
+        const host = el.querySelector('.top-card') || el;
+        const list = shownOn(m);
         let row = host.querySelector('.en-row');
-        if (!row && (target.energy.length || moved.length)) { row = document.createElement('div'); row.className = 'en-row'; host.append(row); }
-        if (row) row.innerHTML = icons([...target.energy, ...moved]);
+        if (!row && list.length) { row = document.createElement('div'); row.className = 'en-row'; host.append(row); }
+        if (row) row.innerHTML = list.map(icon).join('');
+        // Energy cards tucked under the Pokémon follow the symbols.
+        const here = new Set(list.map((c) => String(c.uid)));
+        el.querySelectorAll('.tucked[data-cuid]').forEach((tk) => { if (allowed.has(tk.dataset.cuid)) tk.style.visibility = here.has(tk.dataset.cuid) ? '' : 'hidden'; });
       }
-      const tray = box.querySelector('.em-tray');
-      tray.innerHTML = open
-        ? (left(open).length
-          ? left(open).map((c) => `<div class="em-card" draggable="true" data-uid="${c.uid}" title="${esc(cardName(c))}"><img src="${c.img}" alt="${esc(cardName(c))}" draggable="false"></div>`).join('')
-          : `<p class="em-empty">All Energy from ${esc(open.name)} moved.</p>`)
-        : '<p class="em-empty">No Pokémon chosen yet.</p>';
-      box.querySelector('.tp-count').textContent = moved.length ? `${moved.length} Energy moved to ${target.name}` : '';
+      box.querySelectorAll('.es-slot').forEach((s, i) => {
+        const c = slots[i];
+        s.classList.toggle('full', !!c);
+        s.innerHTML = c ? `<img src="${c.img}" alt="${esc(cardName(c))}" draggable="false">` : '';
+      });
+      const n = mode === 'move' ? moves().length : slots.filter(Boolean).length;
+      box.querySelector('.tp-count').textContent = mode === 'move' ? (n ? `${n} Energy moved` : '') : `${n} of ${slots.length}`;
       place();
     };
-    const take = (uid) => {
-      const c = open && left(open).find((x) => String(x.uid) === String(uid));
-      if (c) { moved.push(c); draw(); }
+
+    let drag = null;
+    const clearMarks = () => {
+      document.body.classList.remove('es-dragging');
+      document.querySelectorAll('.es-dim, .es-ok, .es-over').forEach((x) => x.classList.remove('es-dim', 'es-ok', 'es-over'));
+      box.classList.remove('es-hot');
     };
-    const finish = () => {
-      pickDraw = null;
-      document.removeEventListener('click', onClick, true);
-      document.removeEventListener('dragover', onOver);
-      document.removeEventListener('drop', onDrop);
-      window.removeEventListener('resize', place);
-      document.querySelectorAll('.tp-target, .tp-on, .em-drop').forEach((el) => el.classList.remove('tp-target', 'tp-on', 'em-drop', 'em-over'));
-      box.remove();
-      resolve(moved.map((c) => String(c.uid)));
+    const okTarget = (m) => mode === 'move' && m && targets.includes(m) && m !== drag?.from;
+    const under = (e) => {
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      if (!el) return null;
+      if (mode === 'discard') return box.contains(el) ? (el.closest('.es-slot') || box) : null;
+      const me = el.closest('.mon[data-mon]');
+      const m = me && mons.find((x) => String(x.id) === me.dataset.mon);
+      return okTarget(m) ? me : null;
     };
-    // A click on one of your Pokémon with Energy lays its Energy out (what was laid out before goes back).
-    const onClick = (e) => {
-      if (box.contains(e.target)) return;
-      const el = e.target.closest?.('.mon[data-mon]');
-      const x = el && sources.find((y) => String(y.id) === el.dataset.mon);
-      if (!x) return;
+    const onMove = (e) => {
+      if (!drag) return;
+      drag.g.style.transform = `translate(${e.clientX - drag.w / 2}px, ${e.clientY - drag.h / 2}px)`;
+      const hit = under(e);
+      document.querySelectorAll('.es-over').forEach((x) => x !== hit && x.classList.remove('es-over'));
+      hit?.classList.add('es-over');
+    };
+    const onDown = (e) => {
+      const ic = e.target.closest?.('.es-drag[data-euid]');
+      if (!ic || (e.button ?? 0) > 0) return;
       e.preventDefault(); e.stopPropagation();
-      if (!left(x).length) return;
-      open = x === open ? null : x;
-      inspect(null);
+      const u = ic.dataset.euid, c = allowed.get(u);
+      if (!c) return;
+      const from = mode === 'move' ? at.get(u) : home.get(u);
+      const g = document.createElement('div');
+      g.className = 'es-ghost';
+      g.innerHTML = `<img src="${c.img}" alt="" draggable="false">`;
+      document.body.append(g);
+      drag = { u, c, from, g, w: g.offsetWidth, h: g.offsetHeight, x0: e.clientX, y0: e.clientY };
+      ic.style.visibility = 'hidden';
+      document.body.classList.add('es-dragging');
+      // Only where it may go stays bright.
+      if (mode === 'move') {
+        document.querySelectorAll('#table .mon[data-mon]').forEach((el) => {
+          const m = mons.find((x) => String(x.id) === el.dataset.mon);
+          el.classList.toggle('es-ok', okTarget(m));
+          el.classList.toggle('es-dim', !okTarget(m));
+        });
+      } else {
+        document.querySelectorAll('#table .mon[data-mon]').forEach((el) => el.classList.add('es-dim'));
+        box.classList.add('es-hot');
+      }
+      try { ic.releasePointerCapture?.(e.pointerId); } catch { /* not captured */ }
+      onMove(e);
+    };
+    const onUp = (e) => {
+      if (!drag) return;
+      const { u, c, g } = drag;
+      // Discard: a plain click on an Energy symbol (no drag) sends it to the next empty box too.
+      const clicked = Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6;
+      const hit = mode === 'discard' && clicked ? box : under(e);
+      if (mode === 'move') {
+        const m = hit && mons.find((x) => String(x.id) === hit.dataset.mon);
+        const count = moves().filter(([k]) => k !== u).length;
+        if (m && (home.get(u) === m || prompt.max == null || count < prompt.max)) at.set(u, m);
+        else at.set(u, home.get(u)); // let go anywhere else: back where it started
+      } else if (hit) {
+        const i = hit.dataset?.slot != null && !slots[Number(hit.dataset.slot)] ? Number(hit.dataset.slot) : slots.indexOf(null);
+        if (i >= 0) slots[i] = c;
+      }
+      g.remove();
+      drag = null;
+      clearMarks();
+      // The click that ends a drag must not open the card.
+      const eat = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
+      document.addEventListener('click', eat, { capture: true, once: true });
+      setTimeout(() => document.removeEventListener('click', eat, { capture: true }), 0);
       draw();
     };
-    document.addEventListener('click', onClick, true);
-    window.addEventListener('resize', place);
+    const finish = () => {
+      if (drag) { drag.g.remove(); drag = null; }
+      clearMarks();
+      pickDraw = null;
+      document.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('resize', place);
+      document.querySelectorAll('.es-mon').forEach((x) => x.classList.remove('es-mon'));
+      box.remove();
+      try { render(); } catch { /* the game redraws on its next step */ }
+      resolve(mode === 'move' ? moves().map(([uid, m]) => ({ uid, to: m.id })) : slots.filter(Boolean).map((c) => String(c.uid)));
+    };
     box.addEventListener('click', (e) => {
-      if (e.target.closest('[data-em-ok]')) return finish();
-      const card = e.target.closest('.em-card');
-      if (card) take(card.dataset.uid); // a click works as well as a drag
+      if (e.target.closest('[data-es-ok]')) return finish();
+      const s = e.target.closest('.es-slot.full');
+      if (s) { slots[Number(s.dataset.slot)] = null; draw(); } // put it back on its Pokémon
     });
-    box.addEventListener('dragstart', (e) => {
-      const card = e.target.closest('.em-card');
-      if (!card) return;
-      e.dataTransfer.setData('text/plain', card.dataset.uid);
-      e.dataTransfer.effectAllowed = 'move';
-    });
-    const overTarget = (e) => e.target.closest?.(`.mon[data-mon="${target.id}"]`);
-    const onOver = (e) => {
-      const el = overTarget(e);
-      document.querySelectorAll('.em-over').forEach((x) => x !== el && x.classList.remove('em-over'));
-      if (!el) return;
-      e.preventDefault();
-      el.classList.add('em-over');
-    };
-    const onDrop = (e) => {
-      const el = overTarget(e);
-      document.querySelectorAll('.em-over').forEach((x) => x.classList.remove('em-over'));
-      if (!el) return;
-      e.preventDefault();
-      take(e.dataTransfer.getData('text/plain'));
-    };
-    document.addEventListener('dragover', onOver);
-    document.addEventListener('drop', onDrop);
+    document.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('resize', place);
     pickDraw = draw;
     draw();
   });
@@ -3230,12 +3282,12 @@ class HumanController {
       pool: prompt.show || prompt.groups.flatMap((gr) => gr.cards), done: (ids) => ids.filter(Boolean) });
   }
 
-  // Move Energy onto one Pokémon (Rapid Vernier): click a Pokémon, drag its Energy over. Answers the Energy uids moved.
-  async moveEnergy(g, p, prompt) {
+  // Move or discard Energy on your Pokémon in play by dragging it (see energyStage).
+  async energyStage(g, p, prompt) {
     if (this.myGame !== gameId) return stale();
     await handoff(p);
     if (this.myGame !== gameId) return stale();
-    return moveEnergyStage(prompt);
+    return energyStage(prompt);
   }
 
   // Pick up to prompt.max cards in one window (Buddy-Buddy Poffin: up to 2). Every copy can be picked.
@@ -4259,7 +4311,7 @@ class RemoteController {
   choose(g, p, prompt) { return this.ask('choose', g, p, prompt); }
   chooseGroups(g, p, prompt) { return this.ask('groups', g, p, prompt); }
   chooseMany(g, p, prompt) { return this.ask('many', g, p, prompt); }
-  moveEnergy(g, p, prompt) { return this.ask('moveEnergy', g, p, prompt); }
+  energyStage(g, p, prompt) { return this.ask('energyStage', g, p, prompt); }
   setupBench(g, p, basics) { return this.ask('bench', g, p, basics); }
 }
 
@@ -4405,7 +4457,7 @@ async function onRoomMessage(m) {
     else if (m.kind === 'choose') ans = await guestCtl.choose(g, p, dec(g, m.payload));
     else if (m.kind === 'groups') ans = await guestCtl.chooseGroups(g, p, dec(g, m.payload));
     else if (m.kind === 'many') ans = await guestCtl.chooseMany(g, p, dec(g, m.payload));
-    else if (m.kind === 'moveEnergy') ans = await guestCtl.moveEnergy(g, p, dec(g, m.payload));
+    else if (m.kind === 'energyStage') ans = await guestCtl.energyStage(g, p, dec(g, m.payload));
     else if (m.kind === 'bench') ans = await guestCtl.setupBench(g, p, dec(g, m.payload));
     if (cut !== guestCut) return; // an undo cancelled this decision
     roomSend({ t: 'answer', id: m.id, value: enc(ans) });

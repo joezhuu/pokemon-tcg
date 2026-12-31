@@ -1358,13 +1358,13 @@ const sm = (c) => /^sm\d|^smp|^sm75|^sm35/.test(c.set || '');
   me.hand = [il];
   const muk = me.active;
   let asked = null;
-  g.controllers[0].moveEnergy = async (gg, pp, pr) => { asked = pr; return [String(muk.energy[0].uid), String(b.energy[0].uid)]; };
+  g.controllers[0].energyStage = async (gg, pp, pr) => { asked = pr; const to = pr.targets[0].id; return [{ uid: String(muk.energy[0].uid), to }, { uid: String(b.energy[0].uid), to }]; };
   const act = g.legalActions(me).find((x) => x.kind === 'bench' && x.card === il);
   if (act) await g.perform(me, act);
   check('Rapid Vernier: Iron Leaves ex is Active', me.active?.card === il, me.active?.name);
-  check('Rapid Vernier: one window lists both Pokémon with Energy', asked?.target === me.active && asked?.sources.length === 2, `${asked?.sources?.length}`);
+  check('Rapid Vernier: one window lists both Pokémon with Energy', asked?.mode === 'move' && asked?.targets.length === 1 && asked.targets[0] === me.active && asked?.sources.length === 2, `${asked?.sources?.length}`);
   check('Rapid Vernier: the chosen Energy moved, the rest stayed', me.active.energy.length === 2 && muk.energy.length === 1 && b.energy.length === 0, `${me.active.energy.length} ${muk.energy.length} ${b.energy.length}`);
-  delete g.controllers[0].moveEnergy;
+  delete g.controllers[0].energyStage;
 }{ // Risky Ruins + Chien-Pao (Snow Sink): the 2 damage counters land first, then the Ability asks to discard the Stadium
   let dmgAtAsk = null, nm = null;
   const g = newGame(['swsh-charizard', 'swsh-zacian'], { answers0: [(pr) => { nm = g.players[0].bench.at(-1); dmgAtAsk = nm?.damage; return 'yes'; }] });
