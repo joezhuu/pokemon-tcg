@@ -2233,7 +2233,7 @@ export class Game {
     const flip = (heads, tails) => this.flip('attack', { atk: atk.name }, [heads, tails]);
     const names = (l) => l.map((x) => x.name).join(', ');
     // Multishot Lightning only hits Benched Pokémon that already have damage counters.
-    const snipePool = fx.benchSnipe?.damagedOnly ? o.bench.filter((x) => x.damage) : o.bench;
+    const snipePool = fx.benchSnipe?.damagedOnly ? o.bench.filter((x) => x.damage) : fx.benchSnipe?.exOnly ? o.bench.filter((x) => x.card.tags?.includes('ex')) : o.bench; // exOnly: Thunder Raid (Zeraora, DRI)
     if (fx.benchSnipe && snipePool.length) {
       const go = !fx.benchSnipe.flip || (await flip(O('benchHit', { n: fx.benchSnipe.n }), O('nothing')));
       if (go) {

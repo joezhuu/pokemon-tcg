@@ -17,6 +17,7 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
       if (q?.flags.ppp && a.card.type === 'Fighting') n += 30;          // Premium Power Pro
       if (q?.flags.heatBoost && a.card.type === 'Fire') n += 30;       // Heat Boost
       if (tool(a, 'futureBooster') && tagged(a.card, 'Future')) n += 20;
+      if (a.card.powerKind === 'loseCool' && this.powerOn(a) && a.counters >= 2) n += 120; // Lose Cool (Annihilape, DRI)
       if (a.card.powerKind === 'excitedPower' && q && this.allMons(q).some((x) => isMega(x.card) && x.card.type === 'Darkness')) n += 120;
       if (q) n += 20 * this.allMons(q).filter((x) => x.card.powerKind === 'regalCheer' && this.powerOn(x)).length; // Regal Cheer (Serperior ex)
       if (q && a.name.startsWith("Cynthia's")) n += 30 * this.allMons(q).filter((x) => x.card.powerKind === 'cheerOnToGlory' && this.powerOn(x)).length; // Cheer On to Glory
