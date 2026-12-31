@@ -308,7 +308,7 @@ const server = createServer(async (req, res) => {
   // engine, or start a model on this computer. Only this PC (localhost) can.
   const remote = Boolean(req.headers['cf-connecting-ip']);
   if (url.pathname === '/api/feedback' && req.method === 'POST') {
-    if (remote) return send(res, 403, { error: 'Local only.' });
+    if (remote && !auth.currentUser(req)) return send(res, 403, { error: 'Log in to save feedback.' });
     try {
       const data = await readBody(req, 5 * 1024 * 1024);
       const dir = join(import.meta.dirname, 'feedback');
