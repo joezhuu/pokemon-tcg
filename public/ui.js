@@ -706,8 +706,8 @@ async function playOnTable(card) {
   el.innerHTML = `<img src="${card.img}" alt="${esc(cardName(card))}" draggable="false">`;
   inspectables.set('t' + card.uid, card);
   el.dataset.inspect = 't' + card.uid;
-  // A card that searches goes straight to its tilted spot right of your Active, and stays there until it is done.
-  if (searches(card)) el.classList.add('tilted');
+  // Every played card sits tilted at its spot right of your Active, and stays there until it is done.
+  el.classList.add('tilted');
   placeTableCard(el);
   document.body.append(el);
   tableCard = { el, card };
@@ -4036,7 +4036,7 @@ function parkModal() {
   body.className = 'dialog';
   chip.animate([{ transform: 'translate(-50%, 100%)', opacity: 0 }, { transform: 'translate(-50%, 0)', opacity: 1 }], { duration: 220, easing: 'ease-out' });
 }
-function untiltTableCard() { if (tableCard?.el.classList.contains('tilted') && !searches(tableCard.card)) { tableCard.el.classList.remove('tilted'); placeTableCard(tableCard.el); } }
+function untiltTableCard() {} // a played card stays tilted the whole time it is on the table
 function unparkModal() {
   if (!parked) return;
   const body = $('#modal-body');
