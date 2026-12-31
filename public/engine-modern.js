@@ -1733,6 +1733,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         if (x) { p.hand.push(this.searchDeck(p, x)); this.plog(p, 'log.t.got', { c: atk.name, got: C(x) }); }
         this.shuffleDeck(p);
       }
+      if (fx.statusIfHeadsAtLeast && this.multiHeads >= fx.statusIfHeadsAtLeast.n && d && o.active === d && !this.effectsBlocked(d)) this.applyStatus(d, fx.statusIfHeadsAtLeast.s); // Scale Hurricane (Butterfree, JTG)
       if (fx.statusIfAnyHeads && this.multiHeads > 0 && d && o.active === d && !this.effectsBlocked(d)) this.applyStatus(d, fx.statusIfAnyHeads); // Double Freeze
       if (fx.scoopBench && p.bench.length) { // Happy Return: a Benched PokAcmon and its cards back to the hand
         const t = await this.pickMon(p, 'promote', p.bench, 'prompt.q.scoopBench', { c: atk.name }, 'Put which Benched PokAcmon (and its cards) into your hand?', (x) => x.damage - x.energy.length * 5);
