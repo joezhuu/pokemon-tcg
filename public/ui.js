@@ -718,28 +718,27 @@ async function playOnTable(card) {
   render(); // the card leaves the hand now, and is not in the discard pile yet
   if (flight) { await Promise.race([flight, sleep(900)]); el.style.visibility = ''; }
 }
-function placeTableCard(el) {
+// One fixed spot for every played card: right of your Active, level with its top.
+// The info panel of a pick on the board sits above this spot, in the opponent's half, so it never moves the card.
+function tableSpot() {
   const act = document.querySelector('#you-active');
   const r = act?.getBoundingClientRect();
-  if (!r) return;
+  if (!r) return null;
   const img = act.querySelector('img');
   const h = img ? img.getBoundingClientRect().height : r.height;
   // The card on the table is the size of a card in your hand.
   const handImg = document.querySelector('#hand img');
   const ch = handImg?.offsetHeight || h; // offsetHeight: not scaled up by a hover
-  el.style.height = `${ch}px`;
-  // One fixed spot for every played card: right of your Active, past the room an info panel
-  // (Retreat, Crispin: 24 px gap + 240 px wide) takes, level with the top of your Active.
   const ar = (act.querySelector('.top-card') || img || act).getBoundingClientRect();
   const cw = ch * 63 / 88;
-  el.style.left = `${Math.round(Math.min(innerWidth - cw - 8, ar.right + 24 + 240 + 16))}px`;
-  el.style.top = `${Math.round(ar.top)}px`;
-  // An info panel on the board (Retreat, Crispin) must not cover it: then it sits right of the panel.
-  const panel = document.getElementById('tp-float');
-  if (panel) {
-    const p = panel.getBoundingClientRect(), c = el.getBoundingClientRect();
-    if (c.width && c.left < p.right && c.right > p.left && c.top < p.bottom && c.bottom > p.top) el.style.left = `${Math.round(Math.min(innerWidth - c.width - 8, p.right + 16))}px`;
-  }
+  return { left: Math.round(Math.min(innerWidth - cw - 8, ar.right + 24 + 240 + 16)), top: Math.round(ar.top), w: cw, h: ch };
+}
+function placeTableCard(el) {
+  const s = tableSpot();
+  if (!s) return;
+  el.style.height = `${s.h}px`;
+  el.style.left = `${s.left}px`;
+  el.style.top = `${s.top}px`;
 }
 addEventListener('resize', () => tableCard && placeTableCard(tableCard.el));
 async function onTrainerDone({ p, card }) {
@@ -2491,16 +2490,7 @@ function chooseAttachOneOf(prompt) {
     let sel = null; // clicked Energy, waiting for a Pokémon
     const mons = () => [...document.querySelectorAll('.mon[data-mon]')].filter((el) => prompt.options.some((o) => String(o.mon.id) === el.dataset.mon));
     const mark = (on) => mons().forEach((el) => el.classList.toggle('tp-target', on));
-    const place = () => {
-      const r = document.querySelector('#you-active .top-card')?.getBoundingClientRect();
-      const w = panel.offsetWidth, h = panel.offsetHeight;
-      let x = r ? r.right + 24 : (innerWidth - w) / 2;
-      const y = r ? r.top + r.height / 2 - h / 2 : (innerHeight - h) / 2;
-      if (x + w > innerWidth - 8) x = (innerWidth - w) / 2;
-      panel.style.left = `${Math.round(Math.max(8, x))}px`;
-      panel.style.top = `${Math.round(Math.min(Math.max(8, y), innerHeight - h - 8))}px`;
-      tableCardBeside(panel);
-    };
+    const place = () => placeInfoPanel(panel); // above the played card, in the opponent's half
     const finish = (o, rect) => {
       window.removeEventListener('click', onClick, true);
       window.removeEventListener('resize', place);
@@ -2607,16 +2597,7 @@ function chooseMoveEnergy(prompt) {
       document.querySelectorAll('.mon.tp-target').forEach((el) => el.classList.remove('tp-target'));
       if (uid) targets(uid).forEach((el) => el.classList.add('tp-target'));
     };
-    const place = () => {
-      const r = document.querySelector('#you-active .top-card')?.getBoundingClientRect();
-      const w = panel.offsetWidth, h = panel.offsetHeight;
-      let x = r ? r.right + 24 : (innerWidth - w) / 2;
-      const y = r ? r.top + r.height / 2 - h / 2 : (innerHeight - h) / 2;
-      if (x + w > innerWidth - 8) x = (innerWidth - w) / 2;
-      panel.style.left = `${Math.round(Math.max(8, x))}px`;
-      panel.style.top = `${Math.round(Math.min(Math.max(8, y), innerHeight - h - 8))}px`;
-      tableCardBeside(panel);
-    };
+    const place = () => placeInfoPanel(panel); // above the played card, in the opponent's half
     const finish = (o, rect) => {
       window.removeEventListener('click', onClick, true);
       window.removeEventListener('pointerdown', onDown, true);
@@ -2702,9 +2683,21 @@ function chooseMoveEnergy(prompt) {
   });
 }
 const handFrom = new Map(); // uid -> where a card coming into your hand starts its flight (Crispin's circle)
-// The played Trainer card moves right of an info panel that would cover it.
-function tableCardBeside(panel) {
-  if (tableCard) placeTableCard(tableCard.el); // it steps right of the panel by itself
+// An info panel for a pick on the board: in the opponent's half, its left edge 24 px right of the Actives,
+// its bottom 16 px above the played card's spot. More text makes it grow upwards; the played card never moves.
+function placeInfoPanel(panel) {
+  const s = tableSpot();
+  const ar = document.querySelector('#you-active .top-card')?.getBoundingClientRect();
+  const w = panel.offsetWidth, h = panel.offsetHeight;
+  let x = s && ar ? ar.right + 24 : (innerWidth - w) / 2;
+  const y = s ? s.top - 16 - h : (innerHeight - h) / 2;
+  if (x + w > innerWidth - 8) x = innerWidth - w - 8;
+  panel.style.left = `${Math.round(Math.max(8, x))}px`;
+  panel.style.top = `${Math.round(Math.max(8, y))}px`;
+  tableCardBeside(panel);
+}
+function tableCardBeside() {
+  if (tableCard) placeTableCard(tableCard.el);
 }
 // Retreat: the Active and the new Active trade places (copies fly; the real board redraws under them).
 function swapAnim(from, to) {
@@ -3175,17 +3168,7 @@ function chooseOnTable(prompt, { targets, max = 1, noneOk = false, words = [], i
       <div class="tp-btns">${words.map((o) => `<button class="opt-word" data-word="${esc(o.id)}">${esc(t(o.label.key, o.label.params))}</button>`).join('')}
       <button class="primary" data-tp-ok disabled ${instant ? 'style="display:none"' : ''}>${esc(t('ui.confirm'))}</button></div>`;
     document.body.append(panel);
-    // Right of your Active Pokémon, in the middle of the board; the middle of the screen if there is no room.
-    const place = () => {
-      const a = document.querySelector('#you-active .top-card') || document.querySelector('#you-active');
-      const r = a?.getBoundingClientRect();
-      const w = panel.offsetWidth, h = panel.offsetHeight;
-      let x = r ? r.right + 24 : (innerWidth - w) / 2, y = r ? r.top + r.height / 2 - h / 2 : (innerHeight - h) / 2;
-      if (x + w > innerWidth - 8) x = (innerWidth - w) / 2;
-      panel.style.left = `${Math.round(Math.max(8, x))}px`;
-      panel.style.top = `${Math.round(Math.min(Math.max(8, y), innerHeight - h - 8))}px`;
-      tableCardBeside(panel);
-    };
+    const place = () => placeInfoPanel(panel); // above the played card, in the opponent's half
     window.addEventListener('resize', place);
     const ok = panel.querySelector('[data-tp-ok]');
     const draw = () => {
