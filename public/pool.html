@@ -37,10 +37,10 @@
     #big { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: none; align-items: center; justify-content: center; z-index: 10; cursor: zoom-out; }
     #big .big-box { display: flex; flex-direction: column; gap: 14px; max-height: 96vh; max-width: 96vw; cursor: default; background: #0c1737; padding: 16px; border-radius: 16px; }
     #big .big-row { display: flex; gap: 18px; align-items: flex-start; }
-    #big img { max-height: 88vh; max-width: 80vw; border-radius: 14px; }
+    #big img { max-height: 88vh; max-width: 80vw; border-radius: 14px; cursor: zoom-out; }
     #big .big-rules { width: 42vw; max-width: 560px; max-height: 70vh; overflow: auto; margin: 0; font-size: 18px; line-height: 1.5; padding: 14px; }
     #big .big-admin, #big .big-rules { display: none !important; }
-    #big .big-en { width: 36vw; max-width: 460px; max-height: 70vh; overflow: auto; margin: 0; font-size: 18px; line-height: 1.5; padding: 14px; white-space: pre-wrap; background: #0f1c40; color: #fff; border-radius: 10px; font-family: inherit; }
+    #big .big-en { width: 36vw; max-width: 460px; max-height: 70vh; overflow: auto; margin: 0; font-size: 18px; line-height: 1.5; padding: 14px; white-space: pre-wrap; background: none; color: #fff; font-family: inherit; }
     #big .big-x { position: absolute; top: 10px; right: 12px; border: 0; background: none; color: #fff; font-size: 20px; cursor: pointer; }
     #big .big-box { position: relative; }
     #big textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,.2); background: #0f1c40; color: #fff; }
@@ -199,7 +199,7 @@ const stdSel = document.getElementById('std');
       rules.textContent = img.dataset.code || 'No code yet.';
       rules.hidden = !img.dataset.rules;
       const en = big.querySelector('.big-en');
-      en.textContent = img.dataset.en ? 'English translation (fan translation)\n\n' + img.dataset.en : '';
+      en.textContent = img.dataset.en ? img.dataset.en + '\n\nEnglish translation (fan translation)' : '';
       en.hidden = !img.dataset.en;
       big.querySelector('#big-note').value = '';
       big.querySelector('.big-admin').style.display = isAdmin ? 'block' : 'none';
@@ -207,8 +207,8 @@ const stdSel = document.getElementById('std');
     });
     // Close with the ✕ button, Esc, or a click outside the panel. Approve or Rework closes it too.
     document.getElementById('big-close').addEventListener('click', () => { big.style.display = 'none'; });
-    // A click anywhere except on the card closes it.
-    big.addEventListener('click', (e) => { if (!e.target.closest('.big-row img')) big.style.display = 'none'; });
+    // A click anywhere closes it, the card picture too (not the admin comment box).
+    big.addEventListener('click', (e) => { if (!e.target.closest('.big-admin')) big.style.display = 'none'; });
     async function reviewCard(body) {
       await fetch('/api/cards/' + big.dataset.id + '/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       big.style.display = 'none';
