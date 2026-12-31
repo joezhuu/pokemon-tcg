@@ -123,6 +123,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           break;
         case 'stadium': if (c.stadium === 'angeFloette' && !this.stadiumIs('prismTower')) break; // Ange Floette: only by discarding a Prism Tower in play
           if (once('std' + c.name)) T('stadium', {}, `put this Stadium into play: ${c.text}`); break;
+        case 'superPotion60': for (const m of mons) if (m.damage && m.energy.length && once('sp60' + m.id)) T('superPotion60', { m: m.name }, `heal 60 damage from ${monEn(m)}, then discard an Energy from it.`, { target: m }); break; // Super Potion (JTG)
         case 'potion30': for (const m of mons) if (m.damage && once('p30' + m.id)) T('potion30', { m: m.name }, `heal 30 damage from ${monEn(m)}.`, { target: m }); break;
         case 'energyRetrievalM': if (p.discard.some(basicEnergy) && once('erm')) T('energyRetrievalM', {}, 'put up to 2 basic Energy cards from your discard pile into your hand.'); break;
         case 'energySwitch':
@@ -201,6 +202,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
           L('stadium');
           this.learn('stadium');
           break;
+        case 'superPotion60': { const n = await this.heal(m, 60); L('heal', { m: m.name, n }); if (n && m.energy.length) { const en = await this.chooseEnergy(p, m, m.energy, 'prompt.q.removeWhichEnergy', 'Which Energy do you discard?'); p.discard.push(...m.energy.splice(m.energy.indexOf(en), 1)); this.log('log.energyRemoved', { m: m.name, c: C(en) }); } break; }
         case 'potion30': L('heal', { m: m.name, n: await this.heal(m, 30) }); break;
         case 'energyRetrievalM': {
           let n = 0;
@@ -1923,6 +1925,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const back = p.discard.filter((x) => basicEnergy(x) && x.energyType === fx.rewarm.type);
         if (back.length) { for (const x of back) p.discard.splice(p.discard.indexOf(x), 1); p.deck.push(...back); this.shuffleDeck(p); this.plog(p, 'log.rewarm', { n: back.length }); }
       }
+      if (fx.flipNoAttackDef && d && this.allMons(o).includes(d) && !this.effectsBlocked(d) && (await this.flip('attack', { atk: atk.name }, [{ key: 'coin.o.noAttack', params: {} }, { key: 'coin.o.nothing', params: {} }]))) { d.effects.noAttackAll = { expires: this.turn + 1 }; this.log('log.noAttackAll', { m: d.name }, 'status'); } // Aromatic Stomps (Oinkologne, JTG)
       if (fx.noAttackDef && d && this.allMons(o).includes(d) && !this.effectsBlocked(d)) { d.effects.noAttackAll = { expires: this.turn + 1 }; this.log('log.noAttackAll', { m: d.name }, 'status'); }
       if (fx.shieldEffects) { a.effects.noEffects = { expires: this.turn + 1 }; this.log('log.noEffectsOn', { m: a.name }, 'status'); }
       if (fx.callAny && p.bench.length < this.benchMax(p)) {

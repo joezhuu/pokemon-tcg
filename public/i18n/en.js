@@ -684,7 +684,7 @@ export const STRINGS = {
   'ex.special.teamRocket': 'Team Rocket’s Energy: only for Team Rocket’s Pokémon. It counts as 2 Energy, each either Psychic or Darkness.',
   'act.ability': '{pw}: use {m}’s Ability',
   'act.s.artazon': 'Artazon: put a Basic Pokémon from your deck onto your Bench', 'act.s.trFactory': 'Team Rocket’s Factory: draw 2 cards',
-  'act.t.tool': '{c} → {m}', 'act.t.potion30': 'Potion: heal 30 from {m}', 'act.t.energyRetrievalM': 'Play Energy Retrieval',
+  'act.t.tool': '{c} → {m}', 'act.t.superPotion60': 'Super Potion: heal 60 from {m}', 'act.t.potion30': 'Potion: heal 30 from {m}', 'act.t.energyRetrievalM': 'Play Energy Retrieval',
   'act.t.energySwitch': 'Play Energy Switch', 'act.t.nestBall': 'Play Nest Ball (Basic to Bench)', 'act.t.buddyPoffin': 'Play Buddy-Buddy Poffin',
   'act.t.ultraBall': 'Play Ultra Ball (discard 2, find a Pokémon)', 'act.t.greatBall': 'Play Great Ball', 'act.t.pokegear': 'Play Pokégear 3.0',
   'act.t.palPad': 'Play Pal Pad', 'act.t.superRod': 'Play Super Rod', 'act.t.nightStretcher': 'Play Night Stretcher', 'act.t.energySticker': 'Play Energy Sticker',
