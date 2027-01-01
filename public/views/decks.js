@@ -1,8 +1,10 @@
 // The Decks view: your decks and the built-in ones, shown under the shared top bar (was decks.html).
 // topbar.js imports this module the first time /decks opens and calls show() each time the view is shown.
 const root = document.getElementById('view-decks');
-root.innerHTML = '<div class="dv-main"><div id="decks-tabs" class="ftabs"></div><div id="decks-grid" class="grid-wrap"></div>'
-  + '<p id="decks-status" class="empty"></p></div><div id="decks-modal"></div>';
+// The tabs stay put; only the decks under them scroll (data-scroll: topbar.js keeps its scroll spot per view).
+root.innerHTML = '<div class="dv-main"><div id="decks-tabs" class="ftabs"></div>'
+  + '<div class="dv-scroll" data-scroll><div id="decks-grid" class="grid-wrap"></div><p id="decks-status" class="empty"></p></div></div>'
+  + '<div id="decks-modal"></div>';
 const status = document.getElementById('decks-status');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const grid = document.getElementById('decks-grid');

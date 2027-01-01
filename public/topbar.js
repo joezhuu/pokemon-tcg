@@ -33,13 +33,14 @@
   window.siteBarIcon = (full) => (full ? ICON.min : ICON.max);
 
   // ---- showing a view
-  const scrolls = {}; // each view keeps its own scroll position (the views share one scrolling box, #start)
+  const scrolls = {}; // each view keeps its own scroll position
   const mods = {};
   const load = (v) => (mods[v] ||= v === 'decks' ? import('./views/decks.js') : import('./views/cards.js'));
+  // What scrolls in a view: its own [data-scroll] box (Decks, Cards), else the start screen (Play).
+  const scroller = (v) => (v === 'play' ? null : document.querySelector(`#view-${v} [data-scroll]`)) || document.getElementById('start');
   async function show(view) {
-    const box = document.getElementById('start');
     const prev = document.body.dataset.shown;
-    if (prev && box) scrolls[prev] = box.scrollTop;
+    if (prev) { const s = scroller(prev); if (s) scrolls[prev] = s.scrollTop; }
     document.body.dataset.view = document.body.dataset.shown = view;
     document.title = TITLES[view];
     bar.querySelectorAll('.sb-tabs a').forEach((a) => {
@@ -48,10 +49,11 @@
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     for (const v of ['decks', 'cards']) { const el = document.getElementById('view-' + v); if (el) el.hidden = v !== view; }
-    if (box) box.scrollTop = scrolls[view] || 0;
     if (view !== 'play') {
       try { (await load(view)).show?.(); } catch (err) { console.error('view failed to load', err); }
     }
+    const s = scroller(view); // after show(): the view's box exists once its module has run
+    if (s) s.scrollTop = scrolls[view] || 0;
     window.dispatchEvent(new CustomEvent('tcg:view', { detail: view }));
   }
   // Go to a path without reloading the page (a link on any view may call it too: window.siteGo('/decks')).

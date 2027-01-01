@@ -1,6 +1,7 @@
 /* The Cards view (was pool.html). Every rule is scoped to #view-cards so it cannot touch the Play page. */
 #view-cards { font-family: system-ui, sans-serif; color: #fff; }
-#view-cards .filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 14px 20px; background: rgba(255,255,255,.05); }
+#view-cards .cards-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+#view-cards .filters { flex: none; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 14px 20px; background: rgba(255,255,255,.05); }
 #view-cards input, #view-cards select { font: inherit; padding: 7px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.2); background: #0f1c40; color: #fff; }
 #view-cards .std-toggle { position: relative; display: inline-flex; align-items: center; gap: 8px; font-weight: 700; cursor: pointer; user-select: none; }
 #view-cards .std-toggle input { position: absolute; opacity: 0; width: 0; height: 0; min-width: 0; padding: 0; }

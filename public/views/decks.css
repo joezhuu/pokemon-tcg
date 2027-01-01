@@ -1,5 +1,7 @@
 /* The Decks view (was decks.html). Every rule is scoped to #view-decks so it cannot touch the Play page. */
-#view-decks .dv-main { padding: 20px; }
+#view-decks .dv-main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+#view-decks .dv-main > .ftabs { flex: none; padding: 20px 20px 0; }
+#view-decks .dv-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 20px 20px; }
 #view-decks .type-chip { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: #1d2a4d; color: #fff; }
 #view-decks .cover-btn { font: inherit; font-weight: 700; padding: 7px 12px; border-radius: 8px; border: 1px solid #1d2a4d; background: #fff; color: #1d2a4d; cursor: pointer; }
 #view-decks .cover-btn.set { background: #ffcb05; border-color: #ffcb05; }

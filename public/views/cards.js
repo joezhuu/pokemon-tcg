@@ -17,8 +17,10 @@ root.innerHTML = `
     </select>
     <span id="cards-count"></span>
   </div>
-  <div id="cards-grid" class="cards-grid"></div>
-  <div id="cards-end" style="height:1px"></div>
+  <div class="cards-scroll" data-scroll>
+    <div id="cards-grid" class="cards-grid"></div>
+    <div id="cards-end" style="height:1px"></div>
+  </div>
   <div id="cards-big">
     <div class="big-box">
       <button id="cards-big-close" class="big-x" aria-label="Close">✕</button>
@@ -112,7 +114,8 @@ async function more() {
 const end = $id('cards-end');
 // Hidden (another view is open) counts as not seen, so no pages load in the background.
 const endSeen = () => !root.hidden && end.getBoundingClientRect().top < innerHeight + 600;
-new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) more(); }, { rootMargin: '600px' }).observe(end);
+// Only the cards scroll (the filters above stay put), so the end is watched inside that box.
+new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) more(); }, { root: root.querySelector('.cards-scroll'), rootMargin: '600px' }).observe(end);
 function cardsHtml(rows) {
   return rows.map((c) => '<div class="card" data-id="' + c.id + '">'
     + (c.pic ? '<img loading="lazy" src="' + esc(c.pic) + '" alt="" data-big="' + esc(c.pic) + '" data-rules="' + esc(isAdmin ? (c.rules || 'No rules text yet.') : '') + '" data-code="' + esc(isAdmin ? codeText(c.code) : '') + '" data-en="' + esc(c.en || '') + '">' : '<div style="min-height:200px"></div>')

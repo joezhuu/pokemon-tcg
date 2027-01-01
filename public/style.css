@@ -2320,6 +2320,9 @@ body:is([data-view="decks"], [data-view="cards"]) :is(#modal, #settings, #rules,
 body:is([data-view="decks"], [data-view="cards"]) .big-preview { z-index: 42; }
 body[data-view="decks"] #start > :is(.start-wrap, .start-bar, #deck-picker),
 body[data-view="cards"] #start > :is(.start-wrap, .start-bar, #deck-picker) { display: none !important; }
-#start > .site-view { flex: 1 0 auto; }
+/* Decks and Cards scroll inside their own box under the bar (the bar and the tabs or filters stay put, and no page
+   scroll bar comes and goes to shift the bar). */
+body:is([data-view="decks"], [data-view="cards"]) #start { overflow: hidden; }
+#start > .site-view:not([hidden]) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 /* A game's own layers (the board, coin flip, animations, card preview) stay put but unseen until Play is back. */
 body:is([data-view="decks"], [data-view="cards"]) > :not(#start, #modal, #settings, #rules, #deck-view, .big-preview, script) { visibility: hidden !important; }
