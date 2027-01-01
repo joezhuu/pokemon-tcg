@@ -253,6 +253,7 @@ export const STRINGS = {
   'ui.restored': 'Saved game restored. Continuing from your last move.',
   'log.decks': 'You play the {a} theme deck. PoryZero plays {b}.',
   'log.first': 'Coin flip: {P} will go first.',
+  'log.firstSet': '{P} will go first.',
   'log.mulligan': '{P}: no Basic Pokémon in the opening hand. Mulligan! (shuffle the hand back and draw again)',
   'log.mulliganDraw': "{P}: drew {n} extra card(s) because of the opponent's mulligan.",
   'log.prizesSet': 'Both players set aside {n} Prize cards. Knock Out opposing Pokémon to take them!',

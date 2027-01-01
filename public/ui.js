@@ -4533,7 +4533,7 @@ function baseHooks(myGame) {
   };
 }
 
-async function startGame(deckKey, { self = false, opp = null } = {}) {
+async function startGame(deckKey, { self = false, opp = null, first = 'coin' } = {}) {
   hotseat = self;
   setupWaiting = '';
   fbFlush('quit');
@@ -4552,7 +4552,7 @@ async function startGame(deckKey, { self = false, opp = null } = {}) {
   resetTable();
   animateDraws = true;
 
-  game = new Game({ decks: [deckKey, oppDeck], controllers: makeControllers(myGame), hooks: gameHooks(myGame), setupTogether: !hotseat });
+  game = new Game({ decks: [deckKey, oppDeck], controllers: makeControllers(myGame), hooks: gameHooks(myGame), setupTogether: !hotseat, firstPick: first });
   log({ key: 'log.decks', params: { a: DECKS[deckKey].name, b: DECKS[oppDeck].name }, kind: 'sys' });
   fbReset();
   render();
@@ -4900,6 +4900,7 @@ function renderModes() {
   document.querySelectorAll('.pp-pane').forEach((p) => { p.hidden = p.dataset.pane !== playWhere; });
   document.querySelectorAll('#pp-who button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === oppWho)));
   document.querySelectorAll('#pp-oppdeck button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === oppMode)));
+  document.querySelectorAll('#pp-first button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === firstPick)));
   const who = oppWho === 'me' ? 'The other side plays' : 'PoryZero plays';
   const note = $('#pp-oppnote');
   const mine = selectedDeck ? `<b>${esc(DECKS[selectedDeck].name)}</b>` : 'your deck';
@@ -4912,6 +4913,7 @@ function renderModes() {
 let playWhere = 'local';   // 'online' | 'local'
 let oppWho = 'cpu';        // 'cpu' (PoryZero) | 'me' (you play both sides)
 let oppMode = 'random';    // 'random' | 'choose' | 'mirror'
+let firstPick = 'coin';    // 'coin' (call the coin) | 'me' (you go first) | 'opp' (you go second)
 let pickFor = 'mine';      // which deck the picker window sets
 try {
   const o = JSON.parse(localStorage.getItem('tcg-local') || '{}');
@@ -4919,9 +4921,10 @@ try {
   if (['cpu', 'me'].includes(o.who)) oppWho = o.who;
   if (['random', 'choose', 'mirror'].includes(o.mode)) oppMode = o.mode;
   if (o.opp) oppChoice = o.opp;
+  if (['coin', 'me', 'opp'].includes(o.first)) firstPick = o.first;
 } catch { /* storage unavailable */ }
 function saveLocalOpts() {
-  try { localStorage.setItem('tcg-local', JSON.stringify({ where: playWhere, who: oppWho, mode: oppMode, opp: oppChoice })); } catch { /* ignore */ }
+  try { localStorage.setItem('tcg-local', JSON.stringify({ where: playWhere, who: oppWho, mode: oppMode, opp: oppChoice, first: firstPick })); } catch { /* ignore */ }
 }
 function openDeckPicker(forWhom) {
   pickFor = forWhom;
@@ -5638,7 +5641,8 @@ function switchLanguage(lang) {
 document.querySelectorAll('.lang button').forEach((b) => (b.onclick = () => switchLanguage(b.dataset.lang)));
 $('#opt-hints').onchange = renderDecision;
 $('#btn-start').onclick = () => startGame(selectedDeck);
-$('#btn-play-local').onclick = () => startGame(selectedDeck, { self: oppWho === 'me', opp: oppDeckFor(selectedDeck) });
+$('#btn-play-local').onclick = () => startGame(selectedDeck, { self: oppWho === 'me', opp: oppDeckFor(selectedDeck), first: firstPick });
+document.querySelectorAll('#pp-first button').forEach((b) => (b.onclick = () => { firstPick = b.dataset.v; saveLocalOpts(); renderModes(); }));
 document.querySelectorAll('.pp-where button').forEach((b) => (b.onclick = () => { playWhere = b.dataset.where; saveLocalOpts(); renderModes(); }));
 document.querySelectorAll('#pp-who button').forEach((b) => (b.onclick = () => { oppWho = b.dataset.v; saveLocalOpts(); renderModes(); }));
 document.querySelectorAll('#pp-oppdeck button').forEach((b) => (b.onclick = () => {

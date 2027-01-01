@@ -129,9 +129,11 @@ export class Mon {
 }
 
 export class Game {
-  constructor({ decks, controllers, hooks = {}, setupTogether = false }) {
+  constructor({ decks, controllers, hooks = {}, setupTogether = false, firstPick = 'coin' }) {
     // Both players pick their Active and Bench at the same time (online, or against PoryZero), not one after the other.
     this.setupTogether = setupTogether;
+    // Who goes first: 'coin' (player 0 calls a coin flip), 'me' (player 0) or 'opp' (player 1).
+    this.firstPick = firstPick;
     this.players = [0, 1].map((i) => ({
       idx: i, deckKey: decks[i], deck: makeDeck(decks[i]),
       hand: [], discard: [], prizes: [], active: null, bench: [], lost: [], // lost: the Lost Zone (cards out of the game)
@@ -479,13 +481,17 @@ export class Game {
 
   // ---------------- Setup ----------------
   async setup() {
-    // One player calls the coin; a correct call goes first.
-    const call = (await this.controllers[0].callCoin?.(this)) ?? 'heads';
-    const youH = { key: 'coin.o.first.you' }, oppH = { key: 'coin.o.first.opp' };
-    const h = await this.flip('first', { call: { $coin: call === 'heads' } }, call === 'heads' ? [youH, oppH] : [oppH, youH]);
-    const first = h === (call === 'heads') ? this.players[0] : this.players[1];
+    // One player calls the coin; a correct call goes first. A local game may set who goes first instead.
+    let first;
+    if (this.firstPick === 'me' || this.firstPick === 'opp') first = this.players[this.firstPick === 'me' ? 0 : 1];
+    else {
+      const call = (await this.controllers[0].callCoin?.(this)) ?? 'heads';
+      const youH = { key: 'coin.o.first.you' }, oppH = { key: 'coin.o.first.opp' };
+      const h = await this.flip('first', { call: { $coin: call === 'heads' } }, call === 'heads' ? [youH, oppH] : [oppH, youH]);
+      first = h === (call === 'heads') ? this.players[0] : this.players[1];
+    }
     this.first = first;
-    this.plog(first, 'log.first');
+    this.plog(first, this.firstPick === 'me' || this.firstPick === 'opp' ? 'log.firstSet' : 'log.first');
 
     const mulligans = [0, 0];
     for (const p of this.players) {
