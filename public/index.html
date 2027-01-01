@@ -4,17 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ninja Drake Academy</title>
-  <link rel="stylesheet" href="vendor/fonts.css">
-  <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="rps.css">
-  <link rel="stylesheet" href="topbar.css">
-  <link rel="icon" href="img/set-symbol.png">
+  <link rel="stylesheet" href="/vendor/fonts.css">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/rps.css">
+  <link rel="stylesheet" href="/topbar.css">
+  <link rel="stylesheet" href="/views/decks.css">
+  <link rel="stylesheet" href="/views/cards.css">
+  <link rel="icon" href="/img/set-symbol.png">
 </head>
 <body class="no-side booting">
   <!-- data-tauri-drag-region: in the macOS app (no title bar) the window is moved by dragging these -->
   <header data-tauri-drag-region>
     <div class="brand" data-tauri-drag-region>
-      <img class="logo" src="img/pokemon-logo.svg" alt="Pokémon" data-tauri-drag-region>
+      <img class="logo" src="/img/pokemon-logo.svg" alt="Pokémon" data-tauri-drag-region>
       <div class="brand-text" data-tauri-drag-region>
         <span class="title" data-tauri-drag-region>Ninja Drake Academy</span>
         <button class="badge" id="engine-badge"></button>
@@ -146,8 +148,11 @@
 
   <div id="start" class="overlay start-screen">
     <div class="app-drag" data-tauri-drag-region></div>
-    <header class="site-bar" data-page="play"></header>
-    <script src="topbar.js"></script>
+    <header class="site-bar"></header>
+    <script src="/topbar.js"></script>
+    <!-- The Decks and Cards views (topbar.js shows one at a time under the bar; the play panel below is the Play view). -->
+    <div id="view-decks" class="site-view" hidden></div>
+    <div id="view-cards" class="site-view" hidden></div>
     <div class="start-wrap">
       <section id="play-panel" class="play-panel">
         <div class="pp-deck" id="pp-deck"></div>
@@ -214,7 +219,7 @@
     </div>
   </div>
 
-  <script src="deck-view.js"></script>
-  <script type="module" src="ui.js"></script>
+  <script src="/deck-view.js"></script>
+  <script type="module" src="/ui.js"></script>
 </body>
 </html>

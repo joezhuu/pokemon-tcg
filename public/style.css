@@ -2313,3 +2313,13 @@ body.moving-energy #you-active .en-row [data-hov], body.moving-energy #you-bench
 .big-preview img { height: 90vh; max-width: 92vw; object-fit: contain; border-radius: 14px; }
 /* While the page loads (ui.js removes "booting"), the empty play panel stays hidden; only the background shows. */
 body.booting #start .start-wrap { visibility: hidden; }
+/* One page, three views (topbar.js sets body[data-view]). Decks and Cards show in #start under the shared bar, in place
+   of the play panel; #start shows for them even during a game, which waits on the board underneath. */
+body[data-view="decks"] #start, body[data-view="cards"] #start { display: flex !important; z-index: 40; } /* above a game's own layers */
+body:is([data-view="decks"], [data-view="cards"]) :is(#modal, #settings, #rules, #deck-view) { z-index: 41; }
+body:is([data-view="decks"], [data-view="cards"]) .big-preview { z-index: 42; }
+body[data-view="decks"] #start > :is(.start-wrap, .start-bar, #deck-picker),
+body[data-view="cards"] #start > :is(.start-wrap, .start-bar, #deck-picker) { display: none !important; }
+#start > .site-view { flex: 1 0 auto; }
+/* A game's own layers (the board, coin flip, animations, card preview) stay put but unseen until Play is back. */
+body:is([data-view="decks"], [data-view="cards"]) > :not(#start, #modal, #settings, #rules, #deck-view, .big-preview, script) { visibility: hidden !important; }

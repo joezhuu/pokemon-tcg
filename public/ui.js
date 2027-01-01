@@ -1341,7 +1341,7 @@ function callCoinStage() {
       callStage = el;
       resolve(call);
     };
-    const onKey = (e) => { if (e.key === 'h' || e.key === 'H') pick('heads'); if (e.key === 't' || e.key === 'T') pick('tails'); };
+    const onKey = (e) => { if (document.body.dataset.view !== 'play') return; if (e.key === 'h' || e.key === 'H') pick('heads'); if (e.key === 't' || e.key === 'T') pick('tails'); };
     document.addEventListener('keydown', onKey);
     for (const [cls, call, label] of [['h', 'heads', t('ui.heads')], ['t', 'tails', t('ui.tails')]]) {
       const s = el.querySelector(`.cs-side.${cls}`);
@@ -4811,7 +4811,7 @@ function renderDeckChoices() {
   const body = pickTab === 'standard' ? ''
     : list.length
     ? `<div class="deck-grid">${list.map(([k, d]) => deckTile(k, d)).join('')}</div>`
-    : `<p class="pick-empty">${pickTab === 'mine' ? 'No decks yet. Make one on the <a href="/decks.html">Decks page</a>.' : 'No decks here yet.'}</p>`;
+    : `<p class="pick-empty">${pickTab === 'mine' ? 'No decks yet. Make one on the <a href="/decks">Decks page</a>.' : 'No decks here yet.'}</p>`;
   const later = pickTab === 'standard' ? '<small>Coming later</small>' : '';
   $('#deck-choices').innerHTML = tabs + `<div class="pick-scroll"><div class="deck-group"><span>${esc(title)}</span>${later}</div>${body}</div>`;
   document.querySelectorAll('#deck-choices .dtab').forEach((b) => (b.onclick = () => {
@@ -5421,7 +5421,22 @@ async function afterAuthChange() {
   if (selectedDeck && !DECKS[selectedDeck]) selectedDeck = null;
   await loadUserDecks();
   renderDeckChoices();
+  window.dispatchEvent(new Event('tcg:auth')); // the Decks and Cards views read the account again
 }
+// Back on Play from the Decks view: your decks may have changed (made, edited, starred, deleted) and another deck
+// may be the active one. Read them again (not during a game: it keeps the decks it started with).
+async function refreshDecksFromServer() {
+  for (const k of Object.keys(DECKS)) if (DECKS[k].user) removeUserDeck(k);
+  await loadUserDecks();
+  try { const k = localStorage.getItem('tcg-mydeck'); if (k && DECKS[k]) selectedDeck = k; } catch { /* storage unavailable */ }
+  if (!selectedDeck || !DECKS[selectedDeck]) selectedDeck = Object.keys(DECKS).find((k) => DECKS[k].user) || Object.keys(DECKS).find((k) => inFormat(k, 'standard')) || null;
+  if (selectedDeck && DECKS[selectedDeck].lazy) loadDeck(selectedDeck).then(() => renderStartBar()).catch(() => {});
+  renderDeckChoices();
+}
+window.addEventListener('tcg:view', (e) => {
+  if (e.detail !== 'play') { if (!$('#deck-picker').hidden) closeDeckPicker(); return; }
+  if (!$('#start').hidden && !document.body.classList.contains('booting')) refreshDecksFromServer();
+});
 // Run fn only when logged in; otherwise ask to log in first (and run it after).
 function needLogin(why, fn) {
   if (me) return fn();

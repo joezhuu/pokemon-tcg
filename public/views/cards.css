@@ -1,0 +1,33 @@
+/* The Cards view (was pool.html). Every rule is scoped to #view-cards so it cannot touch the Play page. */
+#view-cards { font-family: system-ui, sans-serif; color: #fff; }
+#view-cards .filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 14px 20px; background: rgba(255,255,255,.05); }
+#view-cards input, #view-cards select { font: inherit; padding: 7px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.2); background: #0f1c40; color: #fff; }
+#view-cards .std-toggle { position: relative; display: inline-flex; align-items: center; gap: 8px; font-weight: 700; cursor: pointer; user-select: none; }
+#view-cards .std-toggle input { position: absolute; opacity: 0; width: 0; height: 0; min-width: 0; padding: 0; }
+#view-cards .std-toggle i { position: relative; width: 40px; height: 22px; border-radius: 11px; background: #3a4a72; transition: background .15s; }
+#view-cards .std-toggle i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+#view-cards .std-toggle input:checked + i { background: #ffcb05; }
+#view-cards .std-toggle input:checked + i::after { transform: translateX(18px); }
+#view-cards .std-toggle input:focus-visible + i { outline: 2px solid #ffcb05; outline-offset: 2px; }
+#view-cards #cards-q { min-width: 240px; }
+#view-cards #cards-count { color: rgba(255,255,255,.6); font-size: 14px; margin-left: auto; }
+#view-cards .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; padding: 20px; }
+#view-cards .card { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 8px; }
+#view-cards .card img { width: 100%; border-radius: 8px; display: block; background: #151f3f; min-height: 200px; object-fit: contain; cursor: zoom-in; }
+#view-cards .card b { display: block; margin-top: 6px; font-size: 14px; }
+#view-cards .card small { color: rgba(255,255,255,.6); font-size: 12px; }
+#view-cards .note { margin: 6px 0 0; font-size: 12px; color: #ffd466; }
+#view-cards .acts { display: flex; gap: 6px; margin-top: 8px; }
+#view-cards .acts button { font: inherit; font-size: 12px; padding: 4px 8px; border-radius: 6px; border: 0; cursor: pointer; background: #ffcb05; color: #1d2a4d; }
+#view-cards .acts button.alt { background: rgba(255,255,255,.15); color: #fff; }
+#view-cards #cards-big { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: none; align-items: center; justify-content: center; z-index: 40; cursor: zoom-out; }
+#view-cards #cards-big .big-box { position: relative; display: flex; flex-direction: column; gap: 14px; max-height: 96vh; max-width: 96vw; cursor: default; background: #0c1737; padding: 16px; border-radius: 16px; }
+#view-cards #cards-big .big-row { display: flex; gap: 18px; align-items: flex-start; }
+#view-cards #cards-big img { max-height: 88vh; max-width: 80vw; border-radius: 14px; cursor: zoom-out; }
+#view-cards #cards-big .big-rules { width: 42vw; max-width: 560px; max-height: 70vh; overflow: auto; margin: 0; font-size: 18px; line-height: 1.5; padding: 14px; }
+#view-cards #cards-big .big-admin, #view-cards #cards-big .big-rules { display: none !important; }
+#view-cards #cards-big .big-en { width: 36vw; max-width: 460px; max-height: 70vh; overflow: auto; margin: 0; font-size: 18px; line-height: 1.5; padding: 14px; white-space: pre-wrap; background: none; color: #fff; font-family: inherit; }
+#view-cards #cards-big .big-x { position: absolute; top: 10px; right: 12px; border: 0; background: none; color: #fff; font-size: 20px; cursor: pointer; padding: 0; }
+#view-cards #cards-big textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,.2); background: #0f1c40; color: #fff; }
+#view-cards .rules { white-space: pre-wrap; font-size: 12px; line-height: 1.4; color: rgba(255,255,255,.85); background: rgba(0,0,0,.25); padding: 8px; border-radius: 8px; }
+#view-cards .admin-only { display: none !important; }

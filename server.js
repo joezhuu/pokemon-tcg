@@ -468,7 +468,12 @@ const server = createServer(async (req, res) => {
     return send(res, r.status, r.body);
   }
 
-  const path = normalize(join(PUBLIC, url.pathname === '/' ? 'index.html' : url.pathname));
+  // One page, three views: /, /decks and /cards all serve index.html (topbar.js shows the view the path names).
+  // The old page addresses, and a trailing slash, go to the clean address.
+  const OLD = { '/decks.html': '/decks', '/pool.html': '/cards', '/decks/': '/decks', '/cards/': '/cards', '/index.html': '/' };
+  if (OLD[url.pathname]) { res.writeHead(301, { Location: OLD[url.pathname] + url.search }); return res.end(); }
+  const page = url.pathname === '/' || url.pathname === '/decks' || url.pathname === '/cards';
+  const path = normalize(join(PUBLIC, page ? 'index.html' : url.pathname));
   if (!path.startsWith(PUBLIC)) return send(res, 403, 'Forbidden', 'text/plain');
   try {
     const ext = extname(path);
