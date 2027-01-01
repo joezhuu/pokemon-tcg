@@ -19,17 +19,15 @@ in this game's format (steps 1-6 and the Rules). This file only changes the batc
    Do not leave a rule out silently: a card whose rules you cannot make work is `"failed"` with a short `problem`.
    A Special Energy also gets its own round icon, cut from its card (skip it if one with that name exists).
    Rules for the icon (examples: Legacy Energy TWM 167, Boomerang Energy TWM 166):
-   - Open the card's Limitless picture (`tpci/<SET>/<SET>_<NUM>_R_EN_LG.png`, 460x640) and find the big
-     round Energy orb in the art. Guess its centre and radius in pixels.
-   - Cut it with the script. It fits your guess to the orb's edge, cuts just inside it, writes
-     `public/img/energy/<name-slug>.svg` (round, white rim, like the Basic icons) and adds the card to
+   - The icon is a plain circle cut from the card picture, nothing added: no white rim, no shading.
+     Use the Limitless picture (`tpci/<SET>/<SET>_<NUM>_R_EN_LG.png`, 460x640).
+   - The circle: centred on the art window (x 18-440, y 88-409), 8 px below its middle, radius 154.
+     That is centre 231,257, r 154, the script's default. It matches the game's own icons
+     (Legacy Energy 227,252 r151; Boomerang Energy 236,260 r158).
+   - Cut it with the script. It writes `public/img/energy/<name-slug>.svg` and adds the card to
      `ENERGY_ICONS` in `public/energy-icons.js`:
-     `powershell -NoProfile -ExecutionPolicy Bypass -File cut-special-energy-icon.ps1 -Set TWM -Number 167 -Name "Legacy Energy" -Cx 184 -Cy 244 -R 111`
-   - Open the `<slug>-check.png` it prints. The red circle must sit on the orb's edge, with no
-     background inside the white circle. If it is off, guess again (or raise `-Search`) and rerun.
-   - Only when the art has no single round orb (e.g. the two orbs on Team Rocket's Energy), draw the icon
-     by hand instead, like `team-rockets-energy.svg`: a disc (`r=30` at 32,32) in the card's colour, the
-     printed design clipped inside it, and the same white rim.
+     `powershell -NoProfile -ExecutionPolicy Bypass -File cut-special-energy-icon.ps1 -Set TWM -Number 166 -Name "Boomerang Energy"`
+   - If the card's main symbol is cut off, move the circle with `-Cx -Cy -R` and rerun.
    - Check it at 15, 20, 34 and 96 px in the browser before you finish.
    - The attached card then shows just that one icon, not its type icons.
 4. Put the result in the request (`card`, `notes`) and set `"status": "review"`.
