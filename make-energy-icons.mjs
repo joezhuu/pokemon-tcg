@@ -55,8 +55,11 @@ const TYPES = {
     <path d="M32 12L35.5 25.5L45 29L35.5 32.5L32 45L28.5 32.5L19 29L28.5 25.5Z" fill="${INK}"/>`],
 };
 
+// These types are cut from the middle of the real Basic Energy cards by cut-energy-icons.ps1, so they are not drawn here.
+const CUT = new Set(['grass', 'fire', 'water', 'lightning', 'psychic', 'fighting', 'darkness', 'metal', 'fairy']);
 mkdirSync('public/img/energy', { recursive: true });
 for (const [name, [c, glyph]] of Object.entries(TYPES)) {
+  if (CUT.has(name)) continue;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <!-- ${name[0].toUpperCase() + name.slice(1)} Energy. Made by make-energy-icons.mjs. -->
   <defs>
@@ -74,4 +77,4 @@ for (const [name, [c, glyph]] of Object.entries(TYPES)) {
 `;
   writeFileSync(`public/img/energy/${name}.svg`, svg);
 }
-console.log('wrote', Object.keys(TYPES).length, 'icons');
+console.log('wrote', Object.keys(TYPES).length - CUT.size, 'icons');
