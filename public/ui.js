@@ -5762,7 +5762,7 @@ for (const b of document.querySelectorAll('#opt-logorder button')) {
 }
 syncLogOrder();
 // The rules page highlights the rules you are playing with (or the tab picked on the start screen).
-$('#btn-rules').onclick = $('#start-rules').onclick = () => {
+$('#start-rules').onclick = () => {
   if (!$('#settings').hidden) closeSettings(); // How to play now opens from Settings
   const fmt = game && $('#start').hidden ? (game.modern ? 'modern' : 'classic') : deckFormat === 'standard' ? 'modern' : deckFormat;
   $('#rules-body').dataset.format = fmt;
