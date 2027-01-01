@@ -1346,7 +1346,15 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.discardBenchEnergyBonus) {
         const all = p.bench.flatMap((m) => m.energy.filter((en) => !fx.discardBenchEnergyBonus.basic || basicEnergy(en)).map((en) => [m, en])); // basic: Flashing Spear (Basic Energy only)
         const n = await this.pickNumber(p, 'drawN', Math.min(fx.discardBenchEnergyBonus.max, all.length), 'prompt.q.discardHowManyBench', { c: atk.name }, `How many Energy from your Benched Pokémon do you discard (+${fx.discardBenchEnergyBonus.n} damage each)?`, (k) => k);
-        for (const [m, en] of all.slice(0, n)) p.discard.push(...m.energy.splice(m.energy.indexOf(en), 1));
+        // The player picks each Energy (which Benched Pokémon, then which card), and the log names it and where it came from.
+        const ok = (en) => !fx.discardBenchEnergyBonus.basic || basicEnergy(en);
+        for (let k = 0; k < n; k++) {
+          const m = await this.pickMon(p, 'discardFrom', p.bench.filter((x) => x.energy.some(ok)), 'prompt.q.discardEnergyFromWhich', { c: atk.name }, `${atk.name}: discard an Energy from which Benched Pokémon?`, (x) => x.energy.length);
+          if (!m) break;
+          const en = await this.chooseEnergy(p, m, m.energy.filter(ok), 'prompt.q.discardWhichEnergy', 'Which Energy do you discard from this Pokémon?');
+          p.discard.push(...m.energy.splice(m.energy.indexOf(en), 1));
+          this.plog(p, 'log.discardedFromMon', { m: m.name, c: C(en) });
+        }
         bonus += fx.discardBenchEnergyBonus.n * n;
       }
       if (fx.flipUntilTailsBonus) {

@@ -265,6 +265,21 @@ const attackBy = async (g, p, name) => { const i = g.attacksOf(p.active).findInd
   g2.players[1].prizes = g2.players[1].prizes.slice(0, 3);
   check('Seasoned Skill: 3 cheaper after 3 Prizes taken', u.active && g2.attacksOf(u.active).find((a) => a.name === 'Blood Moon').cost.length === full - 3, full);
 }
+{ // Erasure Ball: the player picks each Benched Energy, and the log names the card and the Pokémon
+  const logs = [];
+  const g = newGame(['svl-mewtwo', 'svl-charizard'], { answers0: [(pr) => pr.options.at(-1).id, (pr) => pr.options.at(-1).id, (pr) => pr.options.find((o) => o.card?.energyType === 'Darkness')?.id ?? pr.options[0].id, (pr) => pr.options[0].id] });
+  g.hooks.onLog = (e) => logs.push(e);
+  const [me, op] = g.players;
+  me.active = mon(g, "Team Rocket's Mewtwo ex", { energy: ['Psychic', 'Psychic', 'Psychic'] });
+  const z1 = mon(g, "Team Rocket's Zubat", { energy: ['Fire'] }), z2 = mon(g, "Team Rocket's Zubat", { energy: ['Psychic', 'Darkness'] });
+  me.bench = [z1, z2, mon(g, "Team Rocket's Zubat")];
+  op.active = mon(g, 'Pidgey', { pick: (c) => c.set === 'sv3pt5' }); op.active.stack[0] = { ...op.active.card, hp: 400 };
+  await attackBy(g, me, 'Erasure Ball');
+  const gone = logs.filter((e) => e.key === 'log.discardedFromMon');
+  check('Erasure Ball: 2 Energy discarded, 280 damage', op.active.damage === 280 && me.discard.filter((c) => c.kind === 'energy').length === 2, op.active.damage);
+  check('Erasure Ball: player picked the Darkness from the 2nd Zubat', !z2.energy.some((e) => e.energyType === 'Darkness'), z2.energy.map((e) => e.energyType));
+  check('Erasure Ball: log names each Energy and its Pokémon', gone.length === 2 && gone.every((e) => e.params.m && e.params.c), JSON.stringify(gone));
+}
 { // Punk Helmet + Automated Combat, Exp. Share, Electrical Grounding, Tachyon Bits, Risky Ruins, Gapejaw Bog
   const g = newGame(['me-gengar', 'svd-miraidon']);
   const [me, op] = g.players;
