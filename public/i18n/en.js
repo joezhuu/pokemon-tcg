@@ -258,6 +258,7 @@ export const STRINGS = {
   'ui.restored': 'Saved game restored. Continuing from your last move.',
   'log.decks': 'You play the {a} theme deck. PoryZero plays {b}.',
   'log.first': 'Coin flip: {P} will go first.',
+  'log.firstSet': '{P} will go first.',
   'log.choseFirst': '{P} won the coin flip and chose to go first.',
   'log.choseSecond': '{P} won the coin flip and chose to go second.',
   'log.mulligan': '{P}: no Basic Pokémon in the opening hand. Mulligan! (shuffle the hand back and draw again)',
