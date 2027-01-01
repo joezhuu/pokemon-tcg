@@ -1027,6 +1027,8 @@ document.querySelectorAll('.menu-tabs [data-mtab]').forEach((b) => (b.onclick = 
 function openSettings(tab) {
   showAdminTab();
   setMenuTab(tab === 'engine' ? 'admin' : 'settings');
+  $('#btn-new').hidden = !game || $('#table').hidden; // only during a game
+  $('#btn-logout').hidden = !me;
   if ($('#settings').hidden) settingsFrom = document.activeElement;
   $('#settings').hidden = false;
   $('#settings .dialog').focus();
@@ -5407,17 +5409,14 @@ function renderAccount() {
   document.body.classList.toggle('is-admin', me?.role === 'admin');
   const el = $('#account');
   if (!el) return;
+  // Logged in: the player's name. Logged out: Log in (Sign up is on the login page). Log out is at the bottom of the menu.
   el.innerHTML = me
-    ? '<span class="acc-name">' + icon('user') + ' ' + esc(me.name) + (me.role === 'admin' ? ' <b class="acc-admin">admin</b>' : '') + '</span>'
-      + '<button class="pp-link" id="btn-logout">Log out</button>'
-    : '<button class="pp-link" id="btn-login">Log in</button><button class="pp-link" id="btn-signup">Sign up</button>';
-  if (me) {
-    $('#btn-logout').onclick = async () => { await fetch('/api/auth/logout', { method: 'POST' }); await afterAuthChange(); };
-      } else {
-    $('#btn-login').onclick = () => openLogin('login');
-    $('#btn-signup').onclick = () => openLogin('signup');
-  }
+    ? '<span class="acc-name">' + icon('user') + ' ' + esc(me.name) + '</span>'
+    : '<button class="pp-link acc-name" id="btn-login">' + icon('user') + ' Log in</button>';
+  if (!me) $('#btn-login').onclick = () => openLogin('login');
+  $('#btn-logout').hidden = !me;
 }
+$('#btn-logout').onclick = async () => { closeSettings(); await fetch('/api/auth/logout', { method: 'POST' }); await afterAuthChange(); };
 async function afterAuthChange() {
   await refreshMe();
   for (const k of Object.keys(DECKS)) if (DECKS[k].user) removeUserDeck(k);
@@ -5658,6 +5657,7 @@ $('#btn-host').onclick = () => needLogin('Log in to play with a friend.', hostRo
 $('#btn-join').onclick = () => needLogin('Log in to play with a friend.', openJoin);
 $('#opt-opp').onchange = (e) => { oppChoice = e.target.value; renderStartBar(); };
 $('#btn-new').onclick = () => {
+  if (!$('#settings').hidden) closeSettings(); // Leave game sits at the bottom of the menu
   const inProgress = game && !game.winner && !$('#table').hidden;
   if (!inProgress) { closeModal(); openStart(); return; }
   openModal(() => `<h2>${icon('door-open')} ${esc(t('ui.newConfirm.title'))}</h2><p>${esc(t('ui.newConfirm.text'))}</p>

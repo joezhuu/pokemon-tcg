@@ -1016,6 +1016,10 @@ button.danger { background: #e05555; border-color: #b83b3b; color: #fff; }
 .ic-history { --i: url(vendor/lucide/history.svg); }
 .ic-loader { --i: url(vendor/lucide/loader.svg); }
 .ic-user { --i: url(vendor/lucide/user.svg); }
+.ic-log-out { --i: url(vendor/lucide/log-out.svg); }
+/* Bottom of the menu: Leave game and Log out. */
+#settings .menu-foot { border-top: 1px solid rgba(255,255,255,.08); padding-top: 14px; }
+#settings .menu-foot:not(:has(button:not([hidden]))) { display: none; }
 .ic-wifi-off { --i: url(vendor/lucide/wifi-off.svg); }
 .ic-door-open { --i: url(vendor/lucide/door-open.svg); }
 .ic-wrench { --i: url(vendor/lucide/wrench.svg); }

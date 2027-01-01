@@ -26,9 +26,9 @@
     <nav class="sb-tabs">${tab('play', '/', 'Play')}${tab('decks', '/decks', 'Decks')}${tab('cards', '/cards', 'Cards')}</nav>
     <a class="sb-brand" href="/">Ninja Drake Academy</a>
     <div class="sb-tools">
-      <button type="button" class="sb-icon" id="btn-home-settings" title="Menu" aria-label="Menu">${ICON.menu}</button>
-      <button type="button" class="sb-icon" id="btn-home-full" title="Full screen" aria-label="Full screen">${ICON.max}</button>
       <div class="sb-account" id="account"></div>
+      <button type="button" class="sb-icon" id="btn-home-full" title="Full screen" aria-label="Full screen">${ICON.max}</button>
+      <button type="button" class="sb-icon" id="btn-home-settings" title="Menu" aria-label="Menu">${ICON.menu}</button>
     </div>`;
   window.siteBarIcon = (full) => (full ? ICON.min : ICON.max);
 

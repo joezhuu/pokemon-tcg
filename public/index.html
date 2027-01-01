@@ -22,9 +22,8 @@
       </div>
     </div>
     <nav>
-      <button id="btn-settings" class="icon-btn" data-i18n-title="ui.menu" data-i18n-aria="ui.menu"><i class="ic ic-menu"></i></button>
       <button id="btn-full" class="icon-btn" title="Full screen" aria-label="Full screen"><i class="ic ic-maximize"></i></button>
-      <button id="btn-new" class="icon-btn" data-i18n-title="ui.exit" data-i18n-aria="ui.exit"><i class="ic ic-door-open"></i></button>
+      <button id="btn-settings" class="icon-btn" data-i18n-title="ui.menu" data-i18n-aria="ui.menu"><i class="ic ic-menu"></i></button>
     </nav>
   </header>
 
@@ -139,6 +138,11 @@
         <label class="set-row"><span data-i18n="ui.evoAnim"></span><input type="checkbox" role="switch" id="opt-evo" checked></label>
         <label class="set-row"><span>Show feature card animations (prize draw, Supporter played, etc.)</span><input type="checkbox" role="switch" id="opt-oppcard" checked></label>
       </section>
+      <!-- Bottom of the menu: leave the game (only during a game) and log out (only when logged in). -->
+      <div class="row menu-foot">
+        <button type="button" id="btn-new" hidden><i class="ic ic-door-open"></i> Leave game</button>
+        <button type="button" id="btn-logout" hidden><i class="ic ic-log-out"></i> Log out</button>
+      </div>
     </div>
   </div>
 
