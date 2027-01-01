@@ -752,7 +752,8 @@ header.start-hero { height: auto; padding: 0; justify-content: flex-start; }
 @keyframes raysSpin { to { rotate: 360deg; } }
 /* idle spin while waiting for the call */
 .coin-ov.stage.calling .coin3d { animation: idleSpin 3.2s linear infinite; }
-@keyframes idleSpin { from { transform: rotateX(0deg) rotateY(-12deg); } to { transform: rotateX(360deg) rotateY(-12deg); } }
+.coin-ov.stage.calling .coin3d .face.tails { transform: rotateY(180deg) translateZ(calc(var(--t) / 2)); } /* spins sideways: back face turned so its picture stays upright */
+@keyframes idleSpin { from { transform: rotateX(-12deg) rotateY(0deg); } to { transform: rotateX(-12deg) rotateY(360deg); } }
 .coin-ov.stage.calling .coin-toss { animation: idleBob 1.6s ease-in-out infinite; }
 @keyframes idleBob { 50% { transform: translateY(-8px); } }
 
