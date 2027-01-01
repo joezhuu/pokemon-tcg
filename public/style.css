@@ -247,6 +247,9 @@ aside { min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .ei-Psychic { --i: url(vendor/types/psychic.svg); }
 .ei-Fighting { --i: url(vendor/types/fighting.svg); }
 .ei-Colorless { --i: url(vendor/types/normal.svg); }
+/* A Special Energy's own round icon (public/img/energy/): the image is the whole disc, border included. */
+.ei.ei-special { background: none; border: 0; }
+.ei.ei-special img { width: 100%; height: 100%; display: block; border-radius: 50%; pointer-events: none; }
 .ei i { width: 11px; height: 11px; background: #fff; -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; display: block; }
 .mon.active .ei i { width: 13px; height: 13px; }
 #log .rule::before, #log .coin::before, #log .status::before, #log .dmg::before, #log .heal::before, #log .coach::before, #log .warn::before { content: ''; display: inline-block; width: 13px; height: 13px; margin-right: 5px; vertical-align: -2px; background: currentColor; -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; }

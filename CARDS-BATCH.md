@@ -17,6 +17,12 @@ in this game's format (steps 1-6 and the Rules). This file only changes the batc
 3. Make each card as in CARD-MAKER.md. Reuse an engine key or `kind` another card already has before you write
    a new handler. Trainers, Stadiums, Tools and Special Energy need their own rules too.
    Do not leave a rule out silently: a card whose rules you cannot make work is `"failed"` with a short `problem`.
+   A Special Energy also gets its own round icon, drawn from its card art (skip it if one with that name exists):
+   - Write `public/img/energy/<name-slug>.svg`, viewBox `0 0 64 64`, like `team-rockets-energy.svg`: a round disc
+     (`r=30` at 32,32), the main shapes from the art clipped inside it (keep all of them, e.g. both orbs), and a
+     white rim (`stroke="#fff" stroke-width="3.5"`). Use the art's own colours. It must read at 18 px.
+   - Add `"<card name>": 'img/energy/<name-slug>.svg'` to `ENERGY_ICONS` in `public/energy-icons.js`.
+   - The attached card then shows just that one icon, not its type icons.
 4. Put the result in the request (`card`, `notes`) and set `"status": "review"`.
 5. Run `node tests/rules.mjs`. It must end with `0 failed`. If it fails because of your change, undo that card's
    engine change and mark the card `"failed"`.

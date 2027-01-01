@@ -6,6 +6,7 @@ import { RPS_CANCEL, chooseThrow, showdown, rpsReset, rpsClose } from './rps.js'
 import { api, inApp, webOnly, MAC_DOWNLOAD } from './api.js';
 
 if (inApp) document.documentElement.classList.add('in-app'); // the macOS app (see the in-app rules in style.css)
+import { specialIconOf } from './energy-icons.js';
 import { t, setLang, getLang, cardName, CARD_TEXT_TR, RULES_HTML, setPlayerNames } from './i18n.js';
 
 const $ = (s) => document.querySelector(s);
@@ -47,16 +48,22 @@ const lastDamage = new Map(); // mon id → damage at last render, to roll the d
 const icon = (name) => `<i class="ic ic-${name}"></i>`;
 const energyIcon = (type) => (type?.includes('|') ? type.split('|').map((x) => energyIcon(x)).join('')
   : `<span class="ei ei-${type}" style="--c:var(--${type})" title="${esc(t('type.' + type))}"><i></i></span>`);
+// One Energy card's symbol: a Special Energy with its own drawn icon shows just that, else its type icons.
+const cardEnergyIcon = (c) => {
+  const src = specialIconOf(c);
+  return src ? `<span class="ei ei-special" title="${esc(cardName(c))}"><img src="${src}" alt="" draggable="false"></span>` : energyIcon(c.energyType);
+};
 // Energy symbols along the bottom of a Pokémon card, same types side by side: one per Energy up to 4;
 // past 5, one per type with the count on it (no count on a type with just 1).
 const enIcons = (cards) => {
-  // Grouped by type. Each symbol carries its card (data-hov) so hovering it shows that Energy card big.
+  // Grouped by type (a Special Energy with its own icon by name). Each symbol carries its card (data-hov) so hovering it shows that Energy card big.
   const groups = new Map();
-  cards.forEach((c) => groups.set(c.energyType, [...(groups.get(c.energyType) || []), c]));
-  const tagged = (k, c) => energyIcon(k).replace('<span ', `<span data-hov="u${c.uid}" `);
+  const keyOf = (c) => (specialIconOf(c) ? 'card:' + c.name : c.energyType);
+  cards.forEach((c) => groups.set(keyOf(c), [...(groups.get(keyOf(c)) || []), c]));
+  const tagged = (k, c) => cardEnergyIcon(c).replace('<span ', `<span data-hov="u${c.uid}" `);
   if (cards.length <= 5) return [...groups].map(([k, cs]) => cs.map((c) => tagged(k, c)).join('')).join('');
   return [...groups].map(([k, cs]) => (cs.length === 1 ? tagged(k, cs[0])
-    : `<span class="en-n" data-hov="u${cs[0].uid}">${energyIcon(k)}<b>${cs.length}</b></span>`)).join('');
+    : `<span class="en-n" data-hov="u${cs[0].uid}">${cardEnergyIcon(cs[0])}<b>${cs.length}</b></span>`)).join('');
 };
 const backImg = () => `<img src="${CARD_BACK}" alt="" draggable="false">`;
 
@@ -2480,12 +2487,12 @@ function pickRetreatEnergy(mon, cost) {
       panel.style.top = `${Math.round(Math.min(Math.max(8, y), innerHeight - h - 8))}px`;
     };
     // An icon flies from one spot to another; the icon at the end shows when it lands.
-    const flyIcon = (type, from, toEl) => {
+    const flyIcon = (card, from, toEl) => {
       if (!from || !toEl) return;
       const to = toEl.getBoundingClientRect();
       const g = document.createElement('div');
       g.className = 'pay-fly';
-      g.innerHTML = energyIcon(type);
+      g.innerHTML = cardEnergyIcon(card);
       Object.assign(g.style, { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px` });
       document.body.append(g);
       toEl.style.visibility = 'hidden';
@@ -2504,7 +2511,7 @@ function pickRetreatEnergy(mon, cost) {
       inspect(null);
       let html = '';
       for (const c of picked) {
-        html += `<button class="pay-slot full" data-uid="${c.uid}" title="${esc(t('ui.retreatPutBack'))}">${energyIcon(c.energyType)}</button>`;
+        html += `<button class="pay-slot full" data-uid="${c.uid}" title="${esc(t('ui.retreatPutBack'))}">${cardEnergyIcon(c)}</button>`;
         for (let k = 1; k < (c.provides || 1); k++) html += '<span class="pay-slot full"></span>'; // a Double Energy fills two
       }
       for (let k = paid(); k < cost; k++) html += '<span class="pay-slot"></span>';
@@ -2534,7 +2541,7 @@ function pickRetreatEnergy(mon, cost) {
         picked.splice(picked.indexOf(c), 1);
         draw();
         const same = [...(row()?.children || [])].find((el) => mon.energy.find((x) => `u${x.uid}` === el.dataset.pay)?.energyType === c.energyType);
-        flyIcon(c.energyType, from, same);
+        flyIcon(c, from, same);
         return;
       }
       const el = e.target.closest('#you-active .en-row > .ei, #you-active .en-row > .en-n');
@@ -2549,7 +2556,7 @@ function pickRetreatEnergy(mon, cost) {
       const from = (el.matches('.ei') ? el : el.querySelector('.ei'))?.getBoundingClientRect();
       picked.push(c);
       draw();
-      flyIcon(c.energyType, from, slots.querySelector(`[data-uid="${c.uid}"] .ei`));
+      flyIcon(c, from, slots.querySelector(`[data-uid="${c.uid}"] .ei`));
     };
     window.addEventListener('click', onClick, true);
     window.addEventListener('resize', place);
@@ -2568,7 +2575,7 @@ function chooseAttachOneOf(prompt) {
     const panel = document.createElement('div');
     panel.id = 'tp-float';
     panel.innerHTML = `<div class="tp-title">${esc(t(prompt.title, prompt.params))}</div><p class="tp-text">${esc(t(prompt.text, prompt.params))}</p>
-      <div class="pay-slots">${cards.map((c) => `<button class="pay-slot full drag-en" data-uid="${c.uid}" title="${esc(cardName(c))}">${energyIcon(c.energyType)}</button>`).join('')}</div>`;
+      <div class="pay-slots">${cards.map((c) => `<button class="pay-slot full drag-en" data-uid="${c.uid}" title="${esc(cardName(c))}">${cardEnergyIcon(c)}</button>`).join('')}</div>`;
     document.body.append(panel);
     let sel = null; // clicked Energy, waiting for a Pokémon
     const mons = () => [...document.querySelectorAll('.mon[data-mon]')].filter((el) => prompt.options.some((o) => String(o.mon.id) === el.dataset.mon));
@@ -2621,7 +2628,7 @@ function chooseAttachOneOf(prompt) {
         if (!g) {
           g = document.createElement('div');
           g.className = 'pay-fly';
-          g.innerHTML = `${energyIcon(card.energyType)}<img class="drag-card" src="${card.img}" alt="">`;
+          g.innerHTML = `${cardEnergyIcon(card)}<img class="drag-card" src="${card.img}" alt="">`;
           document.body.append(g);
           slot.classList.add('dragging');
         }
@@ -2728,7 +2735,7 @@ function chooseMoveEnergy(prompt) {
         if (!g) {
           g = document.createElement('div');
           g.className = 'pay-fly';
-          g.innerHTML = `${energyIcon(card.energyType)}<img class="drag-card" src="${card.img}" alt="">`;
+          g.innerHTML = `${cardEnergyIcon(card)}<img class="drag-card" src="${card.img}" alt="">`;
           document.body.append(g);
           ic.classList.add('tp-dragging');
           mark(uid);
@@ -3390,7 +3397,7 @@ function energyStage(prompt) {
     };
 
     // One symbol per Energy card; the ones you may drag are marked.
-    const icon = (c) => energyIcon(String(c.energyType || 'Colorless').split('|')[0])
+    const icon = (c) => (specialIconOf(c) ? cardEnergyIcon(c) : energyIcon(String(c.energyType || 'Colorless').split('|')[0]))
       .replace('<span class="ei', `<span data-euid="${c.uid}" class="${allowed.has(String(c.uid)) ? 'es-drag ' : ''}ei`);
     const shownOn = (m) => {
       const own = m.energy.filter((c) => {
