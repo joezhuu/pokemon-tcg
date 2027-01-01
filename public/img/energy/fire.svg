@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Fire Energy. Made by make-energy-icons.mjs. -->
+  <defs>
+    <radialGradient id="g" cx="38%" cy="32%" r="75%">
+      <stop offset="0" stop-color="#e87575"/>
+      <stop offset=".65" stop-color="#dc2a2a"/>
+      <stop offset="1" stop-color="#841919"/>
+    </radialGradient>
+  </defs>
+  <circle cx="32" cy="32" r="30" fill="url(#g)"/>
+  <path d="M32 11C36 19 46 23 46 36C46 45 40 52 32 52C24 52 18 45 18 37C18 30 21 27 24 21C25 27 28 30 30.5 30.5C28 24 29 17 32 11Z" fill="#151515"/>
+    <path d="M32 33C35 37 38.5 40 38.5 44.5C38.5 48 35.5 50 32 50C28.5 50 25.5 48 25.5 44.5C25.5 41 29 38.5 32 33Z" fill="#f0502e"/>
+  <ellipse cx="23" cy="14" rx="9" ry="4" fill="#fff" opacity=".45" transform="rotate(-28 23 14)"/>
+  <circle cx="32" cy="32" r="30" fill="none" stroke="#fff" stroke-width="3.5"/>
+</svg>

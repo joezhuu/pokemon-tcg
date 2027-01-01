@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Fighting Energy. Made by make-energy-icons.mjs. -->
+  <defs>
+    <radialGradient id="g" cx="38%" cy="32%" r="75%">
+      <stop offset="0" stop-color="#d9876d"/>
+      <stop offset=".65" stop-color="#c4461f"/>
+      <stop offset="1" stop-color="#762a13"/>
+    </radialGradient>
+  </defs>
+  <circle cx="32" cy="32" r="30" fill="url(#g)"/>
+  <g fill="#151515"><rect x="17" y="14" width="6.6" height="15" rx="1.6"/><rect x="24.6" y="12" width="6.6" height="17" rx="1.6"/>
+    <rect x="32.2" y="12" width="6.6" height="17" rx="1.6"/><rect x="39.8" y="14" width="6.6" height="15" rx="1.6"/>
+    <path d="M17 30H46.4V44C46.4 48 43 51 39 51H24C20 51 17 48 17 44Z"/></g>
+    <path d="M17 36.5H29L31 42.5H40" fill="none" stroke="#e0642f" stroke-width="1.8" stroke-linejoin="round"/>
+  <ellipse cx="23" cy="14" rx="9" ry="4" fill="#fff" opacity=".45" transform="rotate(-28 23 14)"/>
+  <circle cx="32" cy="32" r="30" fill="none" stroke="#fff" stroke-width="3.5"/>
+</svg>

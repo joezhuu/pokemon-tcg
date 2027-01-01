@@ -17,10 +17,17 @@ in this game's format (steps 1-6 and the Rules). This file only changes the batc
 3. Make each card as in CARD-MAKER.md. Reuse an engine key or `kind` another card already has before you write
    a new handler. Trainers, Stadiums, Tools and Special Energy need their own rules too.
    Do not leave a rule out silently: a card whose rules you cannot make work is `"failed"` with a short `problem`.
-   A Special Energy also gets its own round icon, drawn from its card art (skip it if one with that name exists):
-   - Write `public/img/energy/<name-slug>.svg`, viewBox `0 0 64 64`, like `team-rockets-energy.svg`: a round disc
-     (`r=30` at 32,32), the main shapes from the art clipped inside it (keep all of them, e.g. both orbs), and a
-     white rim (`stroke="#fff" stroke-width="3.5"`). Use the art's own colours. It must read at 18 px.
+   A Special Energy also gets its own round icon, drawn from its card (skip it if one with that name exists).
+   Rules for the icon:
+   - Open the card image and copy the Energy design printed on the card: its main symbol or art shapes, their
+     layout and the card's own colours. Keep every part of that design (e.g. both orbs on Team Rocket's
+     Energy). Do not use a crop of the card picture, a type icon with a mark on it, or a generic symbol.
+   - It is always round. Write `public/img/energy/<name-slug>.svg`, viewBox `0 0 64 64`, like
+     `team-rockets-energy.svg`: a filled disc (`r=30` at 32,32) in the card's main colour, the design clipped
+     inside it, then a white rim on top (`circle r=30`, `fill="none" stroke="#fff" stroke-width="3.5"`).
+   - Match the Basic Energy icons (`make-energy-icons.mjs`): radial shading on the disc, a soft white shine
+     at the top left, bold simple shapes. It must still read at 15-18 px, so drop tiny details.
+   - Check it at 15, 20, 34 and 96 px in the browser before you finish.
    - Add `"<card name>": 'img/energy/<name-slug>.svg'` to `ENERGY_ICONS` in `public/energy-icons.js`.
    - The attached card then shows just that one icon, not its type icons.
 4. Put the result in the request (`card`, `notes`) and set `"status": "review"`.

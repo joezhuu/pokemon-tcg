@@ -46,8 +46,9 @@ const lastDamage = new Map(); // mon id → damage at last render, to roll the d
 // ---------------- Icons ----------------
 // Energy symbols use Pokémon type icons; UI icons come from Lucide (both loaded from jsDelivr via style.css).
 const icon = (name) => `<i class="ic ic-${name}"></i>`;
+const BASIC_EI = new Set(['Grass', 'Fire', 'Water', 'Lightning', 'Psychic', 'Fighting', 'Colorless', 'Darkness', 'Metal', 'Dragon', 'Fairy']);
 const energyIcon = (type) => (type?.includes('|') ? type.split('|').map((x) => energyIcon(x)).join('')
-  : `<span class="ei ei-${type}" style="--c:var(--${type})" title="${esc(t('type.' + type))}"><i></i></span>`);
+  : `<span class="ei ei-${type}${BASIC_EI.has(type) ? ' ei-b' : ''}" style="--c:var(--${type})" title="${esc(t('type.' + type))}"><i></i></span>`);
 // One Energy card's symbol: a Special Energy with its own drawn icon shows just that, else its type icons.
 const cardEnergyIcon = (c) => {
   const src = specialIconOf(c);

@@ -2086,7 +2086,7 @@ body.log-open .undo-split { visibility: hidden; }
 /* Left click: the card opens big, its moves beside it */
 #mon-zoom { position: fixed; inset: 0; z-index: 40; background: rgba(4, 10, 28, .6); display: flex; align-items: center; justify-content: center; gap: 22px; padding: 16px; }
 #mon-zoom .mz-card { position: relative; flex: none; }
-#mon-zoom .mz-card img { height: min(82vh, 700px); width: auto; max-width: 46vw; border-radius: 14px; display: block; box-shadow: 0 12px 40px rgba(0, 0, 0, .6); }
+#mon-zoom .mz-card > img { height: min(82vh, 700px); width: auto; max-width: 46vw; border-radius: 14px; display: block; box-shadow: 0 12px 40px rgba(0, 0, 0, .6); }
 #mon-zoom .en-row.big { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 3px; }
 #mon-zoom .en-row.big .ei { width: 34px; height: 34px; }
 #mon-zoom .en-row.big .ei i { width: 20px; height: 20px; }
@@ -2208,7 +2208,7 @@ body.log-open .undo-split { visibility: hidden; }
 #hand-count { top: -10px; right: -8px; bottom: auto; z-index: 31; }
 /* Left click on your Pokémon: the big card with a move box over its lower half (like Pokémon TCG Live).
    Each Ability and attack is a coloured bar (the Pokémon's type) with its text under it; the whole block is one button. */
-#mon-zoom .mz-card img { height: min(84vh, 720px); max-width: 52vw; }
+#mon-zoom .mz-card > img { height: min(84vh, 720px); max-width: 52vw; }
 #mon-zoom #mon-menu.mz-panel { position: absolute; left: 0; right: 0; bottom: 10%; min-width: 0; max-width: none; max-height: 70%; overflow-x: hidden; overflow-y: auto;
   display: flex; flex-direction: column; gap: 8px; padding: 0; background: none; box-shadow: none; filter: drop-shadow(0 6px 16px rgba(0, 0, 0, .55)); }
 #mon-zoom .mz-row { all: unset; box-sizing: border-box; display: block; width: 100%; cursor: pointer; border-radius: 10px; overflow: hidden; background: #fff; color: #1d2a4d; }
@@ -2355,3 +2355,11 @@ body:is([data-view="decks"], [data-view="cards"]) #start { overflow: hidden; }
 #start > .site-view:not([hidden]) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 /* A game's own layers (the board, coin flip, animations, card preview) stay put but unseen until Play is back. */
 body:is([data-view="decks"], [data-view="cards"]) > :not(#start, #modal, #settings, #rules, #deck-view, .big-preview, script) { visibility: hidden !important; }
+
+/* Basic Energy: one round drawn icon per type (public/img/energy/<type>.svg, made by make-energy-icons.mjs). */
+.ei-Grass { --b: url(img/energy/grass.svg); } .ei-Fire { --b: url(img/energy/fire.svg); } .ei-Water { --b: url(img/energy/water.svg); }
+.ei-Lightning { --b: url(img/energy/lightning.svg); } .ei-Psychic { --b: url(img/energy/psychic.svg); } .ei-Fighting { --b: url(img/energy/fighting.svg); }
+.ei-Colorless { --b: url(img/energy/colorless.svg); } .ei-Darkness { --b: url(img/energy/darkness.svg); } .ei-Metal { --b: url(img/energy/metal.svg); }
+.ei-Dragon { --b: url(img/energy/dragon.svg); } .ei-Fairy { --b: url(img/energy/fairy.svg); }
+.ei.ei-b { background: var(--b) center / 100% 100% no-repeat; border-style: none; }
+.ei.ei-b i { display: none; }

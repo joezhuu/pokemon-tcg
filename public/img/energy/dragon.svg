@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Dragon Energy. Made by make-energy-icons.mjs. -->
+  <defs>
+    <radialGradient id="g" cx="38%" cy="32%" r="75%">
+      <stop offset="0" stop-color="#ceb473"/>
+      <stop offset=".65" stop-color="#b38b28"/>
+      <stop offset="1" stop-color="#6b5318"/>
+    </radialGradient>
+  </defs>
+  <circle cx="32" cy="32" r="30" fill="url(#g)"/>
+  <path d="M42 13C27 12 16 22 16 34C16 44 23 51 33 51H46L38.5 44.5L47 40C41 44.5 34.5 44.5 30 41.5C24 37.5 24 28.5 30 24.5C34 21.5 40 21.5 45 24Z" fill="#151515"/>
+  <ellipse cx="23" cy="14" rx="9" ry="4" fill="#fff" opacity=".45" transform="rotate(-28 23 14)"/>
+  <circle cx="32" cy="32" r="30" fill="none" stroke="#fff" stroke-width="3.5"/>
+</svg>
