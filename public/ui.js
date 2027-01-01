@@ -3384,6 +3384,7 @@ function energyStage(prompt) {
     const box = document.createElement('div');
     box.id = 'es-float';
     box.innerHTML = `<div class="tp-title">${esc(t(prompt.title, prompt.params))}</div>
+      ${prompt.info ? `<p class="es-info">${esc(prompt.info)}</p>` : ''}
       <p class="tp-text">${esc(t(prompt.text, prompt.params))}</p>
       ${slots.length ? `<div class="es-slots">${slots.map((_, i) => `<div class="es-slot" data-slot="${i}"></div>`).join('')}</div>` : ''}
       <div class="tp-btns"><span class="tp-count"></span><button class="primary" data-es-ok>${esc(t('ui.confirm'))}</button></div>`;
@@ -3426,10 +3427,14 @@ function energyStage(prompt) {
       box.querySelectorAll('.es-slot').forEach((s, i) => {
         const c = slots[i];
         s.classList.toggle('full', !!c);
-        s.innerHTML = c ? `<img src="${c.img}" alt="${esc(cardName(c))}" draggable="false">` : '';
+        // A round slot holds the Energy's own round icon; its name shows on hover.
+        s.innerHTML = c ? (specialIconOf(c) ? cardEnergyIcon(c) : energyIcon(String(c.energyType || 'Colorless').split('|')[0])) : '';
+        s.title = c ? cardName(c) : '';
       });
       const n = mode === 'move' ? moves().length : slots.filter(Boolean).length;
       box.querySelector('.tp-count').textContent = mode === 'move' ? (n ? `${n} Energy moved` : '') : `${n} of ${slots.length}`;
+      // Confirm waits until at least `min` slots are full ("discard 2": both).
+      box.querySelector('[data-es-ok]').disabled = mode === 'discard' && n < Math.min(prompt.min || 0, slots.length);
       place();
     };
 
@@ -3521,7 +3526,8 @@ function energyStage(prompt) {
       resolve(mode === 'move' ? moves().map(([uid, m]) => ({ uid, to: m.id })) : slots.filter(Boolean).map((c) => String(c.uid)));
     };
     box.addEventListener('click', (e) => {
-      if (e.target.closest('[data-es-ok]')) return finish();
+      const okb = e.target.closest('[data-es-ok]');
+      if (okb) return okb.disabled ? undefined : finish();
       const s = e.target.closest('.es-slot.full');
       if (s) { slots[Number(s.dataset.slot)] = null; draw(); } // put it back on its Pokémon
     });

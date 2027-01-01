@@ -2245,9 +2245,11 @@ body.log-open .undo-split { visibility: hidden; }
 #es-float .tp-count { margin-right: auto; font-size: 12px; opacity: .8; }
 #es-float [data-es-ok] { padding: 8px 22px; font-weight: 800; border-radius: 10px; }
 #es-float .es-slots { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-#es-float .es-slot { width: 52px; aspect-ratio: 1 / 1.396; border-radius: 6px; border: 2px dashed rgba(255,255,255,.35); background: rgba(255,255,255,.05); box-sizing: border-box; }
+#es-float .es-slot { width: 48px; height: 48px; border-radius: 50%; border: 2px dashed rgba(255,255,255,.45); background: rgba(255,255,255,.05); box-sizing: border-box; display: grid; place-items: center; }
 #es-float .es-slot.full { border: 0; cursor: pointer; }
-#es-float .es-slot img { width: 100%; height: 100%; display: block; border-radius: 6px; box-shadow: 0 3px 8px rgba(0,0,0,.5); }
+#es-float .es-slot .ei { width: 100%; height: 100%; pointer-events: none; box-shadow: 0 3px 8px rgba(0,0,0,.5); }
+#es-float .es-info { margin: 0; font-size: 13px; line-height: 1.35; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,.07); }
+#es-float [data-es-ok]:disabled { opacity: .45; cursor: default; }
 #es-float.es-hot .es-slot:not(.full) { border-color: #3b82f6; background: rgba(59, 130, 246, .18); }
 #es-float .es-slot.es-over, #es-float.es-over { box-shadow: 0 0 0 3px #3b82f6; }
 .es-mon .en-row { flex-wrap: wrap !important; pointer-events: auto; }

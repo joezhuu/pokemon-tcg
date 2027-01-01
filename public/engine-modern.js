@@ -1314,48 +1314,18 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
         const id = await this.pick(p, 'yesno', 'prompt.gen.title', 'prompt.q.discardForBonus', [
           { id: 'yes', label: { key: 'opt.yes' }, en: `Discard ${fx.optionalDiscardBonus.n} Energy for +${fx.optionalDiscardBonus.bonus} damage.`, ai: 1 },
           { id: 'no', label: { key: 'opt.no' }, en: 'Keep the Energy.', ai: 0 }], { params: { c: atk.name, n: fx.optionalDiscardBonus.n, b: fx.optionalDiscardBonus.bonus }, en: 'Discard Energy for more damage?' });
-        if (id === 'yes') { const t = fx.optionalDiscardBonus.type; for (let k = 0; k < fx.optionalDiscardBonus.n; k++) { const i = t ? a.energy.findLastIndex((en) => en.energyType === t) : a.energy.length - 1; if (i >= 0) p.discard.push(...a.energy.splice(i, 1)); } bonus += fx.optionalDiscardBonus.bonus; }
+        if (id === 'yes') { const t = fx.optionalDiscardBonus.type; await this.discardEnergyFrom(p, [a], { fits: (en) => !t || en.energyType === t, min: fx.optionalDiscardBonus.n, max: fx.optionalDiscardBonus.n, src: atk }); bonus += fx.optionalDiscardBonus.bonus; }
       }
-      if (fx.hailBlade) {
+      // Both go through the general Energy discard (discardEnergyFrom): slots on screen, click or drag, then Confirm.
+      if (fx.hailBlade) { // type: that type only; no type: Basic Energy. From any of your Pokémon.
         const fits = (en) => (fx.hailBlade.type ? en.energyType === fx.hailBlade.type : !en.special);
-        const all = this.allMons(p).flatMap((m) => m.energy.filter(fits).map((en) => [m, en]));
-        const cap = Math.min(all.length, fx.hailBlade.max ?? 99);
-        const ctl = this.controllers[p.idx];
-        // A player's screen: drag the Energy to discard from your Pokémon into the boxes, then Confirm.
-        const staged = cap && ctl.energyStage ? (await ctl.energyStage(this, p, { mode: 'discard', title: atk.name,
-          text: fx.hailBlade.type ? 'prompt.es.discardType' : 'prompt.es.discardBasic', params: { t: { $type: fx.hailBlade.type || 'Colorless' }, n: fx.hailBlade.n },
-          sources: this.allMons(p).filter((m) => m.energy.some(fits)), energy: all.map(([, en]) => en), max: cap })) || [] : null;
-        const n = staged ? 0 : await this.pickNumber(p, 'drawN', cap, fx.hailBlade.type ? 'prompt.q.discardHowMany' : 'prompt.q.discardHowManyBasic', { c: atk.name, t: { $type: fx.hailBlade.type || 'Colorless' } }, `How many ${fx.hailBlade.type || 'Basic'} Energy do you discard (${fx.hailBlade.n} damage each)?`, (k) => k);
-        let done = 0;
-        for (const id of (staged || []).slice(0, cap)) {
-          const m = this.allMons(p).find((x) => x.energy.some((c) => String(c.uid) === String(id) && fits(c)));
-          if (!m) continue;
-          p.discard.push(...m.energy.splice(m.energy.findIndex((c) => String(c.uid) === String(id)), 1));
-          done++;
-        }
-        // The player picks where each one comes from (the AI takes them from the Bench first, keeping the attacker's).
-        for (let k = 0; k < n; k++) {
-          const from = this.allMons(p).filter((m) => m.energy.some((en) => (fx.hailBlade.type ? en.energyType === fx.hailBlade.type : !en.special)));
-          const m = await this.pickMon(p, 'discardFrom', from, 'prompt.q.discardFromWhich', { c: atk.name, t: { $type: fx.hailBlade.type } }, `Discard a ${fx.hailBlade.type} Energy from which Pokémon?`, (x) => (x === a ? 0 : 2) + x.energy.length / 10);
-          if (!m) break;
-          const en = m.energy.findLast((y) => (fx.hailBlade.type ? y.energyType === fx.hailBlade.type : !y.special));
-          p.discard.push(...m.energy.splice(m.energy.indexOf(en), 1));
-        }
-        bonus += fx.hailBlade.n * (n + done);
+        const gone = await this.discardEnergyFrom(p, this.allMons(p), { fits, max: fx.hailBlade.max ?? 99, src: atk, en: `How many ${fx.hailBlade.type || 'Basic'} Energy do you discard (${fx.hailBlade.n} damage each)?` });
+        bonus += fx.hailBlade.n * gone.length;
       }
-      if (fx.discardBenchEnergyBonus) {
-        const all = p.bench.flatMap((m) => m.energy.filter((en) => !fx.discardBenchEnergyBonus.basic || basicEnergy(en)).map((en) => [m, en])); // basic: Flashing Spear (Basic Energy only)
-        const n = await this.pickNumber(p, 'drawN', Math.min(fx.discardBenchEnergyBonus.max, all.length), 'prompt.q.discardHowManyBench', { c: atk.name }, `How many Energy from your Benched Pokémon do you discard (+${fx.discardBenchEnergyBonus.n} damage each)?`, (k) => k);
-        // The player picks each Energy (which Benched Pokémon, then which card), and the log names it and where it came from.
-        const ok = (en) => !fx.discardBenchEnergyBonus.basic || basicEnergy(en);
-        for (let k = 0; k < n; k++) {
-          const m = await this.pickMon(p, 'discardFrom', p.bench.filter((x) => x.energy.some(ok)), 'prompt.q.discardEnergyFromWhich', { c: atk.name }, `${atk.name}: discard an Energy from which Benched Pokémon?`, (x) => x.energy.length);
-          if (!m) break;
-          const en = await this.chooseEnergy(p, m, m.energy.filter(ok), 'prompt.q.discardWhichEnergy', 'Which Energy do you discard from this Pokémon?');
-          p.discard.push(...m.energy.splice(m.energy.indexOf(en), 1));
-          this.plog(p, 'log.discardedFromMon', { m: m.name, c: C(en) });
-        }
-        bonus += fx.discardBenchEnergyBonus.n * n;
+      if (fx.discardBenchEnergyBonus) { // basic: Flashing Spear (Basic Energy only)
+        const fits = (en) => !fx.discardBenchEnergyBonus.basic || basicEnergy(en);
+        const gone = await this.discardEnergyFrom(p, p.bench, { fits, max: fx.discardBenchEnergyBonus.max, src: atk, en: `How many Energy from your Benched Pokémon do you discard (+${fx.discardBenchEnergyBonus.n} damage each)?` });
+        bonus += fx.discardBenchEnergyBonus.n * gone.length;
       }
       if (fx.flipUntilTailsBonus) {
         let heads = 0;
@@ -1556,7 +1526,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.optDiscardStatus && d && o.active === d) { // Disaster Shock: may discard N Energy of a type to apply a status
         const sp = fx.optDiscardStatus, mine = a.energy.filter((en) => en.energyType === sp.type);
         if (mine.length >= sp.n && !this.effectsBlocked(d) && (await this.yesNo(p, 'prompt.q.optDiscardStatus', { c: atk.name, n: sp.n }, `Discard ${sp.n} Energy to make the opponent's Active Pokémon ${sp.status}?`, 1))) {
-          for (const en of mine.slice(0, sp.n)) p.discard.push(...a.energy.splice(a.energy.indexOf(en), 1));
+          await this.discardEnergyFrom(p, [a], { fits: (en) => en.energyType === sp.type, min: sp.n, max: sp.n, src: atk });
           this.applyStatus(d, sp.status);
         }
       }
@@ -2189,7 +2159,7 @@ export function installModern(Game, { Mon, shuffle, C, PL, isBasic, MAX_BENCH, e
       if (fx.optDiscardBenchAll && o.bench.length && this.allMons(p).includes(a)) { // Surging Strikes: may discard an Energy of a type to hit each Benched Pokémon
         const sp = fx.optDiscardBenchAll, i = a.energy.findLastIndex((en) => en.energyType === sp.type);
         if (i >= 0 && (await this.yesNo(p, 'prompt.q.optDiscardStatus', { c: atk.name, n: 1 }, `Discard a ${sp.type} Energy to do ${sp.n} damage to each Benched Pokémon?`, 1))) {
-          p.discard.push(...a.energy.splice(i, 1));
+          await this.discardEnergyFrom(p, [a], { fits: (en) => en.energyType === sp.type, min: 1, max: 1, src: atk });
           await this.spread(a, o.bench.map((x) => [x, sp.n])); this.log('log.benchSnipe', { n: sp.n, list: o.bench.map((x) => x.name).join(', ') }, 'dmg');
         }
       }

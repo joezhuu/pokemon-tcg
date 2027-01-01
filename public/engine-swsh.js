@@ -202,7 +202,7 @@ export function installSwsh(Game, { Mon, shuffle, C, isBasic, MAX_BENCH }) {
       }
       if (fx.optionalDiscardReduce && a.energy.length >= fx.optionalDiscardReduce.n &&
         (await this.yesNo(p, 'prompt.q.discardForShield', { c: atk.name, n: fx.optionalDiscardReduce.n, r: fx.optionalDiscardReduce.reduce }, `Discard ${fx.optionalDiscardReduce.n} Energy so this Pokémon takes ${fx.optionalDiscardReduce.reduce} less damage next turn?`, a.hpLeft <= 150 ? 1 : -1))) {
-        p.discard.push(...a.energy.splice(-fx.optionalDiscardReduce.n));
+        await this.discardEnergyFrom(p, [a], { min: fx.optionalDiscardReduce.n, max: fx.optionalDiscardReduce.n, src: atk });
         a.effects.reduce = { n: fx.optionalDiscardReduce.reduce, expires: this.turn + 1 };
         this.log('log.reduce', { m: a.name, n: fx.optionalDiscardReduce.reduce }, 'status');
       }

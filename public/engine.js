@@ -1895,14 +1895,47 @@ export class Game {
     return (await this.pickCard(p, 'discard', pool, text, { m: m.name }, en, { ai })) || pool.at(-1);
   }
 
-  // "Discard N [type] Energy from this Pokémon" (no type: any Energy; the player chooses which when they differ).
-  async discardEnergyOfType(p, m, type, n, strict = false) {
-    for (let k = 0; k < n && m.energy.length; k++) {
-      const of = m.energy.filter((e) => (strict && type ? isType(e.energyType, type) : e.energyType === type));
-      if (strict && type && !of.length) break; // a copied attack: only the Energy it names
-      const en = await this.chooseEnergy(p, m, of.length ? of : m.energy, 'prompt.q.discardWhichEnergy', 'Which Energy do you discard from this Pokémon?');
-      p.discard.push(...m.energy.splice(m.energy.indexOf(en), 1));
+  // General rule: any effect that discards Energy from the player's own Pokémon in play goes through here.
+  // A player's screen shows the attack's name and text and one round slot per Energy (up to 2: 2 slots). They click
+  // or drag Energy from their Pokémon on the board into the slots, then Confirm (at least `min` slots filled).
+  // Bots pick the count with `count(max)` (when min < max) and then each card. Each card is logged with its Pokémon.
+  //   mons: where the Energy may come from; fits: which Energy cards count; src: the attack or Ability ({ name, text }).
+  // Returns the discarded cards.
+  async discardEnergyFrom(p, mons, { fits = () => true, min = 0, max = 99, src = null, count = (k) => k, en = '' } = {}) {
+    mons = mons.filter((m) => m.energy.some(fits));
+    const pool = mons.flatMap((m) => m.energy.filter(fits));
+    max = Math.min(max, pool.length); min = Math.min(min, max);
+    if (!max) return [];
+    const name = src?.name || '';
+    const ctl = this.controllers[p.idx];
+    const out = [];
+    const take = (m, c) => { m.energy.splice(m.energy.indexOf(c), 1); p.discard.push(c); out.push(c); this.plog(p, 'log.discardedFromMon', { m: m.name, c: C(c) }); };
+    if (ctl.energyStage) {
+      const ids = (await ctl.energyStage(this, p, { mode: 'discard', title: name, text: min === max ? 'prompt.es.discardN' : 'prompt.es.discardUpTo',
+        params: { n: max, c: name }, info: src?.text || '', sources: mons, energy: pool, max, min })) || [];
+      for (const id of ids.slice(0, max)) {
+        const m = mons.find((x) => x.energy.some((c) => String(c.uid) === String(id) && fits(c)));
+        if (m) take(m, m.energy.find((c) => String(c.uid) === String(id)));
+      }
+      // A reply with too few (an old client): the rest as a bot would pick them.
+      if (out.length >= min) return out;
     }
+    const n = min === max ? max : Math.max(min - out.length, await this.pickNumber(p, 'drawN', max - out.length, 'prompt.q.discardHowManyEs', { c: name }, en || `${name}: how many Energy do you discard?`, count));
+    for (let k = 0; k < n; k++) {
+      const from = mons.filter((m) => m.energy.some(fits));
+      const m = await this.pickMon(p, 'discardFrom', from, 'prompt.q.discardEnergyFromWhich', { c: name }, `${name}: discard an Energy from which Pokémon?`, (x) => (x === p.active ? 0 : 2) + x.energy.length / 10);
+      if (!m) break;
+      take(m, await this.chooseEnergy(p, m, m.energy.filter(fits), 'prompt.q.discardWhichEnergy', 'Which Energy do you discard from this Pokémon?'));
+    }
+    return out;
+  }
+
+  // "Discard N [type] Energy from this Pokémon" (no type: any Energy; the player chooses which when they differ).
+  async discardEnergyOfType(p, m, type, n, strict = false, src = null) {
+    const of = (e) => (strict && type ? isType(e.energyType, type) : e.energyType === type);
+    // Fewer of that type than asked (or no type): any Energy; a copied attack (strict) takes only the type it names.
+    const fits = strict && type ? of : m.energy.filter(of).length >= n ? of : () => true;
+    await this.discardEnergyFrom(p, [m], { fits, min: n, max: n, src });
   }
 
   // Flip a coin. `outcomes` = [what heads means, what tails means], shown by the UI while the coin spins.
@@ -2074,7 +2107,7 @@ export class Game {
     if (fx.needsHandExactly != null && p.hand.length !== fx.needsHandExactly) return fail(); // Trio-Cheehoo
     if (fx.needsBenchCount && p.bench.length < fx.needsBenchCount) return fail(); // V-Force (Victini, BLK)
     if (fx.needsBenchNames && !fx.needsBenchNames.every((nm) => p.bench.some((x) => x.name === nm))) return fail(); // Guardian Burst (Uxie and Azelf)
-    if (fx.discard) await this.discardEnergyOfType(p, a, fx.discard.type, fx.discard.n, fx.discard.strict);
+    if (fx.discard) await this.discardEnergyOfType(p, a, fx.discard.type, fx.discard.n, fx.discard.strict, atk);
     if (fx.oncePerPlay) a.used[atk.name] = true;
     if (fx.cooldown) a.effects.cooldown = { atk: atk.name, expires: this.turn + 2 };
     if (fx.flipFail && !(await flip(atk.base ? O('plus', { n: atk.base }) : O('attackGoes'), O('miss')))) return fail();
@@ -2338,7 +2371,7 @@ export class Game {
       for (let k = 0; k < 3; k++) if (await this.flip('multi', { atk: atk.name, i: k + 1, n: 3, so: heads }, [O('bonfire'), O('zero')])) heads++;
       heads = Math.min(heads, this.countType(a, 'Fire'));
       if (heads) {
-        await this.discardEnergyOfType(p, a, 'Fire', heads);
+        await this.discardEnergyOfType(p, a, 'Fire', heads, false, atk);
         const all = this.allMons(o);
         await this.spread(a, all.map((x) => [x, 10 * heads]));
         this.log('log.spiral', { n: 10 * heads }, 'dmg');
@@ -2479,7 +2512,7 @@ export class Game {
     if (heads1 && fx.headsSelf) await recoil(fx.headsSelf);
     if (risky) await recoil(fx.riskyTails);
     if (surge < 0) await recoil(10);
-    if (fx.flipTailsDiscard && !(await flip(O('nothing'), O('discardOwn', { t: { $type: fx.flipTailsDiscard } })))) await this.discardEnergyOfType(p, a, fx.flipTailsDiscard, 1);
+    if (fx.flipTailsDiscard && !(await flip(O('nothing'), O('discardOwn', { t: { $type: fx.flipTailsDiscard } })))) await this.discardEnergyOfType(p, a, fx.flipTailsDiscard, 1, false, atk);
     if (fx.shield) { a.effects.shield = { kind: fx.shield, expires: this.turn + 1, ...(fx.hardenMax ? { max: fx.hardenMax } : {}) }; // hardenMax: Harden (Roggenrola, WHT) blocks 40 or less
       this.log('log.shield.' + fx.shield, { m: a.name }, 'status'); }
     if (fx.flipShield && (await flip(O('shield'), O('nothing')))) { a.effects.shield = { kind: fx.flipShield, expires: this.turn + 1 }; this.log('log.shield.' + fx.flipShield, { m: a.name }, 'status'); }

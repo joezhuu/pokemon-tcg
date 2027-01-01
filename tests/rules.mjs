@@ -279,6 +279,18 @@ const attackBy = async (g, p, name) => { const i = g.attacksOf(p.active).findInd
   check('Erasure Ball: 2 Energy discarded, 280 damage', op.active.damage === 280 && me.discard.filter((c) => c.kind === 'energy').length === 2, op.active.damage);
   check('Erasure Ball: player picked the Darkness from the 2nd Zubat', !z2.energy.some((e) => e.energyType === 'Darkness'), z2.energy.map((e) => e.energyType));
   check('Erasure Ball: log names each Energy and its Pokémon', gone.length === 2 && gone.every((e) => e.params.m && e.params.c), JSON.stringify(gone));
+  // A player's screen: one slot per Energy, the picks come back as card uids (the general discardEnergyFrom rule).
+  const g2 = newGame(['svl-mewtwo', 'svl-charizard']);
+  const [u, v] = g2.players;
+  let seen = null;
+  g2.controllers[0].energyStage = async (gg, pp, pr) => { seen = pr; return [String(pr.energy.find((c) => c.energyType === 'Fire').uid)]; };
+  u.active = mon(g2, "Team Rocket's Mewtwo ex", { energy: ['Psychic', 'Psychic', 'Psychic'] });
+  const y1 = mon(g2, "Team Rocket's Zubat", { energy: ['Fire'] }), y2 = mon(g2, "Team Rocket's Zubat", { energy: ['Darkness'] });
+  u.bench = [y1, y2, mon(g2, "Team Rocket's Zubat")];
+  v.active = mon(g2, 'Pidgey', { pick: (c) => c.set === 'sv3pt5' }); v.active.stack[0] = { ...v.active.card, hp: 400 };
+  await attackBy(g2, u, 'Erasure Ball');
+  check('Energy discard screen: 2 slots, attack text, up to (min 0)', seen?.mode === 'discard' && seen.max === 2 && seen.min === 0 && /discard up to 2 Energy/.test(seen.info), JSON.stringify(seen && { max: seen.max, min: seen.min, info: seen.info }));
+  check('Energy discard screen: picked 1 Fire -> 220 damage', !y1.energy.length && y2.energy.length === 1 && v.active.damage === 220, v.active.damage);
 }
 { // Punk Helmet + Automated Combat, Exp. Share, Electrical Grounding, Tachyon Bits, Risky Ruins, Gapejaw Bog
   const g = newGame(['me-gengar', 'svd-miraidon']);

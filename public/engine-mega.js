@@ -1780,9 +1780,8 @@ export function installMega(Game, { Mon, shuffle, C, isBasic, MAX_BENCH, CARDS }
     async megaPreDamage(p, a, atk, fx) {
       let bonus = 0;
       if (fx.discardSelfTimes) {
-        const n = await this.pickNumber(p, 'drawN', Math.min(fx.discardSelfTimes.max, a.energy.length), 'prompt.q.discardSelfHowMany', { c: atk.name, n: fx.discardSelfTimes.n }, `How many Energy do you discard from this Pokémon (${fx.discardSelfTimes.n} damage each)?`, (k) => k);
-        p.discard.push(...a.energy.splice(-n || a.energy.length, n));
-        bonus += fx.discardSelfTimes.n * n;
+        const gone = await this.discardEnergyFrom(p, [a], { max: fx.discardSelfTimes.max, src: atk, en: `How many Energy do you discard from this Pokémon (${fx.discardSelfTimes.n} damage each)?` });
+        bonus += fx.discardSelfTimes.n * gone.length;
       }
       if (fx.shuffleEnergyBonus && a.energy.length) { // Chrono Burst (Dialga, MEG): all Energy on this Pok\u00e9mon back into the deck for more damage
         const id = await this.pick(p, 'yesno', 'prompt.gen.title', 'prompt.q.shuffleEnergyBonus', [
