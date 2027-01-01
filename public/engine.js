@@ -129,11 +129,11 @@ export class Mon {
 }
 
 export class Game {
-  constructor({ decks, controllers, hooks = {}, setupTogether = false, firstPick = 'coin' }) {
+  constructor({ decks, controllers, hooks = {}, setupTogether = false, randomCaller = false }) {
     // Both players pick their Active and Bench at the same time (online, or against PoryZero), not one after the other.
     this.setupTogether = setupTogether;
-    // Who goes first: 'coin' (player 0 calls a coin flip), 'me' (player 0) or 'opp' (player 1).
-    this.firstPick = firstPick;
+    // Who calls the first coin flip: seat 0 (a local game), or a random seat (online).
+    this.randomCaller = randomCaller;
     this.players = [0, 1].map((i) => ({
       idx: i, deckKey: decks[i], deck: makeDeck(decks[i]),
       hand: [], discard: [], prizes: [], active: null, bench: [], lost: [], // lost: the Lost Zone (cards out of the game)
@@ -481,17 +481,21 @@ export class Game {
 
   // ---------------- Setup ----------------
   async setup() {
-    // One player calls the coin; a correct call goes first. A local game may set who goes first instead.
-    let first;
-    if (this.firstPick === 'me' || this.firstPick === 'opp') first = this.players[this.firstPick === 'me' ? 0 : 1];
-    else {
-      const call = (await this.controllers[0].callCoin?.(this)) ?? 'heads';
-      const youH = { key: 'coin.o.first.you' }, oppH = { key: 'coin.o.first.opp' };
-      const h = await this.flip('first', { call: { $coin: call === 'heads' } }, call === 'heads' ? [youH, oppH] : [oppH, youH]);
-      first = h === (call === 'heads') ? this.players[0] : this.players[1];
-    }
+    // One player calls the coin (seat 0, or a random seat online). The winner of the flip chooses to go first or second.
+    const caller = this.players[this.randomCaller && !coin() ? 1 : 0];
+    await this.hooks.onCoinCall?.({ p: caller.idx });
+    const call = (await this.controllers[caller.idx].callCoin?.(this, caller)) ?? 'heads';
+    // What each side of the coin means, for seat 0 ("you"): the flip's winner chooses.
+    const mine = { key: 'coin.o.first.you' }, theirs = { key: 'coin.o.first.opp' };
+    const callerWins = caller.idx === 0 ? mine : theirs, otherWins = caller.idx === 0 ? theirs : mine;
+    const h = await this.flip('first', { call: { $coin: call === 'heads' }, caller: caller.idx }, call === 'heads' ? [callerWins, otherWins] : [otherWins, callerWins]);
+    const winner = h === (call === 'heads') ? caller : this.opp(caller);
+    await this.hooks.onFirstChoosing?.({ p: winner.idx });
+    const goFirst = (await this.controllers[winner.idx].chooseFirst?.(this, winner)) ?? true;
+    const first = goFirst ? winner : this.opp(winner);
     this.first = first;
-    this.plog(first, this.firstPick === 'me' || this.firstPick === 'opp' ? 'log.firstSet' : 'log.first');
+    this.plog(winner, goFirst ? 'log.choseFirst' : 'log.choseSecond');
+    await this.hooks.onFirstChosen?.({ p: winner.idx, first: !!goFirst });
 
     const mulligans = [0, 0];
     for (const p of this.players) {

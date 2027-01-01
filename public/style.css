@@ -538,6 +538,12 @@ button.linkish { border: none; background: none; color: var(--blue); text-decora
 @keyframes sheen { from { background-position: 100% 0; } to { background-position: 0 100%; } }
 .coin3d .pokeball { width: 58%; height: 58%; border-width: 3px; }
 .coin3d .pokeball::after { width: 26%; height: 26%; border-width: 3px; }
+/* The two picture faces (Mega Rayquaza / Poké Ball back) fill the coin; a dark metal rim. */
+.face > img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+.coin3d .face, .coin .face, .mini-face .face { background: #1c1f22 !important; box-shadow: inset 0 0 0 2px rgba(255,255,255,.18) !important; }
+/* Who goes first: just the coin, no Heads / Tails sides (they stay in place so the coin stays centred). */
+.coin-ov.stage.no-sides .cs-side { visibility: hidden; }
+.coin3d .rim span { background: repeating-linear-gradient(90deg, #2b2f33 0 2px, #5d646b 2px 4px) !important; }
 .coin3d .rim { position: absolute; inset: 0; transform-style: preserve-3d; }
 .coin3d .rim span { position: absolute; left: 50%; top: 50%; width: calc(3.1416 * var(--coin-d, 110px) / 36 + 1px); height: var(--t);
   margin-left: calc((3.1416 * var(--coin-d, 110px) / 36 + 1px) / -2); margin-top: calc(var(--t) / -2);
@@ -1195,6 +1201,13 @@ button.textlink:focus-visible { outline: 2px solid var(--yellow); outline-offset
 .cs-side.pick .cs-label { color: var(--yellow); }
 .cs-key { border: 0; padding: 0; color: rgba(255,255,255,.62); font-weight: 700; }
 @media (max-width: 560px) { .cs-side.win { transform: none; } .call-btn .mini-face { width: 76px; height: 76px; } }
+/* Won the flip: Yes / No (go first?) on the coin stage. A note while the other player calls or chooses. */
+.coin-ov.stage.choosing .cs-row, .coin-ov.stage .cs-choice { display: flex; justify-content: center; gap: 28px; margin-top: 26px; }
+.call-btn.yn { min-width: 170px; padding: 18px 26px; border-radius: 16px; border: 2px solid rgba(255,255,255,.25); background: rgba(255,255,255,.06); transition: border-color .15s, background .15s, transform .15s; }
+.call-btn.yn .cs-label { font-family: "Baloo 2", sans-serif; font-size: 30px; font-weight: 800; letter-spacing: .04em; }
+.call-btn.yn:hover, .call-btn.yn:focus-visible { border-color: var(--yellow); background: rgba(255,203,5,.14); transform: translateY(-3px); }
+.call-btn.yn:hover .cs-label { color: var(--yellow); }
+.coin-ov.stage.waiting .cs-sub { font-size: 18px; color: #fff; }
 
 /* ---- In-game "Modern" tag: a word, not a purple pill ---- */
 .rules-chip { background: none !important; border: 0 !important; padding: 0 !important; margin-left: 8px; color: rgba(255,255,255,.55) !important;

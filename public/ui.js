@@ -1203,9 +1203,10 @@ document.addEventListener('pointercancel', () => endDrag(true));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') endDrag(true); });
 
 // ---------------- Coin flips ----------------
+// Heads: Mega Rayquaza. Tails: the Poké Ball coin back.
 const coinFace = (side) => (side === 'h'
-  ? '<div class="face heads"><div class="pokeball"></div></div>'
-  : `<div class="face tails">${icon('star')}</div>`);
+  ? '<div class="face heads"><img src="/img/coin-heads.png" alt="" draggable="false"></div>'
+  : '<div class="face tails"><img src="/img/coin-tails.png" alt="" draggable="false"></div>');
 
 // A coin built in CSS 3D: two faces and a ridged rim made of thin segments arranged in a circle.
 const RIM_SEGMENTS = 36;
@@ -1250,7 +1251,8 @@ function showCoin(ctx) {
   if (!multi || i === 1) { if (coinRun?.el?.isConnected && coinRun.el !== callStage) coinRun.el.remove(); coinRun = multi ? { heads: 0, tails: 0 } : null; }
   return new Promise((resolve) => {
     const title = t('coin.why.' + ctx.why, ctx.params);
-    const sub = ctx.why === 'first' ? t(ctx.oppCalled ? 'ui.oppCalled' : 'ui.youCalled', { c: ctx.params.call }) : t('ui.coinSub');
+    const sub = ctx.why === 'first' ? t(ctx.params.caller != null && ctx.params.caller !== view ? 'ui.oppCalled' : 'ui.youCalled', { c: ctx.params.call }) : t('ui.coinSub');
+    if (callStage === waitEl) waitEl = null; // the waiting stage becomes the toss
     let el = callStage || (multi && i > 1 && coinRun?.el?.isConnected ? coinRun.el : null);
     callStage = null;
     if (multi) coinRun.el = el || null;
@@ -1271,6 +1273,7 @@ function showCoin(ctx) {
     el.querySelector('.cs-side.h').innerHTML = side(ctx.heads, 'h', t('ui.heads'));
     el.querySelector('.cs-side.t').innerHTML = side(ctx.tails, 't', t('ui.tails'));
     el.querySelectorAll('.cs-side').forEach((s) => s.classList.remove('win', 'lose', 'pick'));
+    el.classList.toggle('no-sides', ctx.why === 'first'); // who goes first: just flip the coin
     const btn = el.querySelector('.cs-continue');
     let done = false;
     const finish = () => { if (done) return; done = true; el.classList.add('closing'); setTimeout(() => el.remove(), 220); resolve(); };
@@ -1332,23 +1335,80 @@ function showCoin(ctx) {
 
 // Before the game: call heads or tails on the same stage (H / T keys work too).
 function callCoinStage() {
+  closeWait();
   return new Promise((resolve) => {
+    // Just the coin, with Heads and Tails as two buttons under it (no faces at the sides).
     const el = stageShell(t('ui.callIt'), t('ui.callText'));
-    el.classList.add('calling');
+    el.classList.add('calling', 'no-sides');
+    const row = document.createElement('div');
+    row.className = 'cs-choice';
+    el.querySelector('.cs-row').after(row);
     const pick = (call) => {
       if (!el.isConnected || !el.classList.contains('calling')) return;
       document.removeEventListener('keydown', onKey);
-      el.querySelector(`.cs-side.${call === 'heads' ? 'h' : 't'}`).classList.add('pick');
+      row.remove();
       el.classList.remove('calling');
       callStage = el;
       resolve(call);
     };
     const onKey = (e) => { if (document.body.dataset.view !== 'play') return; if (e.key === 'h' || e.key === 'H') pick('heads'); if (e.key === 't' || e.key === 'T') pick('tails'); };
     document.addEventListener('keydown', onKey);
-    for (const [cls, call, label] of [['h', 'heads', t('ui.heads')], ['t', 'tails', t('ui.tails')]]) {
+    for (const [call, label, key] of [['heads', t('ui.heads'), 'H'], ['tails', t('ui.tails'), 'T']]) {
+      const b = document.createElement('button');
+      b.className = 'call-btn yn';
+      b.dataset.call = call;
+      b.innerHTML = `<span class="cs-label">${esc(label)}</span><span class="cs-key">${key}</span>`;
+      b.onclick = () => pick(call);
+      row.append(b);
+    }
+  });
+}
+
+// The other player is calling the coin, or choosing to go first or second: the same stage, with a note.
+// The coin rests on it; if the next thing is the toss, showCoin tosses this very coin.
+let waitEl = null;
+function waitStage(text) {
+  closeWait();
+  const el = stageShell(t('coin.why.first'), text);
+  el.classList.add('calling', 'waiting', 'no-sides');
+  waitEl = callStage = el;
+}
+function closeWait() {
+  if (callStage === waitEl) callStage = null;
+  if (waitEl?.isConnected) { const el = waitEl; el.classList.add('closing'); setTimeout(() => el.remove(), 220); }
+  waitEl = null;
+}
+// What the other side chose (or what was picked at random), shown for a moment.
+function firstNotice(text) {
+  const el = waitEl?.isConnected ? waitEl : stageShell(t('coin.why.first'), '');
+  if (callStage === el) callStage = null;
+  waitEl = el;
+  el.classList.add('waiting');
+  el.classList.remove('calling');
+  el.querySelector('.cs-sub').textContent = text;
+  el.querySelector('.cs-row').hidden = true;
+  return sleep(1700).then(closeWait);
+}
+// The winner of the flip: go first? (Y / N keys work too.)
+function chooseFirstStage() {
+  closeWait();
+  return new Promise((resolve) => {
+    const el = stageShell(t('ui.wonFlip'), t('ui.firstQ'));
+    el.classList.add('choosing');
+    el.querySelector('.coin-scene').hidden = true;
+    const pick = (yes) => {
+      if (!el.isConnected || el.classList.contains('closing')) return;
+      document.removeEventListener('keydown', onKey);
+      el.classList.add('closing');
+      setTimeout(() => el.remove(), 220);
+      resolve(yes);
+    };
+    const onKey = (e) => { if (document.body.dataset.view !== 'play') return; if (e.key === 'y' || e.key === 'Y') pick(true); if (e.key === 'n' || e.key === 'N') pick(false); };
+    document.addEventListener('keydown', onKey);
+    for (const [cls, yes, label, key] of [['h', true, t('ui.yes'), 'Y'], ['t', false, t('ui.no'), 'N']]) {
       const s = el.querySelector(`.cs-side.${cls}`);
-      s.innerHTML = `<button class="call-btn" data-call="${call}">${miniFace(cls)}<span class="cs-label">${esc(label)}</span><span class="cs-key">${call === 'heads' ? 'H' : 'T'}</span></button>`;
-      s.querySelector('button').onclick = () => pick(call);
+      s.innerHTML = `<button class="call-btn yn"><span class="cs-label">${esc(label)}</span><span class="cs-key">${key}</span></button>`;
+      s.querySelector('button').onclick = () => pick(yes);
     }
   });
 }
@@ -3900,6 +3960,13 @@ class HumanController {
     return callCoinStage();
   }
 
+  // Won the flip: go first or second. Playing both sides, the other side's pick is random.
+  chooseFirst(g, p) {
+    if (this.myGame !== gameId) return stale();
+    if (hotseat && p?.idx === 1) return Math.random() < 0.5;
+    return chooseFirstStage();
+  }
+
   setupBenchOne(g, p, left) {
     if (this.myGame !== gameId) return stale();
     const hand = game?.players[view]?.hand || [];
@@ -4429,6 +4496,7 @@ function makeAIController(myGame) {
       log({ key, params: { e: short }, kind: 'warn' });
     },
   });
+  ai.chooseFirst = () => true; // PoryZero goes first when it wins the flip
   const choose = ai.chooseAction.bind(ai);
   ai.chooseAction = async (...args) => {
     if (myGame !== gameId) return stale();
@@ -4513,6 +4581,16 @@ function baseHooks(myGame) {
     onDraw: (p, cards) => { if (myGame === gameId && animateDraws && p.idx === view && $('#opt-anim').checked) cards.forEach((c) => pendingDraws.add(c.uid)); },
     drawsSettled: () => (myGame === gameId ? settleDraws() : undefined),
     onCoin: (ctx) => (myGame === gameId ? showCoin(ctx) : stale()),
+    // Who goes first: a note on this screen while the friend calls the coin or chooses; what PoryZero chose.
+    onCoinCall: ({ p }) => { if (myGame === gameId && game?.controllers[p] instanceof RemoteController) waitStage(t('ui.oppCalling')); },
+    onFirstChoosing: ({ p }) => { if (myGame === gameId && game?.controllers[p] instanceof RemoteController) waitStage(t('ui.oppChoosing')); },
+    onFirstChosen: ({ p, first }) => {
+      if (myGame !== gameId) return stale();
+      const ctl = game?.controllers[p];
+      if (hotseat && p === 1) return firstNotice(t(first ? 'ui.randFirst' : 'ui.randSecond'));
+      if (ctl instanceof HumanController) { closeWait(); return undefined; }
+      return firstNotice(t(first ? 'ui.oppWentFirst' : 'ui.oppWentSecond'));
+    },
     onRps: (ctx) => (myGame === gameId ? showRps(ctx) : stale()),
     onAttack: (info) => { recentHits = []; recentKOs = []; return myGame === gameId ? arenaOpen(info) : stale(); },
     onAttach: (info) => (myGame === gameId ? onAttach(info) : stale()),
@@ -4535,7 +4613,7 @@ function baseHooks(myGame) {
   };
 }
 
-async function startGame(deckKey, { self = false, opp = null, first = 'coin' } = {}) {
+async function startGame(deckKey, { self = false, opp = null } = {}) {
   hotseat = self;
   setupWaiting = '';
   fbFlush('quit');
@@ -4554,7 +4632,7 @@ async function startGame(deckKey, { self = false, opp = null, first = 'coin' } =
   resetTable();
   animateDraws = true;
 
-  game = new Game({ decks: [deckKey, oppDeck], controllers: makeControllers(myGame), hooks: gameHooks(myGame), setupTogether: !hotseat, firstPick: first });
+  game = new Game({ decks: [deckKey, oppDeck], controllers: makeControllers(myGame), hooks: gameHooks(myGame), setupTogether: !hotseat, randomCaller: room?.role === 'host' });
   log({ key: 'log.decks', params: { a: DECKS[deckKey].name, b: DECKS[oppDeck].name }, kind: 'sys' });
   fbReset();
   render();
@@ -4902,7 +4980,6 @@ function renderModes() {
   document.querySelectorAll('.pp-pane').forEach((p) => { p.hidden = p.dataset.pane !== playWhere; });
   document.querySelectorAll('#pp-who button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === oppWho)));
   document.querySelectorAll('#pp-oppdeck button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === oppMode)));
-  document.querySelectorAll('#pp-first button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === firstPick)));
   const who = oppWho === 'me' ? 'The other side plays' : 'PoryZero plays';
   const note = $('#pp-oppnote');
   const mine = selectedDeck ? `<b>${esc(DECKS[selectedDeck].name)}</b>` : 'your deck';
@@ -4915,7 +4992,6 @@ function renderModes() {
 let playWhere = 'local';   // 'online' | 'local'
 let oppWho = 'cpu';        // 'cpu' (PoryZero) | 'me' (you play both sides)
 let oppMode = 'random';    // 'random' | 'choose' | 'mirror'
-let firstPick = 'coin';    // 'coin' (call the coin) | 'me' (you go first) | 'opp' (you go second)
 let pickFor = 'mine';      // which deck the picker window sets
 try {
   const o = JSON.parse(localStorage.getItem('tcg-local') || '{}');
@@ -4923,10 +4999,9 @@ try {
   if (['cpu', 'me'].includes(o.who)) oppWho = o.who;
   if (['random', 'choose', 'mirror'].includes(o.mode)) oppMode = o.mode;
   if (o.opp) oppChoice = o.opp;
-  if (['coin', 'me', 'opp'].includes(o.first)) firstPick = o.first;
 } catch { /* storage unavailable */ }
 function saveLocalOpts() {
-  try { localStorage.setItem('tcg-local', JSON.stringify({ where: playWhere, who: oppWho, mode: oppMode, opp: oppChoice, first: firstPick })); } catch { /* ignore */ }
+  try { localStorage.setItem('tcg-local', JSON.stringify({ where: playWhere, who: oppWho, mode: oppMode, opp: oppChoice })); } catch { /* ignore */ }
 }
 function openDeckPicker(forWhom) {
   pickFor = forWhom;
@@ -5054,6 +5129,9 @@ class RemoteController {
   // The friend benches one Basic at a time by dragging, as at a local table (null: Confirm, done).
   setupBenchOne(g, p, left) { return this.ask('benchOne', g, p, left); }
   setupBenchDone() { roomSend({ t: 'benchDone' }); }
+  // Who goes first: the friend may call the coin, and chooses if they win the flip.
+  callCoin(g, p) { return this.ask('callCoin', g, p, null); }
+  chooseFirst(g, p) { return this.ask('chooseFirst', g, p, null); }
 }
 
 function lockOnlineToggles(on) {
@@ -5266,7 +5344,7 @@ function mirror(snap, draw = true) {
 
 // The host's animations, played again on the guest's screen: the host sends each one with the table at that moment.
 // The animations are written for "you are seat 0", so a seat number is turned around on the guest's side.
-const FX_HOOKS = ['onAttack', 'onHit', 'onAttackEnd', 'onAttach', 'onEvolve', 'onBench', 'onTrainer', 'onTrainerDone', 'onCoin', 'onMulligan', 'onDraw', 'drawsSettled', 'onTurnStart'];
+const FX_HOOKS = ['onAttack', 'onHit', 'onAttackEnd', 'onAttach', 'onEvolve', 'onBench', 'onTrainer', 'onTrainerDone', 'onCoin', 'onCoinCall', 'onFirstChoosing', 'onFirstChosen', 'onMulligan', 'onDraw', 'drawsSettled', 'onTurnStart'];
 async function guestFx(m) {
   const g = mirror(m.snap, false);
   const args = dec(g, m.args || []);
@@ -5284,9 +5362,13 @@ async function guestFx(m) {
       case 'onCoin': {
         // Who goes first: the host called it, and "you go first" means the other seat here.
         const flip = (o) => (o?.key?.startsWith('coin.o.first.') ? { ...o, key: o.key.endsWith('.you') ? 'coin.o.first.opp' : 'coin.o.first.you' } : o);
-        await showCoin(info?.why === 'first' ? { ...info, heads: flip(info.heads), tails: flip(info.tails), oppCalled: true } : info);
+        await showCoin(info?.why === 'first' ? { ...info, heads: flip(info.heads), tails: flip(info.tails) } : info);
         break;
       }
+      // Who goes first (p: 0 is you here): a note while the other player calls the coin or chooses.
+      case 'onCoinCall': if (info.p !== 0) { if (setupWaiting) setupWait(false); waitStage(t('ui.oppCalling')); } break;
+      case 'onFirstChoosing': if (info.p !== 0) waitStage(t('ui.oppChoosing')); break;
+      case 'onFirstChosen': if (info.p !== 0) await firstNotice(t(info.first ? 'ui.oppWentFirst' : 'ui.oppWentSecond')); else closeWait(); break;
       case 'onMulligan': if (setupWaiting) setupWait(false); await showMulligan(args[0], args[1]); break;
       case 'onDraw': if (args[0]?.idx === view && animateDraws && $('#opt-anim').checked) args[1].forEach((c) => pendingDraws.add(c.uid)); break;
       case 'drawsSettled': render(); await settleDraws(); break;
@@ -5381,6 +5463,8 @@ async function onRoomMessage(m) {
     else if (m.kind === 'attachStage') ans = await guestCtl.attachStage(g, p, dec(g, m.payload));
     else if (m.kind === 'bench') ans = await guestCtl.setupBench(g, p, dec(g, m.payload));
     else if (m.kind === 'benchOne') ans = (await guestCtl.setupBenchOne(g, p, dec(g, m.payload))) ?? null;
+    else if (m.kind === 'callCoin') ans = await guestCtl.callCoin(g, p);
+    else if (m.kind === 'chooseFirst') ans = !!(await guestCtl.chooseFirst(g, p));
     if (room?.asking === m.id) room.asking = null;
     if (cut !== guestCut || !room) return; // an undo (or the host's reload) cancelled this decision
     const value = enc(ans);
@@ -5640,8 +5724,7 @@ function switchLanguage(lang) {
 document.querySelectorAll('.lang button').forEach((b) => (b.onclick = () => switchLanguage(b.dataset.lang)));
 $('#opt-hints').onchange = renderDecision;
 $('#btn-start').onclick = () => startGame(selectedDeck);
-$('#btn-play-local').onclick = () => startGame(selectedDeck, { self: oppWho === 'me', opp: oppDeckFor(selectedDeck), first: firstPick });
-document.querySelectorAll('#pp-first button').forEach((b) => (b.onclick = () => { firstPick = b.dataset.v; saveLocalOpts(); renderModes(); }));
+$('#btn-play-local').onclick = () => startGame(selectedDeck, { self: oppWho === 'me', opp: oppDeckFor(selectedDeck) });
 document.querySelectorAll('.pp-where button').forEach((b) => (b.onclick = () => { playWhere = b.dataset.where; saveLocalOpts(); renderModes(); }));
 document.querySelectorAll('#pp-who button').forEach((b) => (b.onclick = () => { oppWho = b.dataset.v; saveLocalOpts(); renderModes(); }));
 document.querySelectorAll('#pp-oppdeck button').forEach((b) => (b.onclick = () => {
