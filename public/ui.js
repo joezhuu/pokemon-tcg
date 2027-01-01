@@ -1876,19 +1876,25 @@ function render() {
 
   const cur = game.current;
   if (game.phase !== 'setup') setupWaiting = '';
-  $('#turn-info').innerHTML = game.phase === 'setup' ? esc(setupWaiting || t('ui.setup'))
+  // Turn card: 先攻/後攻 (going first/second) and the turn, then Energy and Support, then End turn.
+  // It lights up only on your own turn; at setup and on the other player's turn it stays dark.
+  const goFirst = game.first ? game.first.idx === view : null;
+  const order = goFirst === null ? ''
+    : `<span class="turn-order" title="${esc(t(goFirst ? 'ui.goingFirst' : 'ui.goingSecond'))}">${goFirst ? '先攻' : '後攻'}</span>`;
+  $('#turn-info').innerHTML = order + `<span class="turn-n">${game.phase === 'setup' ? esc(setupWaiting || t('ui.setup'))
     : game.winner ? esc(t('ui.gameOver'))
-    : `${esc(t('ui.turn', { n: game.turn }))} · <span class="${cur.idx !== view ? 'opp' : 'you'}">${esc(t(cur.idx !== view ? 'ui.oppTurn' : 'ui.yourTurn'))}</span>`;
-  // Turn indicators: green while the Energy attach / Supporter is still free this turn, grey once used.
-  const pillsOn = game.phase === 'main' && !game.winner;
-  $('#turn-pills').hidden = !pillsOn;
-  if (pillsOn) {
+    : esc(t('ui.turn', { n: game.turn }))}</span>`;
+  const myTurn = game.phase === 'main' && !game.winner && cur?.idx === view;
+  $('#turn-card').classList.toggle('off', !myTurn);
+  // Turn indicators: lit while the Energy attach / Supporter is still free this turn, grey once used.
+  $('#turn-pills').hidden = false;
+  {
     const pe = $('#pill-energy'), ps = $('#pill-support');
     pe.textContent = t('ui.pillEnergy');
     ps.textContent = t('ui.pillSupport');
-    pe.classList.toggle('on', !cur.flags.energy);
+    pe.classList.toggle('on', myTurn && !cur.flags.energy);
     ps.hidden = !game.modern; // Classic rules have no Supporters
-    ps.classList.toggle('on', !cur.flags.supporter && game.turn !== 1);
+    ps.classList.toggle('on', myTurn && !cur.flags.supporter && game.turn !== 1);
   }
   // The Stadium in play sits between the two players.
   const st = game.stadium?.card;
@@ -2996,7 +3002,8 @@ function setupWait(on = true) {
   const name = room ? room.oppName || 'your friend' : 'PoryZero';
   setupWaiting = on ? t('ui.setupWait', { name }) : '';
   if (on) clearActions('<div class="waiting">' + esc(setupWaiting) + '</div>');
-  if (game?.phase === 'setup') $('#turn-info').textContent = setupWaiting || t('ui.setup');
+  const tn = $('#turn-info .turn-n');
+  if (game?.phase === 'setup' && tn) tn.textContent = setupWaiting || t('ui.setup');
 }
 function renderOppStatus() {
   $('#opp-status').innerHTML = oppState.key ? (oppState.key === 'ui.aiError' ? icon('triangle-alert') : '') + esc(t(oppState.key, oppState.params)) : '';
@@ -5904,8 +5911,9 @@ checkRejoin();
   if (!mid || !slot) return;
   const sync = () => {
     const b = src();
-    mid.hidden = !b || b.disabled;
-    mid.classList.toggle('go', !!b?.classList.contains('go'));
+    mid.hidden = false; // always shown; dark when you cannot end the turn now
+    mid.disabled = !b || b.disabled;
+    mid.classList.toggle('go', !mid.disabled && !!b?.classList.contains('go'));
   };
   mid.addEventListener('click', () => src()?.click());
   new MutationObserver(sync).observe(slot, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'disabled'] });

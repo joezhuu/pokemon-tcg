@@ -1722,6 +1722,11 @@ html.in-app body > header { padding-left: 92px; }
 #turn-card #turn-info { font-size: 16px; text-align: center; white-space: normal; }
 #turn-card #mid-end { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 9px 12px; font-size: 17px; font-weight: 800; border-radius: 10px; }
 #turn-card #mid-end[hidden] { display: none; }
+/* 先攻/後攻 badge (hover shows English), then the turn. The card is dark unless it is your turn. */
+#turn-card #turn-info { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 18px; }
+#turn-info .turn-order { flex: none; padding: 0 6px; border: 2px solid #e0262b; border-radius: 6px; background: #fff; color: #e0262b; font-family: "Yu Gothic UI", "Meiryo", sans-serif; font-weight: 900; font-size: 15px; line-height: 22px; cursor: help; }
+#turn-card.off #turn-info, #turn-card.off #turn-pills { filter: grayscale(1) brightness(.6); }
+#turn-card #mid-end:disabled { cursor: default; background: #4a5266; color: #8a93a8; box-shadow: none; filter: none; }
 
 /* Smaller battle area, like a court in the middle of the table. The hand box matches its width.
    The space on each side holds the turn card (right) and the Game log button. */
@@ -1786,6 +1791,7 @@ body:not(.is-admin) #engine-badge, body:not(.is-admin) #start-engine { display: 
 #turn-pills[hidden] { display: none; }
 .turn-pill { flex: 1; text-align: center; padding: 3px 8px; border-radius: 999px; font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: #8a93a8; background: rgba(255,255,255,.06); border: 2px solid #5b6478; }
 .turn-pill.on { color: #fff; background: linear-gradient(#2fbf55, #1e9a3f); border-color: #9af0b0; box-shadow: 0 0 8px rgba(60,220,110,.45); }
+#pill-support.on { background: linear-gradient(#ff9a2e, #f0700f); border-color: #ffd19a; box-shadow: 0 0 8px rgba(255,150,40,.45); }
 .turn-pill[hidden] { display: none; }
 
 /* Damage counters on the board: a panel right of your Active Pokémon, +10 / -10 halves on each target. */
