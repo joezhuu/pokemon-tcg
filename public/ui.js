@@ -3667,8 +3667,17 @@ function setupBanner(text, onConfirm) {
   if (!el) { el = document.createElement('div'); el.id = 'setup-banner'; document.body.append(el); }
   el.innerHTML = `<span>${esc(text)}</span>${onConfirm ? `<button class="primary">${esc(t('ui.confirm'))}</button>` : ''}`;
   if (onConfirm) el.querySelector('button').onclick = onConfirm;
+  placeSetupBanner();
   return el;
 }
+// Sit just above the board's middle line (the top of your half), so it never hides the other side's Bench.
+function placeSetupBanner() {
+  const el = document.getElementById('setup-banner'), mat = document.querySelector('.mat.you');
+  if (!el || !mat) return;
+  const line = mat.getBoundingClientRect().top;
+  el.style.top = Math.max(64, line - el.offsetHeight - 10) + 'px';
+}
+window.addEventListener('resize', placeSetupBanner);
 function endSetupPick() {
   document.getElementById('setup-banner')?.remove();
   document.querySelectorAll('.setup-zone').forEach((z) => z.classList.remove('setup-zone'));
