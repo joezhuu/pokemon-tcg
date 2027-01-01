@@ -17,18 +17,20 @@ in this game's format (steps 1-6 and the Rules). This file only changes the batc
 3. Make each card as in CARD-MAKER.md. Reuse an engine key or `kind` another card already has before you write
    a new handler. Trainers, Stadiums, Tools and Special Energy need their own rules too.
    Do not leave a rule out silently: a card whose rules you cannot make work is `"failed"` with a short `problem`.
-   A Special Energy also gets its own round icon, drawn from its card (skip it if one with that name exists).
-   Rules for the icon:
-   - Open the card image and copy the Energy design printed on the card: its main symbol or art shapes, their
-     layout and the card's own colours. Keep every part of that design (e.g. both orbs on Team Rocket's
-     Energy). Do not use a crop of the card picture, a type icon with a mark on it, or a generic symbol.
-   - It is always round. Write `public/img/energy/<name-slug>.svg`, viewBox `0 0 64 64`, like
-     `team-rockets-energy.svg`: a filled disc (`r=30` at 32,32) in the card's main colour, the design clipped
-     inside it, then a white rim on top (`circle r=30`, `fill="none" stroke="#fff" stroke-width="3.5"`).
-   - Match the Basic Energy icons (`make-energy-icons.mjs`): radial shading on the disc, a soft white shine
-     at the top left, bold simple shapes. It must still read at 15-18 px, so drop tiny details.
+   A Special Energy also gets its own round icon, cut from its card (skip it if one with that name exists).
+   Rules for the icon (examples: Legacy Energy TWM 167, Boomerang Energy TWM 166):
+   - Open the card's Limitless picture (`tpci/<SET>/<SET>_<NUM>_R_EN_LG.png`, 460x640) and find the big
+     round Energy orb in the art. Guess its centre and radius in pixels.
+   - Cut it with the script. It fits your guess to the orb's edge, cuts just inside it, writes
+     `public/img/energy/<name-slug>.svg` (round, white rim, like the Basic icons) and adds the card to
+     `ENERGY_ICONS` in `public/energy-icons.js`:
+     `powershell -NoProfile -ExecutionPolicy Bypass -File cut-special-energy-icon.ps1 -Set TWM -Number 167 -Name "Legacy Energy" -Cx 184 -Cy 244 -R 111`
+   - Open the `<slug>-check.png` it prints. The red circle must sit on the orb's edge, with no
+     background inside the white circle. If it is off, guess again (or raise `-Search`) and rerun.
+   - Only when the art has no single round orb (e.g. the two orbs on Team Rocket's Energy), draw the icon
+     by hand instead, like `team-rockets-energy.svg`: a disc (`r=30` at 32,32) in the card's colour, the
+     printed design clipped inside it, and the same white rim.
    - Check it at 15, 20, 34 and 96 px in the browser before you finish.
-   - Add `"<card name>": 'img/energy/<name-slug>.svg'` to `ENERGY_ICONS` in `public/energy-icons.js`.
    - The attached card then shows just that one icon, not its type icons.
 4. Put the result in the request (`card`, `notes`) and set `"status": "review"`.
 5. Run `node tests/rules.mjs`. It must end with `0 failed`. If it fails because of your change, undo that card's
