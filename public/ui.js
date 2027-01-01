@@ -6,7 +6,7 @@ import { RPS_CANCEL, chooseThrow, showdown, rpsReset, rpsClose } from './rps.js'
 import { api, inApp, webOnly, MAC_DOWNLOAD } from './api.js';
 
 if (inApp) document.documentElement.classList.add('in-app'); // the macOS app (see the in-app rules in style.css)
-import { specialIconOf } from './energy-icons.js';
+import { specialIconOf, specialIconStyle } from './energy-icons.js';
 import { t, setLang, getLang, cardName, CARD_TEXT_TR, RULES_HTML, setPlayerNames } from './i18n.js';
 
 const $ = (s) => document.querySelector(s);
@@ -51,8 +51,7 @@ const energyIcon = (type) => (type?.includes('|') ? type.split('|').map((x) => e
   : `<span class="ei ei-${type}${BASIC_EI.has(type) ? ' ei-b' : ''}" style="--c:var(--${type})" title="${esc(t('type.' + type))}"><i></i></span>`);
 // One Energy card's symbol: a Special Energy with its own drawn icon shows just that, else its type icons.
 const cardEnergyIcon = (c) => {
-  const src = specialIconOf(c);
-  return src ? `<span class="ei ei-special" title="${esc(cardName(c))}"><img src="${src}" alt="" draggable="false"></span>` : energyIcon(c.energyType);
+  return specialIconOf(c) ? `<span class="ei ei-special" title="${esc(cardName(c))}" style="${esc(specialIconStyle(c))}"></span>` : energyIcon(c.energyType);
 };
 // Energy symbols along the bottom of a Pokémon card, same types side by side: one per Energy up to 4;
 // past 5, one per type with the count on it (no count on a type with just 1).

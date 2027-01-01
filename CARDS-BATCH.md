@@ -17,18 +17,14 @@ in this game's format (steps 1-6 and the Rules). This file only changes the batc
 3. Make each card as in CARD-MAKER.md. Reuse an engine key or `kind` another card already has before you write
    a new handler. Trainers, Stadiums, Tools and Special Energy need their own rules too.
    Do not leave a rule out silently: a card whose rules you cannot make work is `"failed"` with a short `problem`.
-   A Special Energy also gets its own round icon, cut from its card (skip it if one with that name exists).
-   Rules for the icon (examples: Legacy Energy TWM 167, Boomerang Energy TWM 166):
-   - The icon is a plain circle cut from the card picture, nothing added: no white rim, no shading.
-     Use the Limitless picture (`tpci/<SET>/<SET>_<NUM>_R_EN_LG.png`, 460x640).
-   - The circle: centred on the art window (x 18-440, y 88-409), 8 px below its middle, radius 154.
-     That is centre 231,257, r 154, the script's default. It matches the game's own icons
-     (Legacy Energy 227,252 r151; Boomerang Energy 236,260 r158).
-   - Cut it with the script. It writes `public/img/energy/<name-slug>.svg` and adds the card to
-     `ENERGY_ICONS` in `public/energy-icons.js`:
-     `powershell -NoProfile -ExecutionPolicy Bypass -File cut-special-energy-icon.ps1 -Set TWM -Number 166 -Name "Boomerang Energy"`
-   - If the card's main symbol is cut off, move the circle with `-Cx -Cy -R` and rerun.
-   - Check it at 15, 20, 34 and 96 px in the browser before you finish.
+   A Special Energy gets its round icon by itself (`public/energy-icons.js`), so there is nothing to draw:
+   - The card must have `kind: 'energy'`, a `special` value and its `img`. `tests/rules.mjs` fails if one is missing.
+   - The icon is a plain circle cut from the card picture, nothing added: no rim, no shading.
+     Default circle on a 460x640 picture: centre 231,257, radius 154 (the art window, 8 px below its middle).
+     It matches the game's own icons (Legacy Energy 227,252 r151; Boomerang Energy 236,260 r158).
+   - Look at the icon at 96 px. If the card's main symbol (its orb or orbs) is cut off or too small, add the
+     card id to `ICON_FIT` in `public/energy-icons.js` with its own circle (same 460x640 pixels), like
+     Team Rocket's Energy, Double Turbo Energy or Jet Energy. Old cards (base sets) nearly always need one.
    - The attached card then shows just that one icon, not its type icons.
 4. Put the result in the request (`card`, `notes`) and set `"status": "review"`.
 5. Run `node tests/rules.mjs`. It must end with `0 failed`. If it fails because of your change, undo that card's

@@ -1534,5 +1534,13 @@ const sm = (c) => /^sm\d|^smp|^sm75|^sm35/.test(c.set || '');
   const sc = (target) => cpuScore(g, me, { kind: 'energy', card: e, target });
   const act = sc(me.active), ben = sc(me.bench[0]);
   check('Energy: hold the attachment for the bench when the Active only chips', ben > act, `active ${act} bench ${ben}`);
+}{ // Every Special Energy gets its round icon by itself: it needs kind 'energy', a 'special' value and a picture.
+  const { specialIconOf, specialIconStyle } = await import('../public/energy-icons.js');
+  const { readFileSync } = await import('node:fs');
+  const user = JSON.parse(readFileSync(new URL('../user-cards.json', import.meta.url), 'utf8')).cards;
+  const basic = /^(Basic )?(Grass|Fire|Water|Lightning|Psychic|Fighting|Darkness|Metal|Fairy) Energy$/;
+  const bad = [...Object.values(CARDS), ...user].filter((c) => c.kind === 'energy' && !basic.test(c.name)
+    && !(specialIconOf(c) && /^background-image:url\(".+"\);background-size:[\d.]+% [\d.]+%;background-position:-?[\d.]+% -?[\d.]+%$/.test(specialIconStyle(c))));
+  check('Special Energy: every card has its cut-circle icon', !bad.length, bad.map((c) => c.id || c.name).join(', '));
 }console.log(`scenario checks: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

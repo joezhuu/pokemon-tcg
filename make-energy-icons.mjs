@@ -69,10 +69,9 @@ for (const [name, [c, glyph]] of Object.entries(TYPES)) {
       <stop offset="1" stop-color="${mix(c, '#000000', 0.4)}"/>
     </radialGradient>
   </defs>
-  <circle cx="32" cy="32" r="30" fill="url(#g)"/>
+  <circle cx="32" cy="32" r="32" fill="url(#g)"/>
   ${glyph}
   <ellipse cx="23" cy="14" rx="9" ry="4" fill="#fff" opacity=".45" transform="rotate(-28 23 14)"/>
-  <circle cx="32" cy="32" r="30" fill="none" stroke="#fff" stroke-width="3.5"/>
 </svg>
 `;
   writeFileSync(`public/img/energy/${name}.svg`, svg);

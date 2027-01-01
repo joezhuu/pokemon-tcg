@@ -1,12 +1,13 @@
 # Cuts the round Energy symbol from the middle of the Team Up (TEU) Basic Energy cards on Limitless
-# and writes public/img/energy/<type>.svg: the cut picture clipped to a circle, with a white rim.
+# and writes public/img/energy/<type>.svg: a plain circle cut from the card, no rim (same rule as the Special Energy icons).
 # Colorless and Dragon have no Basic Energy card; make-energy-icons.mjs draws those two.
 Add-Type -AssemblyName System.Drawing
 $ErrorActionPreference = 'Stop'
 $out = Join-Path $PSScriptRoot 'public/img/energy'
 $types = @{ G = 'grass'; R = 'fire'; W = 'water'; L = 'lightning'; P = 'psychic'; F = 'fighting'; D = 'darkness'; M = 'metal'; Y = 'fairy' }
-# The orb sits at the middle of the 460x640 card picture.
-$cx = 230; $cy = 320; $r = 107; $S = 192
+# Centred on the orb (middle of the 460x640 card picture), radius 154 like the Special Energy rule,
+# so the orb fills about 70% of the icon with some of the card around it.
+$cx = 230; $cy = 320; $r = 154; $S = 192
 $tmp = Join-Path ([IO.Path]::GetTempPath()) 'tcg-energy-cut'
 New-Item -ItemType Directory -Force $tmp | Out-Null
 foreach ($k in $types.Keys) {
@@ -25,9 +26,8 @@ foreach ($k in $types.Keys) {
   $svg = @"
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 64 64">
   <!-- $((Get-Culture).TextInfo.ToTitleCase($name)) Energy, cut from TEU Basic Energy by cut-energy-icons.ps1. -->
-  <defs><clipPath id="c"><circle cx="32" cy="32" r="30"/></clipPath></defs>
-  <image x="2" y="2" width="60" height="60" clip-path="url(#c)" href="data:image/png;base64,$b64"/>
-  <circle cx="32" cy="32" r="30" fill="none" stroke="#fff" stroke-width="3.5"/>
+  <defs><clipPath id="c"><circle cx="32" cy="32" r="32"/></clipPath></defs>
+  <image width="64" height="64" clip-path="url(#c)" href="data:image/png;base64,$b64"/>
 </svg>
 "@
   [IO.File]::WriteAllText((Join-Path $out "$name.svg"), $svg.Replace("`r`n", "`n"))
