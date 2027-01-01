@@ -5,9 +5,8 @@ Add-Type -AssemblyName System.Drawing
 $ErrorActionPreference = 'Stop'
 $out = Join-Path $PSScriptRoot 'public/img/energy'
 $types = @{ G = 'grass'; R = 'fire'; W = 'water'; L = 'lightning'; P = 'psychic'; F = 'fighting'; D = 'darkness'; M = 'metal'; Y = 'fairy' }
-# Centred on the orb (middle of the 460x640 card picture), radius 154 like the Special Energy rule,
-# so the orb fills about 70% of the icon with some of the card around it.
-$cx = 230; $cy = 320; $r = 154; $S = 192
+# Tight circle just around the round Energy symbol in the middle of the 460x640 card picture (orb edge measured on all 9 cards).
+$cx = 229; $cy = 320; $r = 107; $S = 192
 $tmp = Join-Path ([IO.Path]::GetTempPath()) 'tcg-energy-cut'
 New-Item -ItemType Directory -Force $tmp | Out-Null
 foreach ($k in $types.Keys) {

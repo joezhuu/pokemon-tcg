@@ -2358,9 +2358,9 @@ body:is([data-view="decks"], [data-view="cards"]) #start { overflow: hidden; }
 body:is([data-view="decks"], [data-view="cards"]) > :not(#start, #modal, #settings, #rules, #deck-view, .big-preview, script) { visibility: hidden !important; }
 
 /* Basic Energy: one round drawn icon per type (public/img/energy/<type>.svg: cut from the TEU cards by cut-energy-icons.ps1; Colorless and Dragon drawn by make-energy-icons.mjs). */
-.ei-Grass { --b: url(img/energy/grass.svg?v=3); } .ei-Fire { --b: url(img/energy/fire.svg?v=3); } .ei-Water { --b: url(img/energy/water.svg?v=3); }
-.ei-Lightning { --b: url(img/energy/lightning.svg?v=3); } .ei-Psychic { --b: url(img/energy/psychic.svg?v=3); } .ei-Fighting { --b: url(img/energy/fighting.svg?v=3); }
-.ei-Colorless { --b: url(img/energy/colorless.svg?v=3); } .ei-Darkness { --b: url(img/energy/darkness.svg?v=3); } .ei-Metal { --b: url(img/energy/metal.svg?v=3); }
-.ei-Dragon { --b: url(img/energy/dragon.svg?v=3); } .ei-Fairy { --b: url(img/energy/fairy.svg?v=3); }
+.ei-Grass { --b: url(img/energy/grass.svg?v=4); } .ei-Fire { --b: url(img/energy/fire.svg?v=4); } .ei-Water { --b: url(img/energy/water.svg?v=4); }
+.ei-Lightning { --b: url(img/energy/lightning.svg?v=4); } .ei-Psychic { --b: url(img/energy/psychic.svg?v=4); } .ei-Fighting { --b: url(img/energy/fighting.svg?v=4); }
+.ei-Colorless { --b: url(img/energy/colorless.svg?v=4); } .ei-Darkness { --b: url(img/energy/darkness.svg?v=4); } .ei-Metal { --b: url(img/energy/metal.svg?v=4); }
+.ei-Dragon { --b: url(img/energy/dragon.svg?v=4); } .ei-Fairy { --b: url(img/energy/fairy.svg?v=4); }
 .ei.ei-b { background: var(--b) center / 100% 100% no-repeat; border-style: none; }
 .ei.ei-b i { display: none; }
